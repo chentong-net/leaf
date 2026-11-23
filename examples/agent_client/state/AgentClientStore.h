@@ -57,6 +57,7 @@ public:
 
     void setChangeHandler(ChangeHandler handler);
     void connect();
+    void reconnect(std::string baseUrl, std::string token);
     void retry() { connect(); }
     void clearError();
 

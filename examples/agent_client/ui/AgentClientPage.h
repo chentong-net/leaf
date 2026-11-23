@@ -1,0 +1,82 @@
+#ifndef AGENT_CLIENT_PAGE_H
+#define AGENT_CLIENT_PAGE_H
+
+#include "AgentClientStore.h"
+#include "LFEngine.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace agent_client {
+
+class AgentClientPage final
+        : public std::enable_shared_from_this<AgentClientPage> {
+public:
+    static std::shared_ptr<AgentClientPage> create(
+            std::shared_ptr<AgentClientStore> store);
+
+    void mount(const LFPage::Ptr& page);
+
+private:
+    explicit AgentClientPage(std::shared_ptr<AgentClientStore> store);
+
+    void build();
+    void handleStoreChanged(ChangeFlags changes);
+    void scheduleSidebarRefresh();
+    void scheduleThreadRefresh();
+    void scheduleThreadScrollToBottom();
+    void refreshAll();
+    void refreshSidebar();
+    void refreshHeader();
+    void refreshThread();
+    void refreshInteractions();
+    void refreshComposer();
+    void refreshStatus();
+    void updateSendEnabled();
+    void submitCurrentInput();
+    void showSettings();
+
+    LFNode::Ptr createWorkspaceRow(const Workspace& workspace);
+    LFNode::Ptr createSessionRow(const Session& session);
+    LFNode::Ptr createMessageView(const Message& message);
+    LFNode::Ptr createAssistantPart(const Part& part);
+    LFNode::Ptr createToolCard(const Part& part);
+    LFNode::Ptr createReasoningCard(const Part& part);
+    LFNode::Ptr createPermissionCard(const PermissionRequest& request);
+    LFNode::Ptr createQuestionCard(const QuestionRequest& request);
+    LFNode::Ptr createTaskCard();
+
+    std::shared_ptr<AgentClientStore> m_store;
+    LFPage::Ptr m_page;
+    std::shared_ptr<LFLinear> m_rootRow;
+    std::shared_ptr<LFLinear> m_sidebarHost;
+    std::shared_ptr<LFLinear> m_mainColumn;
+    std::shared_ptr<LFLinear> m_headerHost;
+    std::shared_ptr<LFScrollView> m_threadScroll;
+    std::shared_ptr<LFLinear> m_threadContent;
+    std::shared_ptr<LFLinear> m_interactionHost;
+    std::shared_ptr<LFLinear> m_composerHost;
+    std::shared_ptr<LFLinear> m_statusHost;
+
+    std::shared_ptr<LFScrollView> m_sidebarScroll;
+    std::shared_ptr<LFLinear> m_sidebarContent;
+    std::shared_ptr<LFTextArea> m_input;
+    std::shared_ptr<LFButton> m_sendButton;
+    std::shared_ptr<LFButton> m_stopButton;
+    std::shared_ptr<LFDropdown> m_modelDropdown;
+    std::shared_ptr<LFDropdown> m_profileDropdown;
+    std::shared_ptr<LFDropdown> m_reasoningDropdown;
+    std::shared_ptr<LFOverlay> m_settingsOverlay;
+    std::vector<std::string> m_modelOptionIDs;
+    std::vector<std::string> m_profileOptionIDs;
+    std::vector<std::string> m_reasoningOptions;
+
+    bool m_updatingDropdowns = false;
+    bool m_sidebarRefreshQueued = false;
+    bool m_threadRefreshQueued = false;
+};
+
+} // namespace agent_client
+
+#endif // AGENT_CLIENT_PAGE_H

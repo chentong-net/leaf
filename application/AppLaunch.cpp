@@ -1,9 +1,7 @@
 #include "LFAppLaunch.h"
-#include "ReaderApp.h"
-#include "ComponentLab.h"
-#include "ProfilePage.h"
+#include "AgentClient.h"
 
 LFNode::Ptr createAppRoot() {
-    auto labApp = ComponentLab::create();
-    return labApp->start();
+    static auto app = agent_client::AgentClientApp::create();
+    return app->start();
 }

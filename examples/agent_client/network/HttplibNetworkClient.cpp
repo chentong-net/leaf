@@ -58,6 +58,25 @@ void configureClient(httplib::Client& client, int timeoutMs) {
     client.set_keep_alive(false);
 }
 
+std::string describeError(httplib::Error error) {
+    switch (error) {
+        case httplib::Error::Connection:
+            return "无法连接 EasyCode Server，请检查服务地址和进程状态";
+        case httplib::Error::BindIPAddress:
+            return "网络客户端绑定地址失败";
+        case httplib::Error::Read:
+            return "读取 EasyCode Server 响应超时或失败";
+        case httplib::Error::Write:
+            return "向 EasyCode Server 发送请求失败";
+        case httplib::Error::ExceedRedirectCount:
+            return "EasyCode Server 重定向次数过多";
+        case httplib::Error::Canceled:
+            return "请求已取消";
+        default:
+            return httplib::to_string(error);
+    }
+}
+
 std::string requestPath(const std::string& prefix, const std::string& path) {
     if (prefix.empty()) {
         return path.empty() ? "/" : path;
@@ -105,8 +124,9 @@ void deliverResponse(
 
     NetworkResponse response;
     if (!result) {
-        response.error = httplib::to_string(result.error());
-        if (task->isCancelled()) response.error = "请求已取消";
+        response.error = task->isCancelled()
+                ? "请求已取消"
+                : describeError(result.error());
     } else {
         response.status = result->status;
         response.headers = fromHttplibHeaders(result->headers);
@@ -237,7 +257,7 @@ std::shared_ptr<NetworkTask> HttplibNetworkClient::openStream(
             completion.cancelled = true;
             completion.error = "数据流已取消";
         } else if (!result) {
-            completion.error = httplib::to_string(result.error());
+            completion.error = describeError(result.error());
             if (!startError.empty()) completion.error = startError;
         } else {
             completion.ok = result->status >= 200 && result->status < 300;

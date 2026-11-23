@@ -184,6 +184,12 @@ void AgentClientStore::connect() {
     });
 }
 
+void AgentClientStore::reconnect(std::string baseUrl, std::string token) {
+    m_baseUrl = std::move(baseUrl);
+    m_token = std::move(token);
+    connect();
+}
+
 void AgentClientStore::loadRuntime() {
     std::weak_ptr<AgentClientStore> weak = weak_from_this();
     m_api->getRuntimeInfo([weak](ApiResponse response) mutable {
@@ -192,7 +198,11 @@ void AgentClientStore::loadRuntime() {
             if (!self) return;
             if (!response.ok) {
                 self->m_loading = false;
-                self->setError(response.message);
+                self->setError(
+                        response.message,
+                        Change::Conversation |
+                        Change::Sidebar |
+                        Change::Composer);
                 return;
             }
             self->m_runtimeInfo = parseRuntimeInfo(response.data);
@@ -205,7 +215,11 @@ void AgentClientStore::loadRuntime() {
                                     if (!self) return;
                                     if (!response.ok) {
                                         self->m_loading = false;
-                                        self->setError(response.message);
+                                        self->setError(
+                                                response.message,
+                                                Change::Conversation |
+                                                Change::Sidebar |
+                                                Change::Composer);
                                         return;
                                     }
                                     self->m_workspaces =
@@ -225,7 +239,11 @@ void AgentClientStore::loadCollections() {
             if (!self) return;
             if (!response.ok) {
                 self->m_loading = false;
-                self->setError(response.message);
+                self->setError(
+                        response.message,
+                        Change::Conversation |
+                        Change::Sidebar |
+                        Change::Composer);
                 return;
             }
             self->m_sessions = parseSessions(response.data);
