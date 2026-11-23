@@ -1154,13 +1154,16 @@ LFNode::Ptr AgentClientPage::createReasoningCard(
     body->setDisplay(expanded ? LFDisplay::Flex : LFDisplay::None);
     card->addChild(body);
 
+    std::weak_ptr<LFButton> weakToggle = toggle;
     toggle->setOnClick(
             [weak = weak_from_this(),
              key,
              body,
-             toggle](LFButton*) {
+             weakToggle](LFButton*) {
                 auto self = weak.lock();
                 if (!self) return;
+                auto toggle = weakToggle.lock();
+                if (!toggle) return;
                 const bool next = self->m_expandedDetailKeys.find(key) ==
                         self->m_expandedDetailKeys.end();
                 if (next) {
@@ -1286,13 +1289,16 @@ LFNode::Ptr AgentClientPage::createToolCard(
                     hovered ? theme::kHover : 0x00000000);
         }
     });
+    std::weak_ptr<LFButton> weakToggle = toggle;
     toggle->setOnClick(
             [weak = weak_from_this(),
              key,
              body,
-             toggle](LFButton*) {
+             weakToggle](LFButton*) {
                 auto self = weak.lock();
                 if (!self) return;
+                auto toggle = weakToggle.lock();
+                if (!toggle) return;
                 const bool next = self->m_expandedDetailKeys.find(key) ==
                         self->m_expandedDetailKeys.end();
                 if (next) {
@@ -1418,10 +1424,13 @@ LFNode::Ptr AgentClientPage::createTaskCard() {
     toggle->setBorder(0.0f, 0x00000000);
     toggle->setFontSize(11.5f);
     toggle->setPadding(LFLayoutEdge::Horizontal, 6.0f);
+    std::weak_ptr<LFButton> weakToggle = toggle;
     toggle->setOnClick(
-            [weak = weak_from_this(), toggle](LFButton*) {
+            [weak = weak_from_this(), weakToggle](LFButton*) {
                 auto self = weak.lock();
                 if (!self) return;
+                auto toggle = weakToggle.lock();
+                if (!toggle) return;
                 self->m_taskExpanded = !self->m_taskExpanded;
                 toggle->setText(
                         self->m_taskExpanded ? "收起" : "展开");
@@ -1649,8 +1658,8 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                 13.0f,
                 theme::kTextDim));
 
-        std::vector<std::shared_ptr<LFText>> optionTexts;
-        std::vector<std::shared_ptr<LFNode>> optionRows;
+        std::vector<std::weak_ptr<LFText>> optionTexts;
+        std::vector<std::weak_ptr<LFNode>> optionRows;
         for (size_t optionIndex = 0;
              optionIndex < question.options.size();
              ++optionIndex) {
@@ -1688,6 +1697,7 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
         custom->setPlaceholderColor(theme::kTextFaint);
         custom->setBackgroundColor(theme::kBackground);
         custom->setBorderRadius(8.0f);
+        std::weak_ptr<LFInput> weakCustom = custom;
         custom->setOnChange(
                 [draft,
                  multiple = question.multiple,
@@ -1706,8 +1716,12 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                             if (!options[index].description.empty()) {
                                 label += "\n" + options[index].description;
                             }
-                            optionTexts[index]->setText(label);
-                            optionRows[index]->setBackgroundColor(0xB3FFFFFF);
+                            if (auto text = optionTexts[index].lock()) {
+                                text->setText(label);
+                            }
+                            if (auto row = optionRows[index].lock()) {
+                                row->setBackgroundColor(0xB3FFFFFF);
+                            }
                         }
                     }
                     if (*refreshSubmitState) (*refreshSubmitState)();
@@ -1717,11 +1731,13 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
         // Rebind option taps to the custom input once it exists.
         for (size_t rowIndex = 0; rowIndex < optionRows.size(); ++rowIndex) {
             const std::string label = question.options[rowIndex].label;
-            optionRows[rowIndex]->setOnTap(
+            auto row = optionRows[rowIndex].lock();
+            if (!row) continue;
+            row->setOnTap(
                     [draft,
                      label,
                      multiple = question.multiple,
-                     custom,
+                     weakCustom,
                      optionTexts,
                      optionRows,
                      options = question.options,
@@ -1740,7 +1756,9 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                         } else {
                             draft->selected = {label};
                             draft->custom.clear();
-                            custom->setText("");
+                            if (auto custom = weakCustom.lock()) {
+                                custom->setText("");
+                            }
                         }
                         for (size_t index = 0;
                              index < optionTexts.size();
@@ -1759,11 +1777,15 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                                 next += "\n" +
                                         options[index].description;
                             }
-                            optionTexts[index]->setText(next);
-                            optionRows[index]->setBackgroundColor(
-                                    selected
-                                            ? theme::kBackground
-                                            : 0xB3FFFFFF);
+                            if (auto text = optionTexts[index].lock()) {
+                                text->setText(next);
+                            }
+                            if (auto row = optionRows[index].lock()) {
+                                row->setBackgroundColor(
+                                        selected
+                                                ? theme::kBackground
+                                                : 0xB3FFFFFF);
+                            }
                         }
                         if (*refreshSubmitState) {
                             (*refreshSubmitState)();
@@ -1807,8 +1829,9 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
     submit->setBorder(0.0f, 0x00000000);
     submit->setWidth(100.0f);
     submit->setEnabled(false);
+    std::weak_ptr<LFButton> weakSubmit = submit;
     *refreshSubmitState =
-            [drafts, questions = request.questions, submit]() {
+            [drafts, questions = request.questions, weakSubmit]() {
                 bool allAnswered = true;
                 for (size_t index = 0;
                      index < questions.size();
@@ -1820,16 +1843,19 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                         break;
                     }
                 }
-                submit->setEnabled(allAnswered);
+                if (auto button = weakSubmit.lock()) {
+                    button->setEnabled(allAnswered);
+                }
             };
     (*refreshSubmitState)();
+    std::weak_ptr<LFButton> weakSubmitForResponse = submit;
     submit->setOnClick(
             [store = m_store,
              requestID = request.id,
              questions = request.questions,
              drafts,
              errorText,
-             submit](LFButton*) {
+             weakSubmitForResponse](LFButton*) {
                 std::vector<QuestionAnswer> answers;
                 for (size_t index = 0; index < questions.size(); ++index) {
                     const auto& draft = *drafts->at(index);
@@ -1847,7 +1873,9 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                 }
                 errorText->setVisible(false);
                 errorText->setDisplay(LFDisplay::None);
-                submit->setEnabled(false);
+                if (auto button = weakSubmitForResponse.lock()) {
+                    button->setEnabled(false);
+                }
                 store->replyQuestion(requestID, answers);
             });
     actions->addChild(submit);
@@ -2276,15 +2304,18 @@ void AgentClientPage::showSessionActions() {
             pinned ? "取消置顶" : "置顶会话",
             38.0f);
     pin->matchParentWidth();
+    std::weak_ptr<LFButton> weakPin = pin;
     pin->setOnClick(
             [weak = weak_from_this(),
              weakOverlay,
              id = session->id,
-             pin,
+             weakPin,
              hint,
              next = !pinned](LFButton*) {
                 auto self = weak.lock();
                 if (!self) return;
+                auto pin = weakPin.lock();
+                if (!pin) return;
                 pin->setEnabled(false);
                 hint->setText("正在更新置顶状态…");
                 hint->setTextColor(theme::kTextFaint);
@@ -2294,11 +2325,13 @@ void AgentClientPage::showSessionActions() {
                         [weak,
                          weakOverlay,
                          id,
-                         pin,
+                         weakPin,
                          hint,
                          next](bool ok) {
                             auto self = weak.lock();
                             if (!self) return;
+                            auto pin = weakPin.lock();
+                            if (!pin) return;
                             pin->setEnabled(true);
                             if (!ok) {
                                 hint->setText(
@@ -2333,13 +2366,16 @@ void AgentClientPage::showSessionActions() {
     remove->matchParentWidth();
     remove->setBorder(1.0f, 0xFFF0CFCF);
     auto deleteArmed = std::make_shared<bool>(false);
+    std::weak_ptr<LFButton> weakRemove = remove;
     remove->setOnClick(
             [weak = weak_from_this(),
              weakOverlay,
              id = session->id,
-             remove,
+             weakRemove,
              deleteHint,
              deleteArmed](LFButton*) {
+                auto remove = weakRemove.lock();
+                if (!remove) return;
                 if (!*deleteArmed) {
                     *deleteArmed = true;
                     remove->setText("确认永久删除");
@@ -2360,9 +2396,11 @@ void AgentClientPage::showSessionActions() {
                 self->m_store->deleteSession(
                         id,
                         [weakOverlay,
-                         remove,
+                         weakRemove,
                          deleteHint,
                          deleteArmed](bool ok) {
+                            auto remove = weakRemove.lock();
+                            if (!remove) return;
                             if (!ok) {
                                 *deleteArmed = false;
                                 remove->setEnabled(true);
@@ -2470,15 +2508,18 @@ void AgentClientPage::showSessionRename() {
             theme::kText,
             0xFFFFFFFF);
     save->setBorder(0.0f, 0x00000000);
+    std::weak_ptr<LFButton> weakSave = save;
     save->setOnClick(
             [weak = weak_from_this(),
              weakOverlay,
              id = session->id,
              input,
              hint,
-             save](LFButton*) {
+             weakSave](LFButton*) {
                 auto self = weak.lock();
                 if (!self) return;
+                auto save = weakSave.lock();
+                if (!save) return;
                 const std::string title = trimmed(input->getText());
                 if (title.empty()) {
                     hint->setText("标题不能为空");
@@ -2497,9 +2538,11 @@ void AgentClientPage::showSessionRename() {
                         [weak,
                          weakOverlay,
                          hint,
-                         save](bool ok) {
+                         weakSave](bool ok) {
                             auto self = weak.lock();
                             if (!self) return;
+                            auto save = weakSave.lock();
+                            if (!save) return;
                             save->setEnabled(true);
                             if (!ok) {
                                 hint->setText(
