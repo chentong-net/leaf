@@ -98,7 +98,7 @@ public:
     }
 
     // 获取数组
-    LFJSONArray& asArray() {
+    LFJSONArray& asArray() const {
         if (!isArray()) throw std::runtime_error("LFJSON: Not an array");
         return *std::get<LFJSONArrayPtr>(data);
     }
