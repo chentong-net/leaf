@@ -1849,12 +1849,15 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
             };
     (*refreshSubmitState)();
     std::weak_ptr<LFButton> weakSubmitForResponse = submit;
+    std::weak_ptr<AgentClientStore> weakStore = m_store;
     submit->setOnClick(
             [store = m_store,
              requestID = request.id,
              questions = request.questions,
              drafts,
              errorText,
+             weakStore,
+             refreshSubmitState,
              weakSubmitForResponse](LFButton*) {
                 std::vector<QuestionAnswer> answers;
                 for (size_t index = 0; index < questions.size(); ++index) {
@@ -1876,7 +1879,27 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                 if (auto button = weakSubmitForResponse.lock()) {
                     button->setEnabled(false);
                 }
-                store->replyQuestion(requestID, answers);
+                store->replyQuestion(
+                        requestID,
+                        answers,
+                        [weakStore,
+                         refreshSubmitState,
+                         errorText](bool ok) {
+                            if (ok) return;
+                            if (*refreshSubmitState) {
+                                (*refreshSubmitState)();
+                            }
+                            std::string message = "回答提交失败";
+                            if (auto store = weakStore.lock()) {
+                                if (!store->error().empty()) {
+                                    message = store->error();
+                                }
+                            }
+                            errorText->setText(message);
+                            errorText->setTextColor(theme::kDanger);
+                            errorText->setVisible(true);
+                            errorText->setDisplay(LFDisplay::Flex);
+                        });
             });
     actions->addChild(submit);
     return card;

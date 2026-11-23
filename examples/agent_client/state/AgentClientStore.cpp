@@ -1312,8 +1312,12 @@ void AgentClientStore::replyPermission(
 
 void AgentClientStore::replyQuestion(
         const std::string& requestID,
-        const std::vector<QuestionAnswer>& answers) {
-    if (m_currentSessionID.empty()) return;
+        const std::vector<QuestionAnswer>& answers,
+        ActionResult callback) {
+    if (m_currentSessionID.empty()) {
+        if (callback) callback(false);
+        return;
+    }
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
     std::weak_ptr<AgentClientStore> weak = weak_from_this();
@@ -1321,18 +1325,28 @@ void AgentClientStore::replyQuestion(
             sessionID,
             requestID,
             answers,
-            [weak, sessionID, generation](ApiResponse response) mutable {
+            [weak,
+             sessionID,
+             generation,
+             callback = std::move(callback)](ApiResponse response) mutable {
                 postToMain(
-                        [weak, sessionID, generation, response = std::move(response)]() mutable {
+                        [weak,
+                         sessionID,
+                         generation,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
                             auto self = weak.lock();
                             if (!self || sessionID != self->m_currentSessionID ||
                                 generation != self->m_sessionGeneration) {
+                                if (callback) callback(false);
                                 return;
                             }
                             if (!response.ok) {
                                 self->setError(response.message);
+                                if (callback) callback(false);
                             } else {
                                 self->refreshQuestions();
+                                if (callback) callback(true);
                             }
                         });
             });

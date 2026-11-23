@@ -121,7 +121,8 @@ public:
             const std::string& feedback = {});
     void replyQuestion(
             const std::string& requestID,
-            const std::vector<QuestionAnswer>& answers);
+            const std::vector<QuestionAnswer>& answers,
+            ActionResult callback = nullptr);
 
     void setModelConfigID(const std::string& configID);
     void setPromptProfileID(const std::string& profileID);
