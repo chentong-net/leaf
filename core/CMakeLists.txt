@@ -35,6 +35,7 @@ set(LEAF_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFText.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFImage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFInput.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFTextArea.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFNavigator.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFPage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFOverlay.cpp

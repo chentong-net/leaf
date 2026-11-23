@@ -14,6 +14,7 @@
 #endif
 #include "view/base/LFText.h"
 #include "view/base/LFInput.h"
+#include "view/base/LFTextArea.h"
 #include "view/base/LFNavigator.h"
 #include "view/base/LFPage.h"
 #include "view/base/LFOverlay.h"
