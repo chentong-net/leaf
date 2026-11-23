@@ -1,11 +1,14 @@
 #include "AgentClientPage.h"
 
+#include "AgentSettings.h"
 #include "AgentTheme.h"
 #include "LFMarkdownParser.h"
 #include "LFMarkdownRenderer.h"
+#include "text/LFTextLayout.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iomanip>
 #include <sstream>
 #include <utility>
@@ -54,7 +57,7 @@ std::shared_ptr<LFText> makeBlockText(
 
 std::shared_ptr<LFButton> makeButton(
         const std::string& label,
-        float height = 32.0f,
+        float height = 36.0f,
         uint32_t background = theme::kPanel,
         uint32_t textColor = theme::kText) {
     auto button = LFButton::create(label);
@@ -63,11 +66,11 @@ std::shared_ptr<LFButton> makeButton(
     button->setBackgroundColor(LFButtonState::Pressed, theme::kHover);
     button->setBackgroundColor(LFButtonState::Disabled, theme::kHover);
     button->setTextColor(textColor);
-    button->setFontSize(13.0f);
+    button->setFontSize(13.5f);
     button->setFontWeight(LFFontWeight::Medium);
     button->setBorder(1.0f, theme::kBorder);
-    button->setBorderRadius(8.0f);
-    button->setPadding(LFLayoutEdge::Horizontal, 12.0f);
+    button->setBorderRadius(9.0f);
+    button->setPadding(LFLayoutEdge::Horizontal, 14.0f);
     return button;
 }
 
@@ -76,6 +79,37 @@ std::string trimmed(const std::string& value) {
     if (begin == std::string::npos) return {};
     const size_t end = value.find_last_not_of(" \t\r\n");
     return value.substr(begin, end - begin + 1);
+}
+
+std::string compactDirectory(const std::string& directory) {
+    const char* home = std::getenv("HOME");
+    if (home && *home) {
+        const std::string prefix(home);
+        if (directory == prefix) return "~";
+        if (directory.size() > prefix.size() &&
+            directory.compare(0, prefix.size(), prefix) == 0 &&
+            directory[prefix.size()] == '/') {
+            return "~" + directory.substr(prefix.size());
+        }
+    }
+    return directory;
+}
+
+std::string truncatedText(
+        const std::string& value,
+        size_t maxGraphemes) {
+    if (maxGraphemes == 0 ||
+        LFGraphemeCount(value) <= maxGraphemes) {
+        return value;
+    }
+    const size_t keep = maxGraphemes > 1 ? maxGraphemes - 1 : 0;
+    size_t offset = 0;
+    for (size_t index = 0; index < keep; ++index) {
+        const size_t next = LFNextGraphemeBoundary(value, offset);
+        if (next <= offset) break;
+        offset = next;
+    }
+    return value.substr(0, offset) + "…";
 }
 
 std::string formatTokens(long long value) {
@@ -188,6 +222,24 @@ std::string effortLabel(const std::string& effort) {
     return effort;
 }
 
+std::string taskPhaseLabel(const std::string& phase) {
+    if (phase == "clarify") return "澄清需求";
+    if (phase == "investigate") return "调查代码";
+    if (phase == "plan") return "整理计划";
+    if (phase == "execute") return "执行修改";
+    if (phase == "finalize") return "收尾总结";
+    if (phase == "blocked") return "遇到阻塞";
+    return phase;
+}
+
+std::string taskOutcomeLabel(const std::string& status) {
+    if (status == "success") return "已完成";
+    if (status == "partial") return "部分完成";
+    if (status == "blocked") return "已阻塞";
+    if (status == "cancelled") return "已取消";
+    return status;
+}
+
 } // namespace
 
 std::shared_ptr<AgentClientPage> AgentClientPage::create(
@@ -238,6 +290,13 @@ void AgentClientPage::build() {
     m_headerHost->setBackgroundColor(theme::kBackground);
     m_mainColumn->addChild(m_headerHost);
 
+    m_topFiller = LFBox::create();
+    m_topFiller->matchParentWidth();
+    m_topFiller->setMinHeight(1.0f);
+    m_topFiller->setFlexGrow(1.0f);
+    m_topFiller->setDisplay(LFDisplay::None);
+    m_mainColumn->addChild(m_topFiller);
+
     m_threadScroll = LFScrollView::createVertical();
     m_threadScroll->setFlexGrow(1.0f);
     m_threadScroll->setFlexShrink(1.0f);
@@ -253,6 +312,32 @@ void AgentClientPage::build() {
     m_threadContent->setPadding(LFLayoutEdge::Top, 20.0f);
     m_threadContent->setPadding(LFLayoutEdge::Bottom, 12.0f);
     m_threadScroll->addChild(m_threadContent);
+
+    m_emptyLanding = LFLinear::createVertical();
+    m_emptyLanding->matchParentWidth();
+    m_emptyLanding->wrapContentHeight();
+    m_emptyLanding->setPadding(
+            LFLayoutEdge::Horizontal,
+            theme::kContentPadding);
+    m_emptyLanding->setPadding(LFLayoutEdge::Bottom, 18.0f);
+    m_emptyLanding->setSpacing(10.0f);
+    m_emptyLanding->setDisplay(LFDisplay::None);
+    m_emptyLanding->setVisible(false);
+    m_mainColumn->addChild(m_emptyLanding);
+
+    auto emptyTitle = makeBlockText(
+            "今天想让我做点什么？",
+            28.0f,
+            theme::kText,
+            LFFontWeight::SemiBold);
+    emptyTitle->setTextHAlign(LFTextHAlign::Center);
+    m_emptyLanding->addChild(emptyTitle);
+    auto emptyHint = makeBlockText(
+            "描述任务、提出问题，或让 Agent 检查当前项目。",
+            13.5f,
+            theme::kTextFaint);
+    emptyHint->setTextHAlign(LFTextHAlign::Center);
+    m_emptyLanding->addChild(emptyHint);
 
     m_interactionHost = LFLinear::createVertical();
     m_interactionHost->matchParentWidth();
@@ -270,6 +355,13 @@ void AgentClientPage::build() {
             theme::kContentPadding);
     m_composerHost->setPadding(LFLayoutEdge::Bottom, 8.0f);
     m_mainColumn->addChild(m_composerHost);
+
+    m_bottomFiller = LFBox::create();
+    m_bottomFiller->matchParentWidth();
+    m_bottomFiller->setMinHeight(1.0f);
+    m_bottomFiller->setFlexGrow(1.0f);
+    m_bottomFiller->setDisplay(LFDisplay::None);
+    m_mainColumn->addChild(m_bottomFiller);
 
     auto composer = LFLinear::createVertical();
     composer->matchParentWidth();
@@ -291,7 +383,7 @@ void AgentClientPage::build() {
 
     m_input = LFTextArea::create();
     m_input->matchParentWidth();
-    m_input->setHeight(66.0f);
+    m_input->setHeight(54.0f);
     m_input->setFontSize(14.0f);
     m_input->setLineHeight(1.55f);
     m_input->setTextColor(theme::kText);
@@ -299,12 +391,53 @@ void AgentClientPage::build() {
     m_input->setCursorColor(theme::kText);
     m_input->setPlaceholder("发消息…（Enter 发送，Shift+Enter 换行）");
     std::weak_ptr<AgentClientPage> weak = weak_from_this();
+    std::weak_ptr<LFLinear> weakComposer = composer;
+    m_input->setOnFocusChange(
+            [weakComposer](bool focused) {
+                if (auto target = weakComposer.lock()) {
+                    target->setBorder(
+                            focused ? 1.5f : 1.0f,
+                            focused
+                                    ? theme::kBorderStrong
+                                    : theme::kBorder);
+                }
+            });
     m_input->setOnChange([weak](const std::string&) {
-        if (auto self = weak.lock()) self->updateSendEnabled();
+        if (auto self = weak.lock()) {
+            self->updateInputHeight();
+            self->updateSendEnabled();
+        }
     });
     m_input->setOnSubmit([weak](const std::string&) {
         if (auto self = weak.lock()) self->submitCurrentInput();
     });
+    m_input->setOnShortcut(
+            [weak](LFKeyCode key, uint32_t modifiers) {
+                auto self = weak.lock();
+                if (!self) return false;
+                const bool command =
+                        (modifiers & LFKeyModSuper) != 0;
+                if (command && key == LFKeyCode::KeyN) {
+                    self->m_store->startNewSession();
+                    return true;
+                }
+                if (command && key == LFKeyCode::Comma) {
+                    self->showSettings();
+                    return true;
+                }
+                if (command &&
+                    (modifiers & LFKeyModShift) != 0 &&
+                    key == LFKeyCode::KeyM) {
+                    self->showSessionActions();
+                    return true;
+                }
+                if (key == LFKeyCode::Escape &&
+                    self->m_store->running()) {
+                    self->m_store->interrupt();
+                    return true;
+                }
+                return false;
+            });
     composer->addChild(m_input);
 
     auto toolbar = LFLinear::createHorizontal();
@@ -324,11 +457,13 @@ void AgentClientPage::build() {
     auto configureDropdown = [](const std::shared_ptr<LFDropdown>& dropdown,
                                 float width) {
         dropdown->setWidth(width);
+        dropdown->setHeight(36.0f);
+        dropdown->setFlexShrink(0.0f);
         dropdown->setDisplayMode(LFDropdownDisplayMode::Popup);
-        dropdown->setOptionHeight(34.0f);
+        dropdown->setOptionHeight(36.0f);
         dropdown->setMaxPanelHeight(240.0f);
-        dropdown->setFontSize(11.5f);
-        dropdown->setCornerRadius(8.0f);
+        dropdown->setFontSize(12.0f);
+        dropdown->setCornerRadius(9.0f);
         dropdown->setBorderColor(theme::kBorder);
         dropdown->setTriggerBackgroundColor(theme::kPanel, theme::kHover);
         dropdown->setPanelBackgroundColor(theme::kBackground);
@@ -339,13 +474,14 @@ void AgentClientPage::build() {
         dropdown->setTextColor(theme::kTextDim);
         dropdown->setSelectedTextColor(theme::kText);
         dropdown->setPlaceholderColor(theme::kTextFaint);
+        dropdown->setIndicatorText("  选择", "  收起");
         if (dropdown->getTriggerButton()) {
-            dropdown->getTriggerButton()->setHeight(32.0f);
+            dropdown->getTriggerButton()->setHeight(36.0f);
         }
     };
 
     m_modelDropdown = LFDropdown::create();
-    configureDropdown(m_modelDropdown, 132.0f);
+    configureDropdown(m_modelDropdown, 152.0f);
     m_modelDropdown->setPlaceholder("模型配置");
     m_modelDropdown->setOnSelectionChanged(
             [weak](int index, const std::string&) {
@@ -361,7 +497,7 @@ void AgentClientPage::build() {
     toolbar->addChild(m_modelDropdown);
 
     m_profileDropdown = LFDropdown::create();
-    configureDropdown(m_profileDropdown, 90.0f);
+    configureDropdown(m_profileDropdown, 136.0f);
     m_profileDropdown->setPlaceholder("提示配置");
     m_profileDropdown->setOnSelectionChanged(
             [weak](int index, const std::string&) {
@@ -377,7 +513,7 @@ void AgentClientPage::build() {
     toolbar->addChild(m_profileDropdown);
 
     m_reasoningDropdown = LFDropdown::create();
-    configureDropdown(m_reasoningDropdown, 90.0f);
+    configureDropdown(m_reasoningDropdown, 188.0f);
     m_reasoningDropdown->setPlaceholder("思考强度");
     m_reasoningDropdown->setOnSelectionChanged(
             [weak](int index, const std::string&) {
@@ -393,31 +529,31 @@ void AgentClientPage::build() {
     toolbar->addChild(m_reasoningDropdown);
 
     m_stopButton = makeButton(
-            "II",
-            34.0f,
+            "停止生成",
+            36.0f,
             theme::kDanger,
             0xFFFFFFFF);
-    m_stopButton->setWidth(34.0f);
+    m_stopButton->setWidth(88.0f);
     m_stopButton->setClickEffect(LFClickEffect::None);
     m_stopButton->setBorder(0.0f, 0x00000000);
-    m_stopButton->setBorderRadius(17.0f);
-    m_stopButton->setFontSize(12.0f);
+    m_stopButton->setBorderRadius(9.0f);
+    m_stopButton->setFontSize(12.5f);
     m_stopButton->setOnClick([store = m_store](LFButton*) {
         store->interrupt();
     });
     toolbar->addChild(m_stopButton);
 
     m_sendButton = makeButton(
-            ">",
-            34.0f,
+            "发送",
+            36.0f,
             theme::kText,
             0xFFFFFFFF);
-    m_sendButton->setWidth(34.0f);
+    m_sendButton->setWidth(66.0f);
     m_sendButton->setClickEffect(LFClickEffect::None);
     m_sendButton->setBorder(0.0f, 0x00000000);
-    m_sendButton->setBorderRadius(17.0f);
-    m_sendButton->setFontSize(17.0f);
-    m_sendButton->setFontWeight(LFFontWeight::SemiBold);
+    m_sendButton->setBorderRadius(9.0f);
+    m_sendButton->setFontSize(13.0f);
+    m_sendButton->setFontWeight(LFFontWeight::Medium);
     m_sendButton->setOnClick([weak](LFButton*) {
         if (auto self = weak.lock()) self->submitCurrentInput();
     });
@@ -480,6 +616,7 @@ void AgentClientPage::scheduleThreadRefresh() {
 }
 
 void AgentClientPage::scheduleThreadScrollToBottom() {
+    if (!m_threadPinnedToBottom) return;
     std::weak_ptr<AgentClientPage> weak = weak_from_this();
     LFEngine::getInstance().addFrameTask([weak]() {
         auto self = weak.lock();
@@ -520,7 +657,7 @@ void AgentClientPage::refreshSidebar() {
 
     auto settingsButton = makeButton(
             "设置",
-            28.0f,
+            32.0f,
             0x00000000,
             theme::kTextDim);
     settingsButton->setBorder(0.0f, 0x00000000);
@@ -539,7 +676,7 @@ void AgentClientPage::refreshSidebar() {
     m_sidebarHost->addChild(newSessionWrap);
 
     auto newSession = makeButton(
-            "＋  新会话",
+            "新会话",
             42.0f,
             theme::kAccentSoft,
             theme::kText);
@@ -568,11 +705,12 @@ void AgentClientPage::refreshSidebar() {
     sectionHeader->addChild(sectionTitle);
 
     auto addWorkspace = makeButton(
-            "＋",
-            28.0f,
+            "添加",
+            32.0f,
             0x00000000,
             theme::kTextDim);
     addWorkspace->setBorder(0.0f, 0x00000000);
+    addWorkspace->setFontSize(12.0f);
     addWorkspace->setOnClick([weak = weak_from_this()](LFButton*) {
         if (auto self = weak.lock()) self->showSettings();
     });
@@ -641,8 +779,8 @@ LFNode::Ptr AgentClientPage::createWorkspaceRow(const Workspace& workspace) {
     group->addChild(row);
 
     auto icon = makeText(
-            "▣",
-            14.0f,
+            "目录",
+            10.5f,
             active ? theme::kText : theme::kTextDim);
     row->addChild(icon);
 
@@ -656,7 +794,7 @@ LFNode::Ptr AgentClientPage::createWorkspaceRow(const Workspace& workspace) {
     row->addChild(name);
 
     auto path = makeText(
-            "(" + workspace.directory + ")",
+            "(" + compactDirectory(workspace.directory) + ")",
             11.0f,
             theme::kTextFaint);
     path->setFlexShrink(1.0f);
@@ -692,7 +830,7 @@ LFNode::Ptr AgentClientPage::createSessionRow(const Session& session) {
     });
 
     auto title = makeText(
-            session.title,
+            truncatedText(session.title, 18),
             13.0f,
             active ? theme::kText : theme::kTextDim,
             active ? LFFontWeight::Medium : LFFontWeight::Regular);
@@ -702,7 +840,10 @@ LFNode::Ptr AgentClientPage::createSessionRow(const Session& session) {
     row->addChild(title);
 
     if (session.pinnedAt) {
-        row->addChild(makeText("•", 14.0f, theme::kTextFaint));
+        row->addChild(makeText(
+                "已置顶",
+                10.5f,
+                theme::kTextFaint));
     }
     return row;
 }
@@ -721,7 +862,9 @@ void AgentClientPage::refreshHeader() {
 
     const Session* session = m_store->currentSession();
     auto title = makeText(
-            session ? session->title : "新会话",
+            session
+                    ? truncatedText(session->title, 34)
+                    : "新会话",
             14.0f,
             theme::kText,
             LFFontWeight::Medium);
@@ -730,16 +873,52 @@ void AgentClientPage::refreshHeader() {
     title->setMaxLines(1);
     row->addChild(title);
 
-    const std::string model = !m_store->health().model.empty()
-            ? m_store->health().model
-            : (session ? session->model : std::string());
-    if (!model.empty()) {
-        row->addChild(makeText(model, 11.5f, theme::kTextFaint));
+    if (session) {
+        auto actions = makeButton(
+                "更多",
+                30.0f,
+                0x00000000,
+                theme::kTextDim);
+        actions->setWidth(54.0f);
+        actions->setBorder(0.0f, 0x00000000);
+        actions->setFontSize(11.5f);
+        actions->setPadding(LFLayoutEdge::Horizontal, 6.0f);
+        actions->setOnClick([weak = weak_from_this()](LFButton*) {
+            if (auto self = weak.lock()) self->showSessionActions();
+        });
+        row->addChild(actions);
     }
 }
 
 void AgentClientPage::refreshThread() {
+    if (m_scrollSessionID != m_store->currentSessionID()) {
+        m_scrollSessionID = m_store->currentSessionID();
+        m_threadPinnedToBottom = true;
+    } else if (m_threadScroll &&
+               !m_threadContent->getChildren().empty()) {
+        m_threadPinnedToBottom =
+                m_threadScroll->getDistanceFromBottom() < 96.0f;
+    }
     clearChildren(m_threadContent);
+
+    const bool emptyConversation =
+            !m_store->loading() &&
+            !m_store->loadingConversation() &&
+            m_store->activeWorkspace() != nullptr &&
+            m_store->messages().empty();
+    m_topFiller->setDisplay(
+            emptyConversation ? LFDisplay::Flex : LFDisplay::None);
+    m_topFiller->setVisible(emptyConversation);
+    m_bottomFiller->setDisplay(
+            emptyConversation ? LFDisplay::Flex : LFDisplay::None);
+    m_bottomFiller->setVisible(emptyConversation);
+    m_emptyLanding->setDisplay(
+            emptyConversation ? LFDisplay::Flex : LFDisplay::None);
+    m_emptyLanding->setVisible(emptyConversation);
+    m_threadScroll->setDisplay(
+            emptyConversation ? LFDisplay::None : LFDisplay::Flex);
+    m_threadScroll->setVisible(!emptyConversation);
+    m_threadScroll->setFlexGrow(emptyConversation ? 0.0f : 1.0f);
 
     if (m_store->loading()) {
         auto loading = makeBlockText(
@@ -798,23 +977,6 @@ void AgentClientPage::refreshThread() {
     }
 
     if (m_store->messages().empty()) {
-        auto title = makeBlockText(
-                "今天想让我做点什么？",
-                28.0f,
-                theme::kText,
-                LFFontWeight::SemiBold);
-        title->setTextHAlign(LFTextHAlign::Center);
-        title->setMargin(LFLayoutEdge::Top, 82.0f);
-        m_threadContent->addChild(title);
-
-        auto hint = makeBlockText(
-                "描述任务、提出问题，或让 Agent 检查当前项目。",
-                13.5f,
-                theme::kTextFaint);
-        hint->setTextHAlign(LFTextHAlign::Center);
-        hint->setMargin(LFLayoutEdge::Top, 10.0f);
-        m_threadContent->addChild(hint);
-        scheduleThreadScrollToBottom();
         return;
     }
 
@@ -838,7 +1000,8 @@ LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {
         row->addChild(spacer);
 
         auto bubble = LFLinear::createVertical();
-        bubble->setWidthPercent(72.0f);
+        bubble->wrapContentWidth();
+        bubble->setMaxWidth(520.0f);
         bubble->wrapContentHeight();
         bubble->setPadding(LFLayoutEdge::Horizontal, 15.0f);
         bubble->setPadding(LFLayoutEdge::Vertical, 9.0f);
@@ -850,10 +1013,12 @@ LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {
 
         for (const Content& content : message.content) {
             if (content.type == "text" && !content.text.empty()) {
-                bubble->addChild(makeBlockText(
+                auto text = makeText(
                         content.text,
                         14.0f,
-                        theme::kText));
+                        theme::kText);
+                text->setMaxWidth(480.0f);
+                bubble->addChild(text);
             } else {
                 const std::string label = !content.name.empty()
                         ? content.name
@@ -870,16 +1035,9 @@ LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {
     }
 
     if (message.role != "assistant") {
-        std::string text = message.role == "system"
-                ? "系统上下文"
-                : "上下文已压缩";
-        auto notice = makeBlockText(
-                text,
-                11.5f,
-                theme::kTextFaint);
-        notice->setTextHAlign(LFTextHAlign::Center);
-        notice->setMargin(LFLayoutEdge::Bottom, 12.0f);
-        return notice;
+        auto hidden = LFBox::create();
+        hidden->setDisplay(LFDisplay::None);
+        return hidden;
     }
 
     auto messageView = LFLinear::createVertical();
@@ -888,8 +1046,10 @@ LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {
     messageView->setSpacing(8.0f);
     messageView->setMargin(LFLayoutEdge::Bottom, 18.0f);
 
-    for (const Part& part : message.parts) {
-        messageView->addChild(createAssistantPart(part));
+    for (size_t index = 0; index < message.parts.size(); ++index) {
+        messageView->addChild(createAssistantPart(
+                message.parts[index],
+                message.id + ":" + std::to_string(index)));
     }
     if (message.parts.empty() && !message.error.empty()) {
         messageView->addChild(makeBlockText(
@@ -912,17 +1072,19 @@ LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {
     return messageView;
 }
 
-LFNode::Ptr AgentClientPage::createAssistantPart(const Part& part) {
+LFNode::Ptr AgentClientPage::createAssistantPart(
+        const Part& part,
+        const std::string& key) {
     if (part.type == "text") {
         return part.text.empty()
                 ? LFBox::create()
                 : createMarkdown(part.text);
     }
     if (part.type == "reasoning") {
-        return createReasoningCard(part);
+        return createReasoningCard(part, key);
     }
     if (part.type == "tool") {
-        return createToolCard(part);
+        return createToolCard(part, key);
     }
     if (part.type == "file") {
         return makeBlockText(
@@ -938,99 +1100,162 @@ LFNode::Ptr AgentClientPage::createAssistantPart(const Part& part) {
     return LFBox::create();
 }
 
-LFNode::Ptr AgentClientPage::createReasoningCard(const Part& part) {
+LFNode::Ptr AgentClientPage::createReasoningCard(
+        const Part& part,
+        const std::string& key) {
     auto card = LFLinear::createVertical();
     card->matchParentWidth();
     card->wrapContentHeight();
-    card->setPadding(LFLayoutEdge::Horizontal, 12.0f);
-    card->setPadding(LFLayoutEdge::Top, 3.0f);
-    card->setPadding(LFLayoutEdge::Bottom, 6.0f);
-    card->setBorderRadius(9.0f);
-    card->setBackgroundColor(theme::kPanel);
-    card->setBorder(1.0f, theme::kBorder);
+    card->setSpacing(4.0f);
+    card->setMargin(LFLayoutEdge::Bottom, 4.0f);
 
-    auto header = makeBlockText(
-            ">  思考过程",
-            12.0f,
-            theme::kTextFaint,
-            LFFontWeight::Medium);
-    header->setPadding(LFLayoutEdge::Vertical, 5.0f);
+    auto header = LFLinear::createHorizontal();
+    header->matchParentWidth();
+    header->setHeight(32.0f);
+    header->setGravity(LFAlignment::Start, LFAlignment::Center);
+    header->setSpacing(8.0f);
     card->addChild(header);
+
+    auto accent = LFBox::create();
+    accent->setWidth(2.0f);
+    accent->setHeight(18.0f);
+    accent->setBorderRadius(1.0f);
+    accent->setBackgroundColor(theme::kBorderStrong);
+    header->addChild(accent);
+
+    auto label = makeText(
+            "思考过程",
+            12.5f,
+            theme::kTextDim,
+            LFFontWeight::Medium);
+    label->setFlexGrow(1.0f);
+    header->addChild(label);
+
+    const bool expanded = m_expandedDetailKeys.find(key) !=
+            m_expandedDetailKeys.end();
+    auto toggle = makeButton(
+            expanded ? "收起" : "展开",
+            30.0f,
+            0x00000000,
+            theme::kTextDim);
+    toggle->setWidth(56.0f);
+    toggle->setBorder(0.0f, 0x00000000);
+    toggle->setFontSize(12.0f);
+    toggle->setPadding(LFLayoutEdge::Horizontal, 6.0f);
+    header->addChild(toggle);
 
     auto body = makeBlockText(
             part.text,
             12.5f,
             theme::kTextDim);
-    body->setPadding(LFLayoutEdge::Bottom, 6.0f);
-    body->setVisible(false);
+    body->setPadding(LFLayoutEdge::Horizontal, 10.0f);
+    body->setPadding(LFLayoutEdge::Bottom, 8.0f);
+    body->setVisible(expanded);
+    body->setDisplay(expanded ? LFDisplay::Flex : LFDisplay::None);
     card->addChild(body);
 
-    auto expanded = std::make_shared<bool>(false);
-    card->setOnTap([header, body, expanded](const LFPoint&) {
-        *expanded = !*expanded;
-        header->setText(*expanded ? "v  思考过程" : ">  思考过程");
-        body->setVisible(*expanded);
-    });
+    toggle->setOnClick(
+            [weak = weak_from_this(),
+             key,
+             body,
+             toggle](LFButton*) {
+                auto self = weak.lock();
+                if (!self) return;
+                const bool next = self->m_expandedDetailKeys.find(key) ==
+                        self->m_expandedDetailKeys.end();
+                if (next) {
+                    self->m_expandedDetailKeys.insert(key);
+                } else {
+                    self->m_expandedDetailKeys.erase(key);
+                }
+                body->setVisible(next);
+                body->setDisplay(next ? LFDisplay::Flex : LFDisplay::None);
+                toggle->setText(next ? "收起" : "展开");
+            });
     return card;
 }
 
-LFNode::Ptr AgentClientPage::createToolCard(const Part& part) {
+LFNode::Ptr AgentClientPage::createToolCard(
+        const Part& part,
+        const std::string& key) {
     auto card = LFLinear::createVertical();
     card->matchParentWidth();
     card->wrapContentHeight();
-    card->setBackgroundColor(theme::kPanel);
+    card->setBackgroundColor(theme::kBackground);
     card->setBorder(1.0f, theme::kBorder);
-    card->setBorderRadius(10.0f);
+    card->setBorderRadius(12.0f);
     card->setMasksToBounds(true);
+    card->setMargin(LFLayoutEdge::Bottom, 8.0f);
 
     auto header = LFLinear::createHorizontal();
     header->matchParentWidth();
-    header->wrapContentHeight();
+    header->setHeight(42.0f);
     header->setPadding(LFLayoutEdge::Horizontal, 12.0f);
-    header->setPadding(LFLayoutEdge::Vertical, 9.0f);
     header->setGravity(LFAlignment::Start, LFAlignment::Center);
     header->setSpacing(8.0f);
     card->addChild(header);
 
     const bool pending = part.toolState.status == "pending";
     const bool error = part.toolState.status == "error";
-    auto dot = LFBox::create();
-    dot->setWidth(7.0f);
-    dot->setHeight(7.0f);
-    dot->setBorderRadius(4.0f);
-    dot->setBackgroundColor(
+
+    const std::string status = pending
+            ? "执行中"
+            : (error ? "失败" : "成功");
+    header->addChild(makeText(
+            status,
+            11.5f,
             pending
                     ? theme::kTextDim
-                    : (error ? theme::kDanger : theme::kSuccess));
-    header->addChild(dot);
+                    : (error ? theme::kDanger : theme::kSuccess),
+            LFFontWeight::Medium));
 
     auto name = makeText(
-            part.name.empty() ? "工具" : part.name,
+            part.name.empty() ? "未知工具" : part.name,
             12.5f,
             theme::kText,
             LFFontWeight::SemiBold);
+    name->setFlexShrink(1.0f);
     name->setMaxLines(1);
     header->addChild(name);
 
     auto summary = makeText(
-            part.inputJson.empty() ? (pending ? "执行中…" : "")
-                                   : part.inputJson,
-            11.5f,
+            part.inputJson.empty()
+                    ? "无输入参数"
+                    : truncatedText(part.inputJson, 64),
+            11.0f,
             theme::kTextFaint);
     summary->setFlexGrow(1.0f);
     summary->setFlexShrink(1.0f);
     summary->setMaxLines(1);
     header->addChild(summary);
 
-    auto chevron = makeText(">", 13.0f, theme::kTextFaint);
-    header->addChild(chevron);
+    const bool expanded = m_expandedDetailKeys.find(key) !=
+            m_expandedDetailKeys.end();
+    auto toggle = makeButton(
+            expanded ? "收起" : "展开",
+            30.0f,
+            0x00000000,
+            theme::kTextDim);
+    toggle->setWidth(56.0f);
+    toggle->setBorder(0.0f, 0x00000000);
+    toggle->setFontSize(12.0f);
+    toggle->setPadding(LFLayoutEdge::Horizontal, 6.0f);
+    header->addChild(toggle);
 
     auto body = LFLinear::createVertical();
     body->matchParentWidth();
     body->wrapContentHeight();
     body->setPadding(LFLayoutEdge::Horizontal, 12.0f);
     body->setPadding(LFLayoutEdge::Bottom, 11.0f);
-    body->setVisible(false);
+    body->setVisible(expanded);
+    body->setDisplay(expanded ? LFDisplay::Flex : LFDisplay::None);
+
+    auto fullInput = makeBlockText(
+            part.inputJson.empty() ? "无输入参数" : "输入：" + part.inputJson,
+            11.5f,
+            theme::kTextFaint);
+    fullInput->setMaxLines(3);
+    body->addChild(fullInput);
 
     auto output = makeBlockText(
             toolOutputText(part.toolState),
@@ -1055,18 +1280,30 @@ LFNode::Ptr AgentClientPage::createToolCard(const Part& part) {
     }
     card->addChild(body);
 
-    auto expanded = std::make_shared<bool>(false);
     header->setOnHoverChange([weakHeader = std::weak_ptr<LFNode>(header)](bool hovered) {
         if (auto target = weakHeader.lock()) {
             target->setBackgroundColor(
                     hovered ? theme::kHover : 0x00000000);
         }
     });
-    header->setOnTap([body, chevron, expanded](const LFPoint&) {
-        *expanded = !*expanded;
-        body->setVisible(*expanded);
-        chevron->setText(*expanded ? "v" : ">");
-    });
+    toggle->setOnClick(
+            [weak = weak_from_this(),
+             key,
+             body,
+             toggle](LFButton*) {
+                auto self = weak.lock();
+                if (!self) return;
+                const bool next = self->m_expandedDetailKeys.find(key) ==
+                        self->m_expandedDetailKeys.end();
+                if (next) {
+                    self->m_expandedDetailKeys.insert(key);
+                } else {
+                    self->m_expandedDetailKeys.erase(key);
+                }
+                body->setVisible(next);
+                body->setDisplay(next ? LFDisplay::Flex : LFDisplay::None);
+                toggle->setText(next ? "收起" : "展开");
+            });
     return card;
 }
 
@@ -1075,6 +1312,11 @@ void AgentClientPage::refreshInteractions() {
     bool hasContent = false;
 
     const Session* session = m_store->currentSession();
+    if (m_taskExpansionSessionID != m_store->currentSessionID()) {
+        m_taskExpansionSessionID = m_store->currentSessionID();
+        m_taskExpanded = true;
+        m_expandedDetailKeys.clear();
+    }
     if ((m_store->task() ||
          (session && !session->todos.empty())) &&
         m_store->currentSessionID().size() > 0) {
@@ -1111,11 +1353,18 @@ LFNode::Ptr AgentClientPage::createTaskCard() {
     auto card = LFLinear::createVertical();
     card->matchParentWidth();
     card->wrapContentHeight();
-    card->setPadding(LFLayoutEdge::All, 12.0f);
-    card->setSpacing(6.0f);
+    card->setPadding(LFLayoutEdge::Horizontal, 12.0f);
+    card->setPadding(LFLayoutEdge::Top, 8.0f);
+    card->setPadding(LFLayoutEdge::Bottom, 12.0f);
+    card->setSpacing(8.0f);
     card->setBackgroundColor(theme::kPanel);
-    card->setBorder(1.0f, theme::kBorder);
-    card->setBorderRadius(11.0f);
+    card->setBorder(
+            1.0f,
+            task && task->outcome &&
+                            task->outcome->status == "success"
+                    ? 0xFFCCE8D4
+                    : theme::kBorderStrong);
+    card->setBorderRadius(12.0f);
     card->setMargin(LFLayoutEdge::Bottom, 10.0f);
 
     auto header = LFLinear::createHorizontal();
@@ -1125,43 +1374,142 @@ LFNode::Ptr AgentClientPage::createTaskCard() {
     header->setSpacing(8.0f);
     card->addChild(header);
 
-    std::string title = "任务进度";
-    if (task && !task->phase.empty()) title += " · " + task->phase;
     auto heading = makeText(
-            title,
+            "任务进度",
             12.5f,
             theme::kText,
             LFFontWeight::SemiBold);
-    heading->setFlexGrow(1.0f);
     header->addChild(heading);
 
     if (task) {
+        if (!task->phase.empty()) {
+            header->addChild(makeText(
+                    taskPhaseLabel(task->phase),
+                    11.0f,
+                    theme::kTextDim));
+        }
+        auto spacer = LFBox::create();
+        spacer->setFlexGrow(1.0f);
+        spacer->setMinWidth(1.0f);
+        header->addChild(spacer);
+        const long long checkpointSteps =
+                task->budget.checkpointSteps > 0
+                ? task->budget.checkpointSteps
+                : task->budget.totalSteps;
         header->addChild(makeText(
                 std::to_string(task->budget.usedSteps) +
                         " / " +
-                        std::to_string(task->budget.totalSteps) +
-                        " 步",
+                        std::to_string(checkpointSteps),
                 11.0f,
                 theme::kTextFaint));
-        if (!task->contract.goal.empty()) {
-            card->addChild(makeBlockText(
-                    task->contract.goal,
-                    12.0f,
-                    theme::kTextDim));
-        }
+    } else {
+        auto spacer = LFBox::create();
+        spacer->setFlexGrow(1.0f);
+        spacer->setMinWidth(1.0f);
+        header->addChild(spacer);
     }
 
-    if (session) {
-        for (const Todo& todo : session->todos) {
-            std::string marker = "[ ]";
-            if (todo.status == "completed") marker = "[x]";
-            else if (todo.status == "in_progress") marker = "[>]";
+    auto toggle = makeButton(
+            m_taskExpanded ? "收起" : "展开",
+            28.0f,
+            0x00000000,
+            theme::kTextDim);
+    toggle->setWidth(52.0f);
+    toggle->setBorder(0.0f, 0x00000000);
+    toggle->setFontSize(11.5f);
+    toggle->setPadding(LFLayoutEdge::Horizontal, 6.0f);
+    toggle->setOnClick(
+            [weak = weak_from_this(), toggle](LFButton*) {
+                auto self = weak.lock();
+                if (!self) return;
+                self->m_taskExpanded = !self->m_taskExpanded;
+                toggle->setText(
+                        self->m_taskExpanded ? "收起" : "展开");
+                self->refreshInteractions();
+            });
+    header->addChild(toggle);
+
+    if (!m_taskExpanded) return card;
+
+    if (session && !session->todos.empty()) {
+        const size_t visibleTodos = std::min<size_t>(
+                session->todos.size(),
+                6);
+        for (size_t todoIndex = 0;
+             todoIndex < visibleTodos;
+             ++todoIndex) {
+            const Todo& todo = session->todos[todoIndex];
+            std::string marker = "待处理";
+            if (todo.status == "completed") marker = "已完成";
+            else if (todo.status == "in_progress") marker = "进行中";
             card->addChild(makeBlockText(
-                    marker + "  " + todo.content,
+                    marker + "：" +
+                            truncatedText(todo.content, 180),
                     11.5f,
                     todo.status == "completed"
                             ? theme::kTextFaint
                             : theme::kTextDim));
+        }
+        if (session->todos.size() > visibleTodos) {
+            card->addChild(makeBlockText(
+                    "另有 " +
+                            std::to_string(
+                                    session->todos.size() -
+                                    visibleTodos) +
+                            " 项待办",
+                    11.0f,
+                    theme::kTextFaint));
+        }
+    }
+
+    if (task) {
+        std::string metadata =
+                "修改文件 " +
+                std::to_string(task->changedPaths.size()) +
+                " 个 · 累计步骤 " +
+                std::to_string(task->budget.totalSteps);
+        if (task->outcome) {
+            metadata += " · " + taskOutcomeLabel(task->outcome->status);
+        }
+        card->addChild(makeBlockText(
+                metadata,
+                11.0f,
+                theme::kTextFaint));
+
+        if (!task->changedPaths.empty()) {
+            std::string paths;
+            const size_t visible = std::min<size_t>(
+                    task->changedPaths.size(),
+                    5);
+            for (size_t index = 0; index < visible; ++index) {
+                if (index > 0) paths += "、";
+                paths += truncatedText(
+                        task->changedPaths[index],
+                        120);
+            }
+            if (task->changedPaths.size() > visible) {
+                paths += " 等 " +
+                        std::to_string(task->changedPaths.size()) +
+                        " 个文件";
+            }
+            card->addChild(makeBlockText(
+                    "修改：" + paths,
+                    10.5f,
+                    theme::kTextFaint));
+        }
+
+        if (task->outcome && !task->outcome->remaining.empty()) {
+            std::string remaining;
+            for (size_t index = 0;
+                 index < task->outcome->remaining.size();
+                 ++index) {
+                if (index > 0) remaining += "；";
+                remaining += task->outcome->remaining[index];
+            }
+            card->addChild(makeBlockText(
+                    "剩余：" + remaining,
+                    11.0f,
+                    theme::kWarning));
         }
     }
     return card;
@@ -1213,6 +1561,7 @@ LFNode::Ptr AgentClientPage::createPermissionCard(
     card->addChild(actions);
 
     auto allowOnce = makeButton("仅本次允许");
+    allowOnce->setWidth(112.0f);
     allowOnce->setOnClick(
             [store = m_store, id = request.id](LFButton*) {
                 store->replyPermission(id, "once");
@@ -1221,6 +1570,7 @@ LFNode::Ptr AgentClientPage::createPermissionCard(
 
     if (!request.save.empty()) {
         auto always = makeButton("总是允许");
+        always->setWidth(96.0f);
         always->setOnClick(
                 [store = m_store, id = request.id](LFButton*) {
                     store->replyPermission(id, "always");
@@ -1230,10 +1580,11 @@ LFNode::Ptr AgentClientPage::createPermissionCard(
 
     auto reject = makeButton(
             "拒绝",
-            32.0f,
+            36.0f,
             theme::kBackground,
             theme::kDanger);
     reject->setBorder(1.0f, 0xFFF0CFCF);
+    reject->setWidth(72.0f);
     reject->setOnClick(
             [store = m_store, id = request.id](LFButton*) {
                 store->replyPermission(id, "reject", "用户拒绝了该操作");
@@ -1274,6 +1625,8 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
     }
 
     auto drafts = std::make_shared<std::vector<std::shared_ptr<Draft>>>();
+    auto refreshSubmitState =
+            std::make_shared<std::function<void()>>();
 
     for (const Question& question : request.questions) {
         auto draft = std::make_shared<Draft>();
@@ -1311,7 +1664,7 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
             row->setBorderRadius(8.0f);
             row->setBackgroundColor(0xB3FFFFFF);
 
-            std::string label = "[ ]  " + option.label;
+            std::string label = "未选择：" + option.label;
             if (!option.description.empty()) {
                 label += "\n" + option.description;
             }
@@ -1328,8 +1681,8 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
 
         auto custom = LFInput::create();
         custom->matchParentWidth();
-        custom->setHeight(34.0f);
-        custom->setFontSize(12.5f);
+        custom->setHeight(40.0f);
+        custom->setFontSize(13.0f);
         custom->setPlaceholder("也可以直接输入其他答案");
         custom->setTextColor(theme::kText);
         custom->setPlaceholderColor(theme::kTextFaint);
@@ -1340,13 +1693,16 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                  multiple = question.multiple,
                  optionTexts,
                  optionRows,
-                 options = question.options](
+                 options = question.options,
+                 refreshSubmitState](
                         const std::string& value) {
                     draft->custom = value;
                     if (!multiple && !trimmed(value).empty()) {
                         draft->selected.clear();
                         for (size_t index = 0; index < optionTexts.size(); ++index) {
-                            std::string label = "[ ]  " + options[index].label;
+                            std::string label =
+                                    "未选择：" +
+                                    options[index].label;
                             if (!options[index].description.empty()) {
                                 label += "\n" + options[index].description;
                             }
@@ -1354,6 +1710,7 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                             optionRows[index]->setBackgroundColor(0xB3FFFFFF);
                         }
                     }
+                    if (*refreshSubmitState) (*refreshSubmitState)();
                 });
         item->addChild(custom);
 
@@ -1367,7 +1724,8 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                      custom,
                      optionTexts,
                      optionRows,
-                     options = question.options](
+                     options = question.options,
+                     refreshSubmitState](
                             const LFPoint&) {
                         if (multiple) {
                             auto it = std::find(
@@ -1393,7 +1751,9 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                                             draft->selected.end(),
                                             options[index].label) !=
                                     draft->selected.end();
-                            std::string next = selected ? "[x]  " : "[ ]  ";
+                            std::string next = selected
+                                    ? "已选择："
+                                    : "未选择：";
                             next += options[index].label;
                             if (!options[index].description.empty()) {
                                 next += "\n" +
@@ -1405,6 +1765,9 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                                             ? theme::kBackground
                                             : 0xB3FFFFFF);
                         }
+                        if (*refreshSubmitState) {
+                            (*refreshSubmitState)();
+                        }
                     });
         }
     }
@@ -1414,6 +1777,7 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
             11.5f,
             theme::kDanger);
     errorText->setVisible(false);
+    errorText->setDisplay(LFDisplay::None);
     card->addChild(errorText);
 
     auto actions = LFLinear::createHorizontal();
@@ -1425,10 +1789,11 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
 
     auto stop = makeButton(
             "停止任务",
-            32.0f,
+            36.0f,
             theme::kBackground,
             theme::kDanger);
     stop->setBorder(1.0f, 0xFFF0CFCF);
+    stop->setWidth(100.0f);
     stop->setOnClick([store = m_store](LFButton*) {
         store->interrupt();
     });
@@ -1436,22 +1801,42 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
 
     auto submit = makeButton(
             "提交回答",
-            32.0f,
+            36.0f,
             theme::kText,
             0xFFFFFFFF);
     submit->setBorder(0.0f, 0x00000000);
+    submit->setWidth(100.0f);
+    submit->setEnabled(false);
+    *refreshSubmitState =
+            [drafts, questions = request.questions, submit]() {
+                bool allAnswered = true;
+                for (size_t index = 0;
+                     index < questions.size();
+                     ++index) {
+                    const Draft& draft = *drafts->at(index);
+                    if (draft.selected.empty() &&
+                        trimmed(draft.custom).empty()) {
+                        allAnswered = false;
+                        break;
+                    }
+                }
+                submit->setEnabled(allAnswered);
+            };
+    (*refreshSubmitState)();
     submit->setOnClick(
             [store = m_store,
              requestID = request.id,
              questions = request.questions,
              drafts,
-             errorText](LFButton*) {
+             errorText,
+             submit](LFButton*) {
                 std::vector<QuestionAnswer> answers;
                 for (size_t index = 0; index < questions.size(); ++index) {
                     const auto& draft = *drafts->at(index);
                     const std::string custom = trimmed(draft.custom);
                     if (draft.selected.empty() && custom.empty()) {
                         errorText->setVisible(true);
+                        errorText->setDisplay(LFDisplay::Flex);
                         return;
                     }
                     QuestionAnswer answer;
@@ -1461,6 +1846,8 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                     answers.push_back(std::move(answer));
                 }
                 errorText->setVisible(false);
+                errorText->setDisplay(LFDisplay::None);
+                submit->setEnabled(false);
                 store->replyQuestion(requestID, answers);
             });
     actions->addChild(submit);
@@ -1473,7 +1860,11 @@ void AgentClientPage::refreshComposer() {
     }
     m_updatingDropdowns = true;
 
-    const bool enabled = !m_store->configurationLocked();
+    const bool enabled =
+            !m_store->configurationLocked() &&
+            !m_store->loading();
+    const ModelConfigSummary* selectedModel =
+            m_store->selectedModelConfig();
 
     m_modelOptionIDs.clear();
     std::vector<std::string> modelOptions;
@@ -1481,9 +1872,22 @@ void AgentClientPage::refreshComposer() {
         m_modelOptionIDs.push_back("");
         modelOptions.push_back("请选择模型配置");
     } else {
+        if (m_store->modelConfigID().empty()) {
+            m_modelOptionIDs.push_back("");
+            modelOptions.push_back("请选择模型配置");
+        }
         for (const ModelConfigSummary& config : m_store->modelConfigs()) {
             m_modelOptionIDs.push_back(config.id);
             modelOptions.push_back(config.name.empty() ? config.model : config.name);
+        }
+        if (!m_store->modelConfigID().empty() &&
+            std::find(
+                    m_modelOptionIDs.begin(),
+                    m_modelOptionIDs.end(),
+                    m_store->modelConfigID()) ==
+                    m_modelOptionIDs.end()) {
+            m_modelOptionIDs.push_back(m_store->modelConfigID());
+            modelOptions.push_back("模型配置已丢失");
         }
     }
     m_modelDropdown->setOptions(modelOptions);
@@ -1497,7 +1901,9 @@ void AgentClientPage::refreshComposer() {
                     : static_cast<int>(
                               std::distance(m_modelOptionIDs.begin(), modelIt)),
             false);
-    m_modelDropdown->setEnabled(enabled && !m_store->modelConfigs().empty());
+    m_modelDropdown->setEnabled(
+            enabled &&
+            !m_store->modelConfigs().empty());
 
     m_profileOptionIDs.clear();
     std::vector<std::string> profileOptions;
@@ -1512,6 +1918,24 @@ void AgentClientPage::refreshComposer() {
                             ? profile.name + "（默认）"
                             : profile.name);
         }
+        if (!m_store->promptProfileID().empty() &&
+            std::find(
+                    m_profileOptionIDs.begin(),
+                    m_profileOptionIDs.end(),
+                    m_store->promptProfileID()) ==
+                    m_profileOptionIDs.end()) {
+            m_profileOptionIDs.push_back(m_store->promptProfileID());
+            profileOptions.push_back("提示配置已丢失");
+        }
+    }
+    if (!m_store->promptProfileID().empty() &&
+        std::find(
+                m_profileOptionIDs.begin(),
+                m_profileOptionIDs.end(),
+                m_store->promptProfileID()) ==
+                m_profileOptionIDs.end()) {
+        m_profileOptionIDs.push_back(m_store->promptProfileID());
+        profileOptions.push_back("提示配置已丢失");
     }
     m_profileDropdown->setOptions(profileOptions);
     auto profileIt = std::find(
@@ -1527,13 +1951,27 @@ void AgentClientPage::refreshComposer() {
     m_profileDropdown->setEnabled(enabled);
 
     m_reasoningOptions.clear();
-    m_reasoningOptions.push_back("");
     std::vector<std::string> efforts;
-    for (const std::string& effort : m_store->availableReasoningEfforts()) {
-        m_reasoningOptions.push_back(effort);
-        efforts.push_back(effortLabel(effort));
+    if (selectedModel) {
+        m_reasoningOptions.push_back("");
+        for (const std::string& effort :
+             selectedModel->supportedReasoningEfforts) {
+            m_reasoningOptions.push_back(effort);
+            efforts.push_back(effortLabel(effort));
+        }
+        if (!m_store->reasoningEffort().empty() &&
+            std::find(
+                    m_reasoningOptions.begin(),
+                    m_reasoningOptions.end(),
+                    m_store->reasoningEffort()) ==
+                    m_reasoningOptions.end()) {
+            m_reasoningOptions.push_back(m_store->reasoningEffort());
+            efforts.push_back(
+                    effortLabel(m_store->reasoningEffort()) +
+                    "（不受支持）");
+        }
     }
-    if (m_reasoningOptions.size() == 1) {
+    if (!selectedModel || m_reasoningOptions.size() <= 1) {
         m_reasoningOptions.clear();
         m_reasoningDropdown->setOptions({});
         m_reasoningDropdown->setEnabled(false);
@@ -1541,7 +1979,7 @@ void AgentClientPage::refreshComposer() {
         m_reasoningDropdown->setVisible(false);
     } else {
         std::vector<std::string> labels;
-        labels.push_back("默认思考");
+        labels.push_back("不指定（模型默认）");
         for (const std::string& label : efforts) {
             labels.push_back(label);
         }
@@ -1568,12 +2006,28 @@ void AgentClientPage::refreshComposer() {
             m_store->running() ? LFDisplay::Flex : LFDisplay::None);
     m_stopButton->setVisible(m_store->running());
     m_stopButton->setEnabled(m_store->running());
+    m_sendButton->setText(m_store->running() ? "插话" : "发送");
     m_input->setPlaceholder(
-            m_store->promptProfiles().empty() &&
-                            !m_store->loading()
-                    ? "发消息…（Enter 发送，Shift+Enter 换行）"
+            m_store->submitting()
+                    ? "正在提交…"
                     : "发消息…（Enter 发送，Shift+Enter 换行）");
     updateSendEnabled();
+
+    const std::string sessionKey = m_store->currentSessionID();
+    if (!m_store->loading() &&
+        m_store->questions().empty() &&
+        (!m_initialFocusApplied || sessionKey != m_focusedSessionID)) {
+        m_initialFocusApplied = true;
+        m_focusedSessionID = sessionKey;
+        std::weak_ptr<AgentClientPage> weak = weak_from_this();
+        LFEngine::getInstance().addFrameTask([weak]() {
+            auto self = weak.lock();
+            if (self && self->m_input && self->m_store->questions().empty()) {
+                self->m_input->requestFocus();
+            }
+            return false;
+        });
+    }
 }
 
 void AgentClientPage::updateSendEnabled() {
@@ -1583,7 +2037,9 @@ void AgentClientPage::updateSendEnabled() {
             hasText &&
             !m_store->submitting() &&
             !m_store->loading() &&
-            m_store->activeWorkspace() != nullptr;
+            !m_store->loadingConversation() &&
+            m_store->activeWorkspace() != nullptr &&
+            m_store->configurationComplete();
     m_sendButton->setEnabled(canSend);
     m_sendButton->setBackgroundColor(
             LFButtonState::Normal,
@@ -1593,12 +2049,26 @@ void AgentClientPage::updateSendEnabled() {
             canSend ? theme::kText : theme::kTextFaint);
 }
 
+void AgentClientPage::updateInputHeight() {
+    if (!m_input) return;
+    const float preferred = std::clamp(
+            m_input->getPreferredHeight(),
+            54.0f,
+            180.0f);
+    m_input->setHeight(preferred);
+}
+
 void AgentClientPage::submitCurrentInput() {
-    if (!m_input || m_store->submitting() || !m_store->activeWorkspace()) {
+    if (!m_input ||
+        m_store->submitting() ||
+        m_store->loadingConversation() ||
+        !m_store->activeWorkspace() ||
+        !m_store->configurationComplete()) {
         return;
     }
     const std::string text = m_input->getText();
     if (trimmed(text).empty()) return;
+    m_threadPinnedToBottom = true;
 
     std::weak_ptr<AgentClientPage> weak = weak_from_this();
     m_store->submitPrompt(
@@ -1624,85 +2094,445 @@ void AgentClientPage::refreshStatus() {
     auto status = LFLinear::createHorizontal();
     status->matchParentWidth();
     status->wrapContentHeight();
-    status->setPadding(LFLayoutEdge::Horizontal, theme::kContentPadding);
-    status->setPadding(LFLayoutEdge::Vertical, 10.0f);
+    status->setPadding(LFLayoutEdge::Horizontal, 24.0f);
+    status->setPadding(LFLayoutEdge::Vertical, 9.0f);
     status->setGravity(LFAlignment::Start, LFAlignment::Center);
-    status->setSpacing(9.0f);
+    status->setSpacing(10.0f);
     m_statusHost->addChild(status);
 
     const bool error = !m_store->error().empty();
-    const uint32_t tone = error
-            ? theme::kDanger
-            : (m_store->connected() ? theme::kSuccess : theme::kWarning);
-
-    auto dot = LFBox::create();
-    dot->setWidth(8.0f);
-    dot->setHeight(8.0f);
-    dot->setBorderRadius(4.0f);
-    dot->setBackgroundColor(tone);
-    status->addChild(dot);
-
     auto detail = LFLinear::createVertical();
     detail->setFlexGrow(1.0f);
     detail->setFlexShrink(1.0f);
     detail->wrapContentHeight();
-    detail->setSpacing(1.0f);
+    detail->setSpacing(2.0f);
     status->addChild(detail);
 
-    std::string connection;
-    if (m_store->loading()) {
-        connection = "正在连接 EasyCode…";
-    } else if (error) {
-        connection = m_store->error();
-    } else if (m_store->connected()) {
-        connection = "已连接";
-    } else {
-        connection = "等待事件流";
-    }
-    auto primary = makeBlockText(
-            connection,
-            11.5f,
-            error ? theme::kDanger : theme::kTextDim,
-            LFFontWeight::Medium);
-    primary->setMaxLines(2);
-    detail->addChild(primary);
-
     const auto usage = m_store->contextUsage();
-    const long long window = m_store->health().contextWindow;
+    const long long window = m_store->contextWindow();
     std::string contextLine = "上下文 ";
     if (usage) {
         contextLine += formatTokens(usage->total());
         if (window > 0) {
             contextLine += " / " + formatTokens(window);
-            contextLine += "（" +
-                    std::to_string(static_cast<int>(
+            const long long percent = std::clamp<long long>(
+                    static_cast<long long>(
                             std::round(
                                     100.0 *
                                     static_cast<double>(usage->total()) /
-                                    static_cast<double>(window)))) +
+                                    static_cast<double>(window))),
+                    0,
+                    100);
+            contextLine += "（" +
+                    std::to_string(percent) +
                     "%）";
         }
     } else {
         contextLine += window > 0 ? "— / " + formatTokens(window) : "—";
     }
-    if (!m_store->compactionNote().empty()) {
-        contextLine += " · " + m_store->compactionNote();
+    const long long outputReserve = m_store->maxOutputTokens();
+    if (outputReserve > 0) {
+        contextLine += " · 单轮输出预留 " + formatTokens(outputReserve);
     }
-    detail->addChild(makeBlockText(
+    auto primary = makeBlockText(
             contextLine,
+            11.5f,
+            theme::kTextDim,
+            LFFontWeight::Medium);
+    primary->setMaxLines(1);
+    detail->addChild(primary);
+
+    const std::string secondaryText = error
+            ? "错误：" + m_store->error()
+            : (!m_store->compactionNote().empty()
+                       ? m_store->compactionNote()
+                       : "暂无上下文压缩记录");
+    auto secondary = makeBlockText(
+            secondaryText,
             10.5f,
-            theme::kTextFaint));
+            error ? theme::kDanger : theme::kTextFaint);
+    secondary->setMaxLines(2);
+    detail->addChild(secondary);
+
+    std::string connection;
+    uint32_t connectionColor = theme::kTextFaint;
+    if (m_store->loading()) {
+        connection = "连接中";
+        connectionColor = theme::kWarning;
+    } else if (error) {
+        connection = "请求失败";
+        connectionColor = theme::kDanger;
+    } else if (m_store->connected()) {
+        connection = "已连接";
+        connectionColor = theme::kSuccess;
+    } else if (m_store->serverConnected()) {
+        connection = "服务已连接";
+        connectionColor = theme::kTextDim;
+    } else {
+        connection = "未连接";
+        connectionColor = theme::kDanger;
+    }
+    auto connectionText = makeText(
+            connection,
+            11.5f,
+            connectionColor,
+            LFFontWeight::Medium);
+    connectionText->setMargin(LFLayoutEdge::Right, 4.0f);
+    status->addChild(connectionText);
 
     auto settings = makeButton(
             "设置",
-            28.0f,
+            32.0f,
             0x00000000,
             theme::kTextDim);
     settings->setBorder(0.0f, 0x00000000);
+    settings->setMargin(LFLayoutEdge::Left, 10.0f);
     settings->setOnClick([weak = weak_from_this()](LFButton*) {
         if (auto self = weak.lock()) self->showSettings();
     });
     status->addChild(settings);
+}
+
+void AgentClientPage::showSessionActions() {
+    const Session* session = m_store->currentSession();
+    if (!session) return;
+
+    if (!m_sessionOverlay) {
+        m_sessionOverlay = LFOverlay::create();
+        m_sessionOverlay->setModal(true);
+        m_sessionOverlay->setDismissOnBarrierTap(true);
+        m_sessionOverlay->setBarrierColor(0x7309090B);
+        m_sessionOverlay->setOnDismiss([weak = weak_from_this()]() {
+            auto self = weak.lock();
+            if (self && self->m_input &&
+                self->m_store->questions().empty()) {
+                self->m_input->requestFocus();
+            }
+        });
+    }
+
+    auto panel = LFLinear::createVertical();
+    panel->setFocusable(true);
+    panel->setWidth(360.0f);
+    panel->wrapContentHeight();
+    panel->setPadding(LFLayoutEdge::All, 20.0f);
+    panel->setSpacing(10.0f);
+    panel->setBackgroundColor(theme::kBackground);
+    panel->setBorder(1.0f, theme::kBorderStrong);
+    panel->setBorderRadius(14.0f);
+    panel->setShadow(0.0f, 8.0f, 30.0f, 0.0f, 0x1F000000);
+
+    auto header = LFLinear::createHorizontal();
+    header->matchParentWidth();
+    header->wrapContentHeight();
+    header->setGravity(LFAlignment::Start, LFAlignment::Center);
+    header->setSpacing(8.0f);
+    panel->addChild(header);
+
+    auto heading = makeText(
+            "会话操作",
+            17.0f,
+            theme::kText,
+            LFFontWeight::SemiBold);
+    heading->setFlexGrow(1.0f);
+    header->addChild(heading);
+
+    std::weak_ptr<LFOverlay> weakOverlay = m_sessionOverlay;
+    auto close = makeButton(
+            "关闭",
+            32.0f,
+            0x00000000,
+            theme::kTextDim);
+    close->setBorder(0.0f, 0x00000000);
+    close->setOnClick([weakOverlay](LFButton*) {
+        if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+    });
+    header->addChild(close);
+
+    panel->addChild(makeBlockText(
+            session->title,
+            12.5f,
+            theme::kTextDim));
+
+    auto hint = makeBlockText(
+            session->pinnedAt ? "当前已置顶" : "当前未置顶",
+            11.5f,
+            theme::kTextFaint);
+    panel->addChild(hint);
+
+    auto rename = makeButton("重命名会话", 38.0f);
+    rename->matchParentWidth();
+    rename->setOnClick(
+            [weak = weak_from_this(), weakOverlay](LFButton*) {
+                auto self = weak.lock();
+                if (!self) return;
+                if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+                self->showSessionRename();
+            });
+    panel->addChild(rename);
+
+    const bool pinned = session->pinnedAt.has_value();
+    auto pin = makeButton(
+            pinned ? "取消置顶" : "置顶会话",
+            38.0f);
+    pin->matchParentWidth();
+    pin->setOnClick(
+            [weak = weak_from_this(),
+             weakOverlay,
+             id = session->id,
+             pin,
+             hint,
+             next = !pinned](LFButton*) {
+                auto self = weak.lock();
+                if (!self) return;
+                pin->setEnabled(false);
+                hint->setText("正在更新置顶状态…");
+                hint->setTextColor(theme::kTextFaint);
+                self->m_store->pinSession(
+                        id,
+                        next,
+                        [weak,
+                         weakOverlay,
+                         id,
+                         pin,
+                         hint,
+                         next](bool ok) {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            pin->setEnabled(true);
+                            if (!ok) {
+                                hint->setText(
+                                        self->m_store->error().empty()
+                                                ? "置顶状态更新失败"
+                                                : self->m_store->error());
+                                hint->setTextColor(theme::kDanger);
+                                return;
+                            }
+                            pin->setText(next ? "取消置顶" : "置顶会话");
+                            hint->setText(
+                                    next ? "当前已置顶" : "当前未置顶");
+                            hint->setTextColor(theme::kSuccess);
+                            if (auto overlay = weakOverlay.lock()) {
+                                overlay->dismiss();
+                            }
+                        });
+            });
+    panel->addChild(pin);
+
+    auto deleteHint = makeBlockText(
+            "删除会永久移除会话及聊天记录。",
+            11.5f,
+            theme::kTextFaint);
+    panel->addChild(deleteHint);
+
+    auto remove = makeButton(
+            "删除会话",
+            38.0f,
+            theme::kBackground,
+            theme::kDanger);
+    remove->matchParentWidth();
+    remove->setBorder(1.0f, 0xFFF0CFCF);
+    auto deleteArmed = std::make_shared<bool>(false);
+    remove->setOnClick(
+            [weak = weak_from_this(),
+             weakOverlay,
+             id = session->id,
+             remove,
+             deleteHint,
+             deleteArmed](LFButton*) {
+                if (!*deleteArmed) {
+                    *deleteArmed = true;
+                    remove->setText("确认永久删除");
+                    remove->setBackgroundColor(
+                            LFButtonState::Normal,
+                            theme::kDanger);
+                    remove->setTextColor(0xFFFFFFFF);
+                    remove->setBorder(0.0f, 0x00000000);
+                    deleteHint->setText(
+                            "再次点击将永久删除会话及聊天记录。");
+                    deleteHint->setTextColor(theme::kDanger);
+                    return;
+                }
+                auto self = weak.lock();
+                if (!self) return;
+                remove->setEnabled(false);
+                deleteHint->setText("正在删除会话…");
+                self->m_store->deleteSession(
+                        id,
+                        [weakOverlay,
+                         remove,
+                         deleteHint,
+                         deleteArmed](bool ok) {
+                            if (!ok) {
+                                *deleteArmed = false;
+                                remove->setEnabled(true);
+                                remove->setText("删除会话");
+                                deleteHint->setText("会话删除失败");
+                                deleteHint->setTextColor(theme::kDanger);
+                                return;
+                            }
+                            if (auto overlay = weakOverlay.lock()) {
+                                overlay->dismiss();
+                            }
+                        });
+            });
+    panel->addChild(remove);
+
+    m_sessionOverlay->show(panel, LFBoxAlign::Center);
+    panel->setOnKeyDown(
+            [weakOverlay](LFKeyEvent& event) {
+                if (event.keyCode != LFKeyCode::Escape) return;
+                if (auto overlay = weakOverlay.lock()) {
+                    overlay->dismiss();
+                }
+                event.stopPropagation();
+            });
+    LFEngine::getInstance().addFrameTask([weakPanel = std::weak_ptr<LFLinear>(panel)]() {
+        if (auto target = weakPanel.lock()) {
+            target->requestFocus();
+        }
+        return false;
+    });
+}
+
+void AgentClientPage::showSessionRename() {
+    const Session* session = m_store->currentSession();
+    if (!session) return;
+
+    if (!m_sessionOverlay) {
+        m_sessionOverlay = LFOverlay::create();
+        m_sessionOverlay->setModal(true);
+        m_sessionOverlay->setDismissOnBarrierTap(true);
+        m_sessionOverlay->setBarrierColor(0x7309090B);
+        m_sessionOverlay->setOnDismiss([weak = weak_from_this()]() {
+            auto self = weak.lock();
+            if (self && self->m_input &&
+                self->m_store->questions().empty()) {
+                self->m_input->requestFocus();
+            }
+        });
+    }
+
+    auto panel = LFLinear::createVertical();
+    panel->setWidth(420.0f);
+    panel->wrapContentHeight();
+    panel->setPadding(LFLayoutEdge::All, 20.0f);
+    panel->setSpacing(10.0f);
+    panel->setBackgroundColor(theme::kBackground);
+    panel->setBorder(1.0f, theme::kBorderStrong);
+    panel->setBorderRadius(14.0f);
+    panel->setShadow(0.0f, 8.0f, 30.0f, 0.0f, 0x1F000000);
+
+    panel->addChild(makeBlockText(
+            "重命名会话",
+            17.0f,
+            theme::kText,
+            LFFontWeight::SemiBold));
+    panel->addChild(makeBlockText(
+            "标题不能为空，首尾空白会被去除。",
+            11.5f,
+            theme::kTextFaint));
+
+    auto input = LFInput::create();
+    input->matchParentWidth();
+    input->setHeight(40.0f);
+    input->setFontSize(13.5f);
+    input->setText(session->title);
+    input->setPlaceholder("输入会话标题");
+    panel->addChild(input);
+
+    auto hint = makeBlockText(
+            "",
+            11.5f,
+            theme::kDanger);
+    hint->setVisible(false);
+    hint->setDisplay(LFDisplay::None);
+    panel->addChild(hint);
+
+    auto actions = LFLinear::createHorizontal();
+    actions->matchParentWidth();
+    actions->wrapContentHeight();
+    actions->setGravity(LFAlignment::End, LFAlignment::Center);
+    actions->setSpacing(8.0f);
+    panel->addChild(actions);
+
+    std::weak_ptr<LFOverlay> weakOverlay = m_sessionOverlay;
+    auto cancel = makeButton("取消", 36.0f);
+    cancel->setWidth(76.0f);
+    cancel->setOnClick([weakOverlay](LFButton*) {
+        if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+    });
+    actions->addChild(cancel);
+
+    auto save = makeButton(
+            "保存标题",
+            36.0f,
+            theme::kText,
+            0xFFFFFFFF);
+    save->setBorder(0.0f, 0x00000000);
+    save->setOnClick(
+            [weak = weak_from_this(),
+             weakOverlay,
+             id = session->id,
+             input,
+             hint,
+             save](LFButton*) {
+                auto self = weak.lock();
+                if (!self) return;
+                const std::string title = trimmed(input->getText());
+                if (title.empty()) {
+                    hint->setText("标题不能为空");
+                    hint->setVisible(true);
+                    hint->setDisplay(LFDisplay::Flex);
+                    return;
+                }
+                save->setEnabled(false);
+                hint->setText("正在保存标题…");
+                hint->setTextColor(theme::kTextFaint);
+                hint->setVisible(true);
+                hint->setDisplay(LFDisplay::Flex);
+                self->m_store->renameSession(
+                        id,
+                        title,
+                        [weak,
+                         weakOverlay,
+                         hint,
+                         save](bool ok) {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            save->setEnabled(true);
+                            if (!ok) {
+                                hint->setText(
+                                        self->m_store->error().empty()
+                                                ? "标题保存失败"
+                                                : self->m_store->error());
+                                hint->setTextColor(theme::kDanger);
+                                return;
+                            }
+                            if (auto overlay = weakOverlay.lock()) {
+                                overlay->dismiss();
+                            }
+                        });
+            });
+    actions->addChild(save);
+
+    m_sessionOverlay->show(panel, LFBoxAlign::Center);
+    std::weak_ptr<LFInput> weakInput = input;
+    std::weak_ptr<LFOverlay> weakRenameOverlay = m_sessionOverlay;
+    input->setOnShortcut(
+            [weakRenameOverlay](
+                    LFKeyCode key,
+                    uint32_t) {
+                if (key != LFKeyCode::Escape) return false;
+                if (auto overlay = weakRenameOverlay.lock()) {
+                    overlay->dismiss();
+                }
+                return true;
+            });
+    LFEngine::getInstance().addFrameTask([weakInput]() {
+        if (auto target = weakInput.lock()) target->requestFocus();
+        return false;
+    });
 }
 
 void AgentClientPage::showSettings() {
@@ -1711,10 +2541,17 @@ void AgentClientPage::showSettings() {
         m_settingsOverlay->setModal(true);
         m_settingsOverlay->setDismissOnBarrierTap(true);
         m_settingsOverlay->setBarrierColor(0x7309090B);
+        m_settingsOverlay->setOnDismiss([weak = weak_from_this()]() {
+            auto self = weak.lock();
+            if (self && self->m_input &&
+                self->m_store->questions().empty()) {
+                self->m_input->requestFocus();
+            }
+        });
     }
 
     auto panel = LFLinear::createVertical();
-    panel->setWidth(520.0f);
+    panel->setWidth(540.0f);
     panel->wrapContentHeight();
     panel->setPadding(LFLayoutEdge::All, 24.0f);
     panel->setSpacing(12.0f);
@@ -1723,11 +2560,28 @@ void AgentClientPage::showSettings() {
     panel->setBorderRadius(16.0f);
     panel->setShadow(0.0f, 8.0f, 30.0f, 0.0f, 0x1F000000);
 
-    panel->addChild(makeBlockText(
+    auto header = LFLinear::createHorizontal();
+    header->matchParentWidth();
+    header->wrapContentHeight();
+    header->setGravity(LFAlignment::Start, LFAlignment::Center);
+    header->setSpacing(8.0f);
+    panel->addChild(header);
+
+    auto heading = makeText(
             "连接与工作区",
             20.0f,
             theme::kText,
-            LFFontWeight::SemiBold));
+            LFFontWeight::SemiBold);
+    heading->setFlexGrow(1.0f);
+    header->addChild(heading);
+
+    auto close = makeButton(
+            "关闭",
+            34.0f,
+            0x00000000,
+            theme::kTextDim);
+    close->setBorder(0.0f, 0x00000000);
+    header->addChild(close);
     panel->addChild(makeBlockText(
             "客户端通过 EasyCode Server 的 HTTP + SSE 接口通信。",
             12.5f,
@@ -1740,7 +2594,8 @@ void AgentClientPage::showSettings() {
             LFFontWeight::Medium));
     auto baseUrlInput = LFInput::create();
     baseUrlInput->matchParentWidth();
-    baseUrlInput->setHeight(38.0f);
+    baseUrlInput->setHeight(42.0f);
+    baseUrlInput->setFontSize(13.5f);
     baseUrlInput->setText(m_store->baseUrl());
     baseUrlInput->setPlaceholder("http://127.0.0.1:58984");
     panel->addChild(baseUrlInput);
@@ -1752,7 +2607,8 @@ void AgentClientPage::showSettings() {
             LFFontWeight::Medium));
     auto tokenInput = LFInput::create();
     tokenInput->matchParentWidth();
-    tokenInput->setHeight(38.0f);
+    tokenInput->setHeight(42.0f);
+    tokenInput->setFontSize(13.5f);
     tokenInput->setText(m_store->token());
     tokenInput->setPasswordMode(true);
     tokenInput->setPlaceholder("未配置令牌时留空");
@@ -1785,15 +2641,17 @@ void AgentClientPage::showSettings() {
     auto workspaceInput = LFInput::create();
     workspaceInput->setFlexGrow(1.0f);
     workspaceInput->setFlexShrink(1.0f);
-    workspaceInput->setHeight(38.0f);
+    workspaceInput->setHeight(42.0f);
+    workspaceInput->setFontSize(13.5f);
     workspaceInput->setPlaceholder("/Users/you/project");
     workspaceRow->addChild(workspaceInput);
 
     auto addWorkspaceButton = makeButton(
             "添加",
-            38.0f,
+            42.0f,
             theme::kPanel,
             theme::kText);
+    addWorkspaceButton->setWidth(72.0f);
     workspaceRow->addChild(addWorkspaceButton);
 
     auto workspaceHint = makeBlockText(
@@ -1801,6 +2659,7 @@ void AgentClientPage::showSettings() {
             11.5f,
             theme::kTextFaint);
     workspaceHint->setVisible(false);
+    workspaceHint->setDisplay(LFDisplay::None);
     panel->addChild(workspaceHint);
 
     std::weak_ptr<AgentClientPage> weak = weak_from_this();
@@ -1813,19 +2672,33 @@ void AgentClientPage::showSettings() {
                     workspaceHint->setText("请输入工作区目录");
                     workspaceHint->setTextColor(theme::kDanger);
                     workspaceHint->setVisible(true);
+                    workspaceHint->setDisplay(LFDisplay::Flex);
                     return;
                 }
                 workspaceHint->setText("正在添加…");
                 workspaceHint->setTextColor(theme::kTextFaint);
                 workspaceHint->setVisible(true);
+                workspaceHint->setDisplay(LFDisplay::Flex);
+                std::weak_ptr<AgentClientStore> weakStore = self->m_store;
                 self->m_store->addWorkspace(
                         directory,
-                        [workspaceHint](bool ok) {
+                        [weakStore, workspaceHint](bool ok) {
+                            std::string message = ok
+                                    ? "工作区已添加"
+                                    : "添加失败";
+                            if (!ok) {
+                                if (auto store = weakStore.lock()) {
+                                    if (!store->error().empty()) {
+                                        message = store->error();
+                                    }
+                                }
+                            }
                             workspaceHint->setText(
-                                    ok ? "工作区已添加" : "添加失败");
+                                    message);
                             workspaceHint->setTextColor(
                                     ok ? theme::kSuccess : theme::kDanger);
                             workspaceHint->setVisible(true);
+                            workspaceHint->setDisplay(LFDisplay::Flex);
                         });
             });
 
@@ -1836,18 +2709,38 @@ void AgentClientPage::showSettings() {
     actions->setSpacing(8.0f);
     panel->addChild(actions);
 
-    auto cancel = makeButton("取消");
     std::weak_ptr<LFOverlay> weakOverlay = m_settingsOverlay;
+    auto dismissOnShortcut =
+            [weakOverlay](LFKeyCode key, uint32_t modifiers) {
+                const bool command =
+                        (modifiers & LFKeyModSuper) != 0;
+                if (key != LFKeyCode::Escape &&
+                    !(command && key == LFKeyCode::Comma)) {
+                    return false;
+                }
+                if (auto overlay = weakOverlay.lock()) {
+                    overlay->dismiss();
+                }
+                return true;
+            };
+    baseUrlInput->setOnShortcut(dismissOnShortcut);
+    tokenInput->setOnShortcut(dismissOnShortcut);
+    workspaceInput->setOnShortcut(dismissOnShortcut);
+    close->setOnClick([weakOverlay](LFButton*) {
+        if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+    });
+    auto cancel = makeButton("取消", 36.0f);
     cancel->setOnClick([weakOverlay](LFButton*) {
         if (auto overlay = weakOverlay.lock()) overlay->dismiss();
     });
     actions->addChild(cancel);
 
     auto save = makeButton(
-            "保存并连接",
-            32.0f,
+            "保存并重连",
+            38.0f,
             theme::kText,
             0xFFFFFFFF);
+    save->setWidth(124.0f);
     save->setBorder(0.0f, 0x00000000);
     save->setOnClick(
             [weak, weakOverlay, baseUrlInput, tokenInput](LFButton*) {
@@ -1859,11 +2752,22 @@ void AgentClientPage::showSettings() {
                     return;
                 }
                 if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+                saveAgentEndpointSettings({
+                        baseUrl,
+                        tokenInput->getText()
+                });
                 self->m_store->reconnect(baseUrl, tokenInput->getText());
             });
     actions->addChild(save);
 
     m_settingsOverlay->show(panel, LFBoxAlign::Center);
+    std::weak_ptr<LFInput> weakBaseUrlInput = baseUrlInput;
+    LFEngine::getInstance().addFrameTask([weakBaseUrlInput]() {
+        if (auto input = weakBaseUrlInput.lock()) {
+            input->requestFocus();
+        }
+        return false;
+    });
 }
 
 } // namespace agent_client

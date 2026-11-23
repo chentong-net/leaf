@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace agent_client {
@@ -33,16 +34,25 @@ private:
     void refreshInteractions();
     void refreshComposer();
     void refreshStatus();
+    void updateInputHeight();
     void updateSendEnabled();
     void submitCurrentInput();
     void showSettings();
+    void showSessionActions();
+    void showSessionRename();
 
     LFNode::Ptr createWorkspaceRow(const Workspace& workspace);
     LFNode::Ptr createSessionRow(const Session& session);
     LFNode::Ptr createMessageView(const Message& message);
-    LFNode::Ptr createAssistantPart(const Part& part);
-    LFNode::Ptr createToolCard(const Part& part);
-    LFNode::Ptr createReasoningCard(const Part& part);
+    LFNode::Ptr createAssistantPart(
+            const Part& part,
+            const std::string& key);
+    LFNode::Ptr createToolCard(
+            const Part& part,
+            const std::string& key);
+    LFNode::Ptr createReasoningCard(
+            const Part& part,
+            const std::string& key);
     LFNode::Ptr createPermissionCard(const PermissionRequest& request);
     LFNode::Ptr createQuestionCard(const QuestionRequest& request);
     LFNode::Ptr createTaskCard();
@@ -53,10 +63,13 @@ private:
     std::shared_ptr<LFLinear> m_sidebarHost;
     std::shared_ptr<LFLinear> m_mainColumn;
     std::shared_ptr<LFLinear> m_headerHost;
+    std::shared_ptr<LFBox> m_topFiller;
     std::shared_ptr<LFScrollView> m_threadScroll;
     std::shared_ptr<LFLinear> m_threadContent;
+    std::shared_ptr<LFLinear> m_emptyLanding;
     std::shared_ptr<LFLinear> m_interactionHost;
     std::shared_ptr<LFLinear> m_composerHost;
+    std::shared_ptr<LFBox> m_bottomFiller;
     std::shared_ptr<LFLinear> m_statusHost;
 
     std::shared_ptr<LFScrollView> m_sidebarScroll;
@@ -68,11 +81,19 @@ private:
     std::shared_ptr<LFDropdown> m_profileDropdown;
     std::shared_ptr<LFDropdown> m_reasoningDropdown;
     std::shared_ptr<LFOverlay> m_settingsOverlay;
+    std::shared_ptr<LFOverlay> m_sessionOverlay;
     std::vector<std::string> m_modelOptionIDs;
     std::vector<std::string> m_profileOptionIDs;
     std::vector<std::string> m_reasoningOptions;
+    std::string m_focusedSessionID;
+    std::string m_scrollSessionID;
+    std::string m_taskExpansionSessionID;
+    std::unordered_set<std::string> m_expandedDetailKeys;
 
     bool m_updatingDropdowns = false;
+    bool m_initialFocusApplied = false;
+    bool m_taskExpanded = true;
+    bool m_threadPinnedToBottom = true;
     bool m_sidebarRefreshQueued = false;
     bool m_threadRefreshQueued = false;
 };

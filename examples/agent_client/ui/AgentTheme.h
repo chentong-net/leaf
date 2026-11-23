@@ -18,9 +18,9 @@ inline constexpr uint32_t kSuccess = 0xFF16A34A;
 inline constexpr uint32_t kDanger = 0xFFDC2626;
 inline constexpr uint32_t kWarning = 0xFFD97706;
 inline constexpr uint32_t kAccentSoft = 0xFFF4F4F5;
-inline constexpr float kSidebarWidth = 284.0f;
+inline constexpr float kSidebarWidth = 264.0f;
 inline constexpr float kHeaderHeight = 52.0f;
-inline constexpr float kContentPadding = 28.0f;
+inline constexpr float kContentPadding = 24.0f;
 
 } // namespace agent_client::theme
 

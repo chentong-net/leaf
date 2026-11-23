@@ -236,8 +236,8 @@ int main() {
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 
     GLFWwindow* window = glfwCreateWindow(
-            960,
-            720,
+            1080,
+            760,
             LEAF_APPLICATION_DISPLAY_NAME,
             nullptr,
             nullptr
@@ -246,6 +246,7 @@ int main() {
         glfwTerminate();
         return -1;
     }
+    glfwSetWindowSizeLimits(window, 840, 600, GLFW_DONT_CARE, GLFW_DONT_CARE);
 
     glfwMakeContextCurrent(window);
     LFClipboard::setHandlers(
