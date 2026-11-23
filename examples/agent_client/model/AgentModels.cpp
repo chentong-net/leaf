@@ -412,6 +412,9 @@ std::optional<TaskState> parseTask(const LFJSONValue& value) {
         LFJSONObject::Ptr budgetObject = budget->asObject();
         task.budget.softSteps = numberValue(budgetObject, "softSteps");
         task.budget.hardSteps = numberValue(budgetObject, "hardSteps");
+        task.budget.checkpointSteps = numberValue(
+                budgetObject,
+                "checkpointSteps");
         task.budget.totalSteps = numberValue(budgetObject, "totalSteps");
         task.budget.usedSteps = numberValue(budgetObject, "usedSteps");
         task.budget.exhausted = boolValue(budgetObject, "exhausted");

@@ -176,6 +176,7 @@ struct TaskContract {
 struct TaskBudget {
     long long softSteps = 0;
     long long hardSteps = 0;
+    long long checkpointSteps = 0;
     long long totalSteps = 0;
     long long usedSteps = 0;
     bool exhausted = false;
