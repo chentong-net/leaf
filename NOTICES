@@ -63,3 +63,9 @@ The following notices are provided for attribution and compliance.
    Upstream: https://github.com/unicode-org/cldr
    License: Unicode License V3
    License file: third_party/cldr/LICENSE
+
+8) cpp-httplib
+   Path: third_party/cpp-httplib/httplib.h
+   Upstream: https://github.com/yhirose/cpp-httplib
+   License: MIT
+   License file: third_party/cpp-httplib/LICENSE
