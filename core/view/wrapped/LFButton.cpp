@@ -193,7 +193,9 @@ void LFButton::ensureTextNode() {
         m_textNode->setTextColor(0xFF000000);
         m_textNode->setTextHAlign(LFTextHAlign::Center);
         m_textNode->setTextVAlign(LFTextVAlign::Center);
-        addChild(m_textNode, LFBoxAlign::Center);
+        // Keep the label in normal flex flow so it contributes to intrinsic
+        // sizing and shares the button's layout geometry.
+        LFNode::addChild(m_textNode);
     }
 }
 
