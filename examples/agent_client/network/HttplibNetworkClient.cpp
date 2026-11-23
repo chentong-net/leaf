@@ -103,7 +103,13 @@ void deliverResponse(
     httplib::Result result;
     switch (request.method) {
         case HttpMethod::Post:
-            result = client.Post(path, headers, request.body, "application/json");
+            result = request.body.empty()
+                    ? client.Post(path, headers)
+                    : client.Post(
+                              path,
+                              headers,
+                              request.body,
+                              "application/json");
             break;
         case HttpMethod::Put:
             result = client.Put(path, headers, request.body, "application/json");
