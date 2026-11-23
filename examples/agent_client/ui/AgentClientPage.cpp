@@ -19,6 +19,7 @@ namespace {
 
 constexpr uint32_t kLinkBlue = 0xFF2563EB;
 constexpr uint32_t kUserBubble = 0xFFFAFAFA;
+constexpr double kStreamingRefreshInterval = 0.05;
 
 void clearChildren(const LFNode::Ptr& node) {
     if (!node) return;
@@ -609,7 +610,14 @@ void AgentClientPage::scheduleThreadRefresh() {
     LFEngine::getInstance().addFrameTask([weak]() {
         auto self = weak.lock();
         if (!self) return false;
+        const double now = LFEngine::getInstance().getElapsedTime();
+        if (self->m_store->running() &&
+            now - self->m_lastThreadRefreshTime <
+                    kStreamingRefreshInterval) {
+            return true;
+        }
         self->m_threadRefreshQueued = false;
+        self->m_lastThreadRefreshTime = now;
         self->refreshThread();
         return false;
     });
@@ -899,8 +907,6 @@ void AgentClientPage::refreshThread() {
         m_threadPinnedToBottom =
                 m_threadScroll->getDistanceFromBottom() < 96.0f;
     }
-    clearChildren(m_threadContent);
-
     const bool emptyConversation =
             !m_store->loading() &&
             !m_store->loadingConversation() &&
@@ -921,6 +927,7 @@ void AgentClientPage::refreshThread() {
     m_threadScroll->setFlexGrow(emptyConversation ? 0.0f : 1.0f);
 
     if (m_store->loading()) {
+        clearMessageViews();
         auto loading = makeBlockText(
                 "正在连接 EasyCode…",
                 15.0f,
@@ -933,6 +940,7 @@ void AgentClientPage::refreshThread() {
     }
 
     if (!m_store->activeWorkspace()) {
+        clearMessageViews();
         auto title = makeBlockText(
                 "还没有工作区",
                 26.0f,
@@ -966,6 +974,7 @@ void AgentClientPage::refreshThread() {
     }
 
     if (m_store->loadingConversation()) {
+        clearMessageViews();
         auto loading = makeBlockText(
                 "正在加载会话…",
                 14.0f,
@@ -977,13 +986,88 @@ void AgentClientPage::refreshThread() {
     }
 
     if (m_store->messages().empty()) {
+        clearMessageViews();
         return;
     }
 
-    for (const Message& message : m_store->messages()) {
-        m_threadContent->addChild(createMessageView(message));
+    const std::string sessionID = m_store->currentSessionID();
+    const ConversationInvalidation invalidation =
+            m_store->takeConversationInvalidation();
+    const std::unordered_set<std::string> dirtyMessageIDs(
+            invalidation.messageIDs.begin(),
+            invalidation.messageIDs.end());
+    const bool rebuildAll =
+            invalidation.full ||
+            m_messageViewSessionID != sessionID ||
+            m_messageViews.empty();
+
+    if (rebuildAll) {
+        clearMessageViews();
     }
+
+    std::vector<std::string> messageIDs;
+    std::vector<LFNode::Ptr> messageViews;
+    messageIDs.reserve(m_store->messages().size());
+    messageViews.reserve(m_store->messages().size());
+
+    for (const Message& message : m_store->messages()) {
+        auto existing = m_messageViews.find(message.id);
+        const bool changed =
+                rebuildAll ||
+                existing == m_messageViews.end() ||
+                dirtyMessageIDs.find(message.id) != dirtyMessageIDs.end();
+        if (changed) {
+            existing = m_messageViews.insert_or_assign(
+                    message.id,
+                    createMessageView(message)).first;
+        }
+        messageIDs.push_back(message.id);
+        messageViews.push_back(existing->second);
+    }
+
+    const std::unordered_set<std::string> activeMessageIDs(
+            messageIDs.begin(),
+            messageIDs.end());
+    for (auto it = m_messageViews.begin(); it != m_messageViews.end();) {
+        if (activeMessageIDs.find(it->first) != activeMessageIDs.end()) {
+            ++it;
+            continue;
+        }
+        it = m_messageViews.erase(it);
+    }
+    m_messageViewSessionID = sessionID;
+
+    if (rebuildAll || m_renderedMessageIDs != messageIDs) {
+        clearChildren(m_threadContent);
+        for (const LFNode::Ptr& view : messageViews) {
+            m_threadContent->addChild(view);
+        }
+    } else {
+        for (size_t index = 0; index < messageViews.size(); ++index) {
+            const auto& children = m_threadContent->getChildren();
+            if (index < children.size() &&
+                children[index] == messageViews[index]) {
+                continue;
+            }
+            if (index < children.size()) {
+                m_threadContent->removeChild(children[index]);
+            }
+            if (messageViews[index]->getParent() != m_threadContent.get()) {
+                m_threadContent->insertChild(messageViews[index], index);
+            }
+        }
+    }
+    m_renderedMessageIDs = std::move(messageIDs);
     scheduleThreadScrollToBottom();
+}
+
+void AgentClientPage::clearMessageViews() {
+    if (m_threadContent) {
+        clearChildren(m_threadContent);
+    }
+    m_messageViews.clear();
+    m_renderedMessageIDs.clear();
+    m_messageViewSessionID.clear();
 }
 
 LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {

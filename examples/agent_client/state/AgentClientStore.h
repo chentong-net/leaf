@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -27,6 +28,11 @@ enum class Change : std::uint32_t {
 using ChangeFlags = std::uint32_t;
 using ChangeHandler = std::function<void(ChangeFlags)>;
 using ActionResult = std::function<void(bool)>;
+
+struct ConversationInvalidation {
+    bool full = false;
+    std::vector<std::string> messageIDs;
+};
 
 inline ChangeFlags operator|(Change lhs, Change rhs) {
     return static_cast<ChangeFlags>(lhs) | static_cast<ChangeFlags>(rhs);
@@ -94,6 +100,7 @@ public:
     const std::vector<std::string>& availableReasoningEfforts() const {
         return m_modelConfigs.availableReasoningEfforts;
     }
+    ConversationInvalidation takeConversationInvalidation();
 
     bool loading() const { return m_loading; }
     bool loadingConversation() const { return m_loadingConversation; }
@@ -152,6 +159,8 @@ private:
         setError(std::move(message), static_cast<ChangeFlags>(change));
     }
     void setError(std::string message, ChangeFlags changes = 0);
+    void invalidateConversation();
+    void invalidateMessage(const std::string& messageID);
     void loadRuntime(std::uint64_t generation);
     void loadCollections(std::uint64_t generation);
     void finishBootstrap(std::uint64_t generation);
@@ -209,10 +218,12 @@ private:
     bool m_promptSubmitting = false;
     bool m_configurationSubmitting = false;
     bool m_reconnectScheduled = false;
+    bool m_conversationInvalidated = true;
     std::uint64_t m_bootstrapGeneration = 0;
     std::uint64_t m_sessionGeneration = 0;
     long long m_lastSeq = 0;
     std::shared_ptr<NetworkTask> m_eventTask;
+    std::unordered_set<std::string> m_changedMessageIDs;
 
 };
 

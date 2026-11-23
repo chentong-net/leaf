@@ -160,6 +160,29 @@ void AgentClientStore::setError(std::string message, ChangeFlags changes) {
     notify(changes | Change::Status);
 }
 
+ConversationInvalidation AgentClientStore::takeConversationInvalidation() {
+    ConversationInvalidation result;
+    result.full = m_conversationInvalidated;
+    if (!result.full) {
+        result.messageIDs.assign(
+                m_changedMessageIDs.begin(),
+                m_changedMessageIDs.end());
+    }
+    m_conversationInvalidated = false;
+    m_changedMessageIDs.clear();
+    return result;
+}
+
+void AgentClientStore::invalidateConversation() {
+    m_conversationInvalidated = true;
+    m_changedMessageIDs.clear();
+}
+
+void AgentClientStore::invalidateMessage(const std::string& messageID) {
+    if (m_conversationInvalidated || messageID.empty()) return;
+    m_changedMessageIDs.insert(messageID);
+}
+
 void AgentClientStore::connect() {
     clearEventStream();
     ++m_sessionGeneration;
@@ -189,6 +212,7 @@ void AgentClientStore::connect() {
     m_questions.clear();
     m_task.reset();
     m_lastSeq = 0;
+    invalidateConversation();
     m_api->setEndpoint(m_baseUrl, m_token);
     notify(Change::Connection | Change::Sidebar | Change::Conversation |
            Change::Composer | Change::Status | Change::Permissions | Change::Task);
@@ -365,6 +389,7 @@ void AgentClientStore::finishBootstrap(std::uint64_t generation) {
     m_permissions.clear();
     m_questions.clear();
     m_task.reset();
+    invalidateConversation();
     notify(Change::Connection | Change::Sidebar | Change::Conversation |
            Change::Composer | Change::Status | Change::Permissions | Change::Task);
 }
@@ -544,6 +569,7 @@ void AgentClientStore::selectSession(const std::string& sessionID) {
     m_compactionNote = "暂无上下文压缩记录";
     m_loadingConversation = true;
     m_lastSeq = 0;
+    invalidateConversation();
     syncComposerFromCurrentSession();
     notify(Change::Sidebar | Change::Conversation | Change::Composer |
            Change::Status | Change::Permissions | Change::Task);
@@ -571,6 +597,7 @@ void AgentClientStore::loadSessionConversation() {
                             }
                             if (response.ok) {
                                 self->m_messages = parseMessages(response.data);
+                                self->invalidateConversation();
                             } else {
                                 self->m_error = response.message;
                             }
@@ -660,6 +687,7 @@ void AgentClientStore::startNewSession() {
     m_reasoningEffort.clear();
     m_compactionNote = "暂无上下文压缩记录";
     m_error.clear();
+    invalidateConversation();
     syncComposerFromCurrentSession();
     notify(Change::Sidebar | Change::Conversation | Change::Composer |
            Change::Status | Change::Permissions | Change::Task);
@@ -815,6 +843,7 @@ void AgentClientStore::handleEvent(
             message.model = jsonString(event.object, "model");
             m_messages.push_back(std::move(message));
         }
+        invalidateMessage(messageID);
         m_running = true;
         changes |= Change::Conversation | Change::Composer | Change::Status;
     } else if (type == "part.text" || type == "part.reasoning") {
@@ -827,6 +856,7 @@ void AgentClientStore::handleEvent(
                     index,
                     type == "part.text" ? "text" : "reasoning");
             part->text = jsonString(event.object, "text");
+            invalidateMessage(messageID);
             changes |= Change::Conversation;
         }
     } else if (type == "text.delta" || type == "reasoning.delta") {
@@ -839,6 +869,7 @@ void AgentClientStore::handleEvent(
                     index,
                     type == "text.delta" ? "text" : "reasoning");
             part->text += jsonString(event.object, "text");
+            invalidateMessage(messageID);
             changes |= Change::Conversation;
         }
     } else if (type == "tool.called") {
@@ -852,6 +883,7 @@ void AgentClientStore::handleEvent(
             const LFJSONValue* input = jsonField(event.object, "input");
             if (input) part->inputJson = compactJson(*input, 4000);
             part->toolState.status = "pending";
+            invalidateMessage(messageID);
             changes |= Change::Conversation;
         }
     } else if (type == "tool.settled") {
@@ -860,6 +892,7 @@ void AgentClientStore::handleEvent(
             for (Part& part : message.parts) {
                 if (part.type == "tool" && part.callID == callID) {
                     part.toolState = parseToolStateEvent(event.object);
+                    invalidateMessage(message.id);
                     changes |= Change::Conversation;
                 }
             }
@@ -877,6 +910,7 @@ void AgentClientStore::handleEvent(
                 message->usage = parseUsage(*usage, message->usage);
                 message->hasUsage = true;
             }
+            invalidateMessage(message->id);
             changes |= Change::Conversation | Change::Status;
         }
     } else if (type == "run.started") {
@@ -1086,6 +1120,7 @@ void AgentClientStore::refreshMessagesAndTask() {
                             }
                             if (response.ok) {
                                 self->m_messages = parseMessages(response.data);
+                                self->invalidateConversation();
                                 self->notify(Change::Conversation);
                             }
                         });

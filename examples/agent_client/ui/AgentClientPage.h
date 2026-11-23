@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -31,6 +32,7 @@ private:
     void refreshSidebar();
     void refreshHeader();
     void refreshThread();
+    void clearMessageViews();
     void refreshInteractions();
     void refreshComposer();
     void refreshStatus();
@@ -77,6 +79,10 @@ private:
     std::shared_ptr<LFTextArea> m_input;
     std::shared_ptr<LFButton> m_sendButton;
     std::shared_ptr<LFButton> m_stopButton;
+    std::unordered_map<std::string, LFNode::Ptr> m_messageViews;
+    std::vector<std::string> m_renderedMessageIDs;
+    std::string m_messageViewSessionID;
+    double m_lastThreadRefreshTime = 0.0;
     std::shared_ptr<LFDropdown> m_modelDropdown;
     std::shared_ptr<LFDropdown> m_profileDropdown;
     std::shared_ptr<LFDropdown> m_reasoningDropdown;
