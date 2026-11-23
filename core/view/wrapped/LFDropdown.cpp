@@ -250,6 +250,18 @@ void LFDropdown::setCornerRadius(float radius) {
     }
 }
 
+void LFDropdown::setIndicatorText(
+        const std::string& collapsed,
+        const std::string& expanded) {
+    if (m_collapsedIndicator == collapsed &&
+        m_expandedIndicator == expanded) {
+        return;
+    }
+    m_collapsedIndicator = collapsed;
+    m_expandedIndicator = expanded;
+    updateTriggerText();
+}
+
 void LFDropdown::rebuildOptions() {
     if (!m_optionsContainer) return;
 
@@ -295,10 +307,18 @@ void LFDropdown::updateTriggerText() {
     if (!m_triggerButton) return;
 
     if (m_selectedIndex >= 0 && m_selectedIndex < static_cast<int>(m_options.size())) {
-        m_triggerButton->setText(m_options[m_selectedIndex] + (m_expanded ? "  ▲" : "  ▼"));
+        m_triggerButton->setText(
+                m_options[m_selectedIndex] +
+                (m_expanded
+                         ? m_expandedIndicator
+                         : m_collapsedIndicator));
         m_triggerButton->setTextColor(m_textColor);
     } else {
-        m_triggerButton->setText(m_placeholder + (m_expanded ? "  ▲" : "  ▼"));
+        m_triggerButton->setText(
+                m_placeholder +
+                (m_expanded
+                         ? m_expandedIndicator
+                         : m_collapsedIndicator));
         m_triggerButton->setTextColor(m_placeholderColor);
     }
     m_triggerButton->setFontSize(m_fontSize);

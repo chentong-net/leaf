@@ -70,6 +70,9 @@ public:
     void setOptionBackgroundColor(uint32_t normal, uint32_t pressed, uint32_t selected);
     void setBorderColor(uint32_t color);
     void setCornerRadius(float radius);
+    void setIndicatorText(
+            const std::string& collapsed,
+            const std::string& expanded);
 
     LFButton::Ptr getTriggerButton() const { return m_triggerButton; }
     LFBox::Ptr getPanelContainer() const { return m_panelContainer; }
@@ -133,6 +136,8 @@ private:
     uint32_t m_optionPressedColor = 0xFFF3F6FA;
     uint32_t m_optionSelectedColor = 0xFFE8F2FF;
     uint32_t m_borderColor = 0xFFD8DEE8;
+    std::string m_collapsedIndicator = "  ▼";
+    std::string m_expandedIndicator = "  ▲";
 };
 
 #endif // LEAF_LFDROPDOWN_H
