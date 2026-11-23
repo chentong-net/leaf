@@ -59,12 +59,15 @@ std::vector<std::string> jsonStringArray(
     return result;
 }
 
+std::vector<Content> parseEventContent(const LFJSONObject::Ptr& object);
+
 ToolState parseToolStateEvent(const LFJSONObject::Ptr& object) {
     ToolState state;
     state.status = jsonString(object, "status");
     state.error = jsonString(object, "error");
     const LFJSONValue* output = jsonField(object, "output");
     if (output) state.outputJson = compactJson(*output, 12000);
+    state.content = parseEventContent(object);
     state.outputPaths = jsonStringArray(object, "outputPaths");
 
     const LFJSONValue* metadata = jsonField(object, "metadata");
@@ -98,6 +101,22 @@ std::optional<TaskState> parseTaskEvent(const AgentEvent& event) {
     LFJSONMap wrapper;
     wrapper["task"] = *task;
     return parseTask(LFJSONValue(std::move(wrapper)));
+}
+
+void sortSessions(std::vector<Session>& sessions) {
+    std::stable_sort(
+            sessions.begin(),
+            sessions.end(),
+            [](const Session& left, const Session& right) {
+                if (left.pinnedAt.has_value() != right.pinnedAt.has_value()) {
+                    return left.pinnedAt.has_value();
+                }
+                if (left.pinnedAt && right.pinnedAt &&
+                    *left.pinnedAt != *right.pinnedAt) {
+                    return *left.pinnedAt > *right.pinnedAt;
+                }
+                return left.updatedAt > right.updatedAt;
+            });
 }
 
 } // namespace
@@ -144,12 +163,15 @@ void AgentClientStore::setError(std::string message, ChangeFlags changes) {
 void AgentClientStore::connect() {
     clearEventStream();
     ++m_sessionGeneration;
+    const std::uint64_t generation = ++m_bootstrapGeneration;
     m_loading = true;
     m_loadingConversation = false;
+    m_serverConnected = false;
     m_eventConnected = false;
     m_running = false;
     m_promptSubmitting = false;
-    m_compactionNote.clear();
+    m_configurationSubmitting = false;
+    m_compactionNote = "暂无上下文压缩记录";
     m_error.clear();
     m_runtimeInfo = {};
     m_health = {};
@@ -157,29 +179,41 @@ void AgentClientStore::connect() {
     m_sessions.clear();
     m_modelConfigs = {};
     m_promptProfiles.clear();
+    m_modelConfigID.clear();
+    m_promptProfileID = "coding";
+    m_reasoningEffort.clear();
     m_activeWorkspaceID.clear();
     m_currentSessionID.clear();
     m_messages.clear();
     m_permissions.clear();
     m_questions.clear();
     m_task.reset();
-    m_pendingInputs.clear();
     m_lastSeq = 0;
     m_api->setEndpoint(m_baseUrl, m_token);
     notify(Change::Connection | Change::Sidebar | Change::Conversation |
            Change::Composer | Change::Status | Change::Permissions | Change::Task);
 
     std::weak_ptr<AgentClientStore> weak = weak_from_this();
-    m_api->getHealth([weak](ApiResponse response) mutable {
-        postToMain([weak, response = std::move(response)]() mutable {
+    m_api->getHealth([weak, generation](ApiResponse response) mutable {
+        postToMain([weak, generation, response = std::move(response)]() mutable {
             auto self = weak.lock();
-            if (!self) return;
+            if (!self || generation != self->m_bootstrapGeneration) return;
             if (response.ok) {
                 self->m_health = parseHealthInfo(response.data);
+                self->m_serverConnected = true;
+                self->loadRuntime(generation);
             } else {
-                self->m_error = response.message;
+                self->m_loading = false;
+                self->m_serverConnected = false;
+                self->setError(
+                        response.message,
+                        Change::Connection |
+                        Change::Sidebar |
+                        Change::Conversation |
+                        Change::Composer |
+                        Change::Permissions |
+                        Change::Task);
             }
-            self->loadRuntime();
         });
     });
 }
@@ -190,12 +224,12 @@ void AgentClientStore::reconnect(std::string baseUrl, std::string token) {
     connect();
 }
 
-void AgentClientStore::loadRuntime() {
+void AgentClientStore::loadRuntime(std::uint64_t generation) {
     std::weak_ptr<AgentClientStore> weak = weak_from_this();
-    m_api->getRuntimeInfo([weak](ApiResponse response) mutable {
-        postToMain([weak, response = std::move(response)]() mutable {
+    m_api->getRuntimeInfo([weak, generation](ApiResponse response) mutable {
+        postToMain([weak, generation, response = std::move(response)]() mutable {
             auto self = weak.lock();
-            if (!self) return;
+            if (!self || generation != self->m_bootstrapGeneration) return;
             if (!response.ok) {
                 self->m_loading = false;
                 self->setError(
@@ -208,11 +242,16 @@ void AgentClientStore::loadRuntime() {
             self->m_runtimeInfo = parseRuntimeInfo(response.data);
 
             self->m_api->getWorkspaces(
-                    [weak](ApiResponse workspacesResponse) mutable {
+                    [weak, generation](ApiResponse workspacesResponse) mutable {
                         postToMain(
-                                [weak, response = std::move(workspacesResponse)]() mutable {
+                                [weak,
+                                 generation,
+                                 response = std::move(workspacesResponse)]() mutable {
                                     auto self = weak.lock();
-                                    if (!self) return;
+                                    if (!self ||
+                                        generation != self->m_bootstrapGeneration) {
+                                        return;
+                                    }
                                     if (!response.ok) {
                                         self->m_loading = false;
                                         self->setError(
@@ -224,19 +263,19 @@ void AgentClientStore::loadRuntime() {
                                     }
                                     self->m_workspaces =
                                             parseWorkspaces(response.data);
-                                    self->loadCollections();
+                                    self->loadCollections(generation);
                                 });
                     });
         });
     });
 }
 
-void AgentClientStore::loadCollections() {
+void AgentClientStore::loadCollections(std::uint64_t generation) {
     std::weak_ptr<AgentClientStore> weak = weak_from_this();
-    m_api->getSessions([weak](ApiResponse response) mutable {
-        postToMain([weak, response = std::move(response)]() mutable {
+    m_api->getSessions([weak, generation](ApiResponse response) mutable {
+        postToMain([weak, generation, response = std::move(response)]() mutable {
             auto self = weak.lock();
-            if (!self) return;
+            if (!self || generation != self->m_bootstrapGeneration) return;
             if (!response.ok) {
                 self->m_loading = false;
                 self->setError(
@@ -247,13 +286,19 @@ void AgentClientStore::loadCollections() {
                 return;
             }
             self->m_sessions = parseSessions(response.data);
+            sortSessions(self->m_sessions);
 
             self->m_api->getModelConfigs(
-                    [weak](ApiResponse configsResponse) mutable {
+                    [weak, generation](ApiResponse configsResponse) mutable {
                         postToMain(
-                                [weak, response = std::move(configsResponse)]() mutable {
+                                [weak,
+                                 generation,
+                                 response = std::move(configsResponse)]() mutable {
                                     auto self = weak.lock();
-                                    if (!self) return;
+                                    if (!self ||
+                                        generation != self->m_bootstrapGeneration) {
+                                        return;
+                                    }
                                     if (response.ok) {
                                         self->m_modelConfigs =
                                                 parseModelConfigs(response.data);
@@ -262,19 +307,25 @@ void AgentClientStore::loadCollections() {
                                     }
 
                                     self->m_api->getPromptProfiles(
-                                            [weak](ApiResponse profilesResponse) mutable {
+                                            [weak, generation](
+                                                    ApiResponse profilesResponse) mutable {
                                                 postToMain(
                                                         [weak,
+                                                         generation,
                                                          response = std::move(profilesResponse)]() mutable {
                                                             auto self = weak.lock();
-                                                            if (!self) return;
+                                                            if (!self ||
+                                                                generation !=
+                                                                        self->m_bootstrapGeneration) {
+                                                                return;
+                                                            }
                                                             if (response.ok) {
                                                                 self->m_promptProfiles =
                                                                         parsePromptProfiles(response.data);
                                                             } else if (self->m_error.empty()) {
                                                                 self->m_error = response.message;
                                                             }
-                                                            self->finishBootstrap();
+                                                            self->finishBootstrap(generation);
                                                         });
                                             });
                                 });
@@ -283,7 +334,8 @@ void AgentClientStore::loadCollections() {
     });
 }
 
-void AgentClientStore::finishBootstrap() {
+void AgentClientStore::finishBootstrap(std::uint64_t generation) {
+    if (generation != m_bootstrapGeneration) return;
     m_loading = false;
     if (m_promptProfileID.empty() && !m_promptProfiles.empty()) {
         m_promptProfileID = m_promptProfiles.front().id;
@@ -327,6 +379,17 @@ const Workspace* AgentClientStore::activeWorkspace() const {
     return it == m_workspaces.end() ? nullptr : &*it;
 }
 
+const ModelConfigSummary* AgentClientStore::selectedModelConfig() const {
+    if (m_modelConfigID.empty()) return nullptr;
+    auto it = std::find_if(
+            m_modelConfigs.configs.begin(),
+            m_modelConfigs.configs.end(),
+            [this](const ModelConfigSummary& config) {
+                return config.id == m_modelConfigID;
+            });
+    return it == m_modelConfigs.configs.end() ? nullptr : &*it;
+}
+
 const Session* AgentClientStore::currentSession() const {
     if (m_currentSessionID.empty()) return nullptr;
     auto it = std::find_if(
@@ -361,17 +424,59 @@ std::optional<Usage> AgentClientStore::contextUsage() const {
     return std::nullopt;
 }
 
+bool AgentClientStore::configurationComplete() const {
+    const ModelConfigSummary* model = selectedModelConfig();
+    if (!model) return false;
+    if (m_promptProfileID.empty()) return false;
+    const bool profileExists = std::any_of(
+            m_promptProfiles.begin(),
+            m_promptProfiles.end(),
+            [this](const PromptProfileSummary& profile) {
+                return profile.id == m_promptProfileID;
+            });
+    if (m_promptProfileID != "coding" && !profileExists) return false;
+    if (!m_reasoningEffort.empty() &&
+        std::find(
+                model->supportedReasoningEfforts.begin(),
+                model->supportedReasoningEfforts.end(),
+                m_reasoningEffort) ==
+                model->supportedReasoningEfforts.end()) {
+        return false;
+    }
+    return true;
+}
+
+long long AgentClientStore::contextWindow() const {
+    const ModelConfigSummary* model = selectedModelConfig();
+    if (model && model->contextWindow > 0) {
+        return model->contextWindow;
+    }
+    return m_currentSessionID.empty()
+            ? m_health.contextWindow
+            : 0;
+}
+
+long long AgentClientStore::maxOutputTokens() const {
+    const ModelConfigSummary* model = selectedModelConfig();
+    if (model && model->maxOutputTokens > 0) {
+        return model->maxOutputTokens;
+    }
+    return m_currentSessionID.empty()
+            ? m_health.maxOutputTokens
+            : 0;
+}
+
 void AgentClientStore::syncComposerFromCurrentSession() {
     const Session* session = currentSession();
     if (session) {
-        if (session->modelConfigID && !session->modelConfigID->empty()) {
-            m_modelConfigID = *session->modelConfigID;
-        }
-        if (session->promptProfileID && !session->promptProfileID->empty()) {
-            m_promptProfileID = *session->promptProfileID;
-        }
+        m_modelConfigID = session->modelConfigID.value_or(std::string());
+        m_promptProfileID =
+                session->promptProfileID.value_or(std::string("coding"));
         m_reasoningEffort =
                 session->reasoningEffort.value_or(std::string());
+        if (m_modelConfigID.empty() && !m_modelConfigs.configs.empty()) {
+            m_modelConfigID = m_modelConfigs.configs.front().id;
+        }
         return;
     }
 
@@ -386,6 +491,7 @@ void AgentClientStore::syncComposerFromCurrentSession() {
 }
 
 void AgentClientStore::selectWorkspace(const std::string& workspaceID) {
+    if (m_promptSubmitting) return;
     auto workspace = std::find_if(
             m_workspaces.begin(),
             m_workspaces.end(),
@@ -395,6 +501,7 @@ void AgentClientStore::selectWorkspace(const std::string& workspaceID) {
     if (workspace == m_workspaces.end()) return;
 
     m_activeWorkspaceID = workspaceID;
+    m_error.clear();
     auto session = std::find_if(
             m_sessions.begin(),
             m_sessions.end(),
@@ -410,10 +517,12 @@ void AgentClientStore::selectWorkspace(const std::string& workspaceID) {
 }
 
 void AgentClientStore::selectSession(const std::string& sessionID) {
+    if (m_promptSubmitting) return;
     const Session* session = findSession(sessionID);
     if (!session || sessionID == m_currentSessionID) return;
 
     m_currentSessionID = sessionID;
+    m_error.clear();
     auto workspace = std::find_if(
             m_workspaces.begin(),
             m_workspaces.end(),
@@ -431,9 +540,10 @@ void AgentClientStore::selectSession(const std::string& sessionID) {
     m_questions.clear();
     m_task.reset();
     m_running = false;
+    m_configurationSubmitting = false;
+    m_compactionNote = "暂无上下文压缩记录";
     m_loadingConversation = true;
     m_lastSeq = 0;
-    m_pendingInputs.clear();
     syncComposerFromCurrentSession();
     notify(Change::Sidebar | Change::Conversation | Change::Composer |
            Change::Status | Change::Permissions | Change::Task);
@@ -531,6 +641,7 @@ void AgentClientStore::loadSessionConversation() {
 }
 
 void AgentClientStore::startNewSession() {
+    if (m_promptSubmitting) return;
     ++m_sessionGeneration;
     clearEventStream();
     m_currentSessionID.clear();
@@ -539,9 +650,16 @@ void AgentClientStore::startNewSession() {
     m_questions.clear();
     m_task.reset();
     m_running = false;
+    m_configurationSubmitting = false;
     m_loadingConversation = false;
     m_lastSeq = 0;
-    m_pendingInputs.clear();
+    m_modelConfigID = m_modelConfigs.configs.empty()
+            ? std::string()
+            : m_modelConfigs.configs.front().id;
+    m_promptProfileID = "coding";
+    m_reasoningEffort.clear();
+    m_compactionNote = "暂无上下文压缩记录";
+    m_error.clear();
     syncComposerFromCurrentSession();
     notify(Change::Sidebar | Change::Conversation | Change::Composer |
            Change::Status | Change::Permissions | Change::Task);
@@ -569,6 +687,7 @@ void AgentClientStore::connectEvents(std::uint64_t generation) {
             if (!self || generation != self->m_sessionGeneration) return;
             self->m_eventConnected = true;
             self->m_reconnectScheduled = false;
+            self->m_error.clear();
             self->notify(Change::Status);
         });
     };
@@ -648,11 +767,15 @@ void AgentClientStore::handleEvent(
             } else if (!parsed.id.empty()) {
                 m_sessions.push_back(std::move(parsed));
             }
+            sortSessions(m_sessions);
             changes |= Change::Sidebar;
         }
     } else if (type == "session.updated") {
         updateSessionFromEvent(event);
-        changes |= Change::Sidebar | Change::Status;
+        sortSessions(m_sessions);
+        changes |= Change::Sidebar |
+                Change::Composer |
+                Change::Status;
     } else if (type == "session.todos") {
         Session* session = mutableCurrentSession();
         if (session) {
@@ -677,16 +800,8 @@ void AgentClientStore::handleEvent(
     } else if (type == "task.updated") {
         m_task = parseTaskEvent(event);
         changes |= Change::Task;
-    } else if (type == "input.admitted") {
-        const std::string inputID = jsonString(event.object, "inputID");
-        if (!inputID.empty()) {
-            PendingInput input;
-            input.text = jsonString(event.object, "text");
-            input.content = parseEventContent(event.object);
-            m_pendingInputs[inputID] = std::move(input);
-        }
     } else if (type == "input.promoted") {
-        appendUserMessageFromInput(event);
+        refreshMessagesAndTask();
         changes |= Change::Conversation;
     } else if (type == "message.started") {
         const std::string messageID = jsonString(event.object, "messageID");
@@ -766,6 +881,7 @@ void AgentClientStore::handleEvent(
         }
     } else if (type == "run.started") {
         m_running = true;
+        m_error.clear();
         changes |= Change::Composer | Change::Status;
     } else if (type == "run.idle") {
         m_running = false;
@@ -783,12 +899,38 @@ void AgentClientStore::handleEvent(
         refreshQuestions();
     } else if (type == "compaction.started") {
         m_compactionNote = "正在压缩上下文";
+        const long long beforeTokens = jsonNumber(
+                event.object,
+                "beforeTokens");
+        if (beforeTokens > 0) {
+            m_compactionNote += " · 压缩前 " +
+                    std::to_string(beforeTokens) +
+                    " tokens";
+        }
         changes |= Change::Status;
     } else if (type == "compaction.ended") {
         m_compactionNote = "上下文压缩已完成";
+        const long long beforeTokens = jsonNumber(
+                event.object,
+                "beforeTokens");
+        const long long afterTokens = jsonNumber(
+                event.object,
+                "afterTokens");
+        if (beforeTokens > 0 && afterTokens > 0) {
+            m_compactionNote += " · " +
+                    std::to_string(beforeTokens) +
+                    " 降至 " +
+                    std::to_string(afterTokens) +
+                    " tokens";
+        }
         changes |= Change::Status;
     } else if (type == "compaction.failed") {
-        m_compactionNote = "上下文压缩失败";
+        const std::string message = jsonString(
+                event.object,
+                "message");
+        m_compactionNote = message.empty()
+                ? "上下文压缩失败"
+                : "上下文压缩失败：" + message;
         changes |= Change::Status;
     }
 
@@ -798,6 +940,9 @@ void AgentClientStore::handleEvent(
 void AgentClientStore::updateSessionFromEvent(const AgentEvent& event) {
     Session* session = mutableCurrentSession();
     if (!session) return;
+    if (event.timestamp > 0) {
+        session->updatedAt = event.timestamp;
+    }
 
     const std::string title = jsonString(event.object, "title");
     if (!title.empty()) session->title = title;
@@ -807,10 +952,16 @@ void AgentClientStore::updateSessionFromEvent(const AgentEvent& event) {
     if (!model.empty()) session->model = model;
     const std::string modelConfigID =
             jsonString(event.object, "modelConfigID");
-    if (!modelConfigID.empty()) session->modelConfigID = modelConfigID;
+    if (!modelConfigID.empty()) {
+        session->modelConfigID = modelConfigID;
+        m_modelConfigID = modelConfigID;
+    }
     const std::string promptProfileID =
             jsonString(event.object, "promptProfileID");
-    if (!promptProfileID.empty()) session->promptProfileID = promptProfileID;
+    if (!promptProfileID.empty()) {
+        session->promptProfileID = promptProfileID;
+        m_promptProfileID = promptProfileID;
+    }
 
     const LFJSONValue* reasoning = jsonField(event.object, "reasoningEffort");
     if (reasoning) {
@@ -824,6 +975,16 @@ void AgentClientStore::updateSessionFromEvent(const AgentEvent& event) {
         m_reasoningEffort.clear();
     } else {
         m_reasoningEffort = *session->reasoningEffort;
+    }
+
+    const LFJSONValue* pinned = jsonField(event.object, "pinnedAt");
+    if (pinned) {
+        if (pinned->isNull()) {
+            session->pinnedAt.reset();
+        } else if (pinned->isNumber()) {
+            session->pinnedAt = static_cast<long long>(
+                    std::llround(pinned->asDouble()));
+        }
     }
 }
 
@@ -849,31 +1010,6 @@ Part* AgentClientStore::ensurePart(
     Part& part = message.parts[position];
     if (part.type.empty()) part.type = type;
     return &part;
-}
-
-void AgentClientStore::appendUserMessageFromInput(const AgentEvent& event) {
-    const std::string inputID = jsonString(event.object, "inputID");
-    const std::string messageID = jsonString(event.object, "messageID");
-    if (inputID.empty() || messageID.empty() || findMessage(messageID)) return;
-
-    Message message;
-    message.id = messageID;
-    message.role = "user";
-    message.createdAt = event.timestamp > 0 ? event.timestamp : nowMillis();
-    auto input = m_pendingInputs.find(inputID);
-    if (input != m_pendingInputs.end()) {
-        if (!input->second.text.empty()) {
-            Content content;
-            content.type = "text";
-            content.text = input->second.text;
-            message.content.push_back(std::move(content));
-        }
-        for (const Content& content : input->second.content) {
-            message.content.push_back(content);
-        }
-        m_pendingInputs.erase(input);
-    }
-    m_messages.push_back(std::move(message));
 }
 
 void AgentClientStore::refreshPermissions() {
@@ -985,6 +1121,7 @@ void AgentClientStore::createSessionAndSubmit(
 
     if (m_promptSubmitting) return;
     m_promptSubmitting = true;
+    const std::uint64_t generation = m_sessionGeneration;
     notify(Change::Composer);
     std::weak_ptr<AgentClientStore> weak = weak_from_this();
     m_api->createSession(
@@ -993,14 +1130,22 @@ void AgentClientStore::createSessionAndSubmit(
             m_modelConfigID,
             m_promptProfileID,
             m_reasoningEffort,
-            [weak, text, callback](ApiResponse response) mutable {
+            [weak,
+             generation,
+             text,
+             callback](ApiResponse response) mutable {
                 postToMain(
                         [weak,
+                         generation,
                          text = std::move(text),
                          callback = std::move(callback),
                          response = std::move(response)]() mutable {
                             auto self = weak.lock();
                             if (!self) {
+                                if (callback) callback(false);
+                                return;
+                            }
+                            if (generation != self->m_sessionGeneration) {
                                 if (callback) callback(false);
                                 return;
                             }
@@ -1055,6 +1200,11 @@ void AgentClientStore::submitPrompt(
         return;
     }
     if (m_promptSubmitting) return;
+    if (!configurationComplete()) {
+        setError("请选择有效的模型配置和提示配置", Change::Composer);
+        if (callback) callback(false);
+        return;
+    }
 
     if (m_currentSessionID.empty()) {
         createSessionAndSubmit(trimmed, std::move(callback));
@@ -1095,6 +1245,7 @@ void AgentClientStore::submitPrompt(
                                 if (callback) callback(false);
                                 return;
                             }
+                            self->m_error.clear();
                             self->notify(Change::Composer | Change::Status);
                             if (callback) callback(true);
                         });
@@ -1118,6 +1269,12 @@ void AgentClientStore::interrupt() {
                             }
                             if (!response.ok) {
                                 self->setError(response.message);
+                            } else {
+                                self->m_running = false;
+                                self->m_error.clear();
+                                self->notify(
+                                        Change::Composer |
+                                        Change::Status);
                             }
                         });
             });
@@ -1192,6 +1349,8 @@ void AgentClientStore::requestSessionConfiguration(
         notify(Change::Composer);
         return;
     }
+    m_configurationSubmitting = true;
+    notify(Change::Composer);
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
     std::weak_ptr<AgentClientStore> weak = weak_from_this();
@@ -1209,10 +1368,13 @@ void AgentClientStore::requestSessionConfiguration(
                                 generation != self->m_sessionGeneration) {
                                 return;
                             }
+                            self->m_configurationSubmitting = false;
                             if (!response.ok) {
                                 self->setError(
                                         response.message,
                                         Change::Composer);
+                                self->syncComposerFromCurrentSession();
+                                self->notify(Change::Composer);
                                 return;
                             }
                             Session session = parseSession(response.data);
@@ -1220,8 +1382,12 @@ void AgentClientStore::requestSessionConfiguration(
                             if (existing && !session.id.empty()) {
                                 *existing = std::move(session);
                             }
+                            self->m_error.clear();
                             self->syncComposerFromCurrentSession();
-                            self->notify(Change::Sidebar | Change::Composer);
+                            self->notify(
+                                    Change::Sidebar |
+                                    Change::Composer |
+                                    Change::Status);
                         });
             });
 }
@@ -1233,6 +1399,21 @@ void AgentClientStore::setModelConfigID(const std::string& configID) {
         return;
     }
     m_modelConfigID = configID;
+    if (configID.empty()) {
+        m_reasoningEffort.clear();
+        notify(Change::Composer);
+        return;
+    }
+    const ModelConfigSummary* selected = selectedModelConfig();
+    if (!selected ||
+        (!m_reasoningEffort.empty() &&
+         std::find(
+                 selected->supportedReasoningEfforts.begin(),
+                 selected->supportedReasoningEfforts.end(),
+                 m_reasoningEffort) ==
+                 selected->supportedReasoningEfforts.end())) {
+        m_reasoningEffort.clear();
+    }
     notify(Change::Composer);
     if (!m_currentSessionID.empty()) {
         requestSessionConfiguration(configID, {}, {}, false);
@@ -1247,7 +1428,7 @@ void AgentClientStore::setPromptProfileID(const std::string& profileID) {
     }
     m_promptProfileID = profileID;
     notify(Change::Composer);
-    if (!m_currentSessionID.empty()) {
+    if (!m_currentSessionID.empty() && !profileID.empty()) {
         requestSessionConfiguration({}, profileID, {}, false);
     }
 }
@@ -1256,6 +1437,16 @@ void AgentClientStore::setReasoningEffort(const std::string& effort) {
     if (effort == m_reasoningEffort) return;
     if (configurationLocked()) {
         setError("会话运行期间不能修改思考强度", Change::Composer);
+        return;
+    }
+    const ModelConfigSummary* selected = selectedModelConfig();
+    if (!effort.empty() && selected &&
+        std::find(
+                selected->supportedReasoningEfforts.begin(),
+                selected->supportedReasoningEfforts.end(),
+                effort) ==
+                selected->supportedReasoningEfforts.end()) {
+        setError("所选思考强度不受当前模型配置支持", Change::Composer);
         return;
     }
     m_reasoningEffort = effort;
@@ -1291,6 +1482,7 @@ void AgentClientStore::addWorkspace(
                                 return;
                             }
                             Workspace workspace = parseWorkspace(response.data);
+                            const std::string workspaceID = workspace.id;
                             auto existing = std::find_if(
                                     self->m_workspaces.begin(),
                                     self->m_workspaces.end(),
@@ -1299,8 +1491,11 @@ void AgentClientStore::addWorkspace(
                                     });
                             if (existing == self->m_workspaces.end()) {
                                 self->m_workspaces.push_back(std::move(workspace));
+                                self->selectWorkspace(workspaceID);
+                            } else {
+                                self->notify(Change::Sidebar);
                             }
-                            self->notify(Change::Sidebar);
+                            self->m_error.clear();
                             if (callback) callback(true);
                         });
             });
@@ -1335,6 +1530,8 @@ void AgentClientStore::renameSession(
                             if (existing && !updated.id.empty()) {
                                 *existing = std::move(updated);
                             }
+                            sortSessions(self->m_sessions);
+                            self->m_error.clear();
                             self->notify(Change::Sidebar | Change::Status);
                             if (callback) callback(true);
                         });
@@ -1370,6 +1567,8 @@ void AgentClientStore::pinSession(
                             if (existing && !updated.id.empty()) {
                                 *existing = std::move(updated);
                             }
+                            sortSessions(self->m_sessions);
+                            self->m_error.clear();
                             self->notify(Change::Sidebar);
                             if (callback) callback(true);
                         });
@@ -1379,6 +1578,11 @@ void AgentClientStore::pinSession(
 void AgentClientStore::deleteSession(
         const std::string& sessionID,
         ActionResult callback) {
+    if (sessionID == m_currentSessionID && m_running) {
+        setError("请先停止正在运行的会话", Change::Status);
+        if (callback) callback(false);
+        return;
+    }
     std::weak_ptr<AgentClientStore> weak = weak_from_this();
     m_api->deleteSession(
             sessionID,
@@ -1398,6 +1602,7 @@ void AgentClientStore::deleteSession(
                                 if (callback) callback(false);
                                 return;
                             }
+                            self->m_error.clear();
                             self->m_sessions.erase(
                                     std::remove_if(
                                             self->m_sessions.begin(),

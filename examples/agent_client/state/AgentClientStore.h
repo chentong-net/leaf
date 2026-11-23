@@ -9,7 +9,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -73,6 +72,7 @@ public:
     const std::vector<PromptProfileSummary>& promptProfiles() const {
         return m_promptProfiles;
     }
+    const ModelConfigSummary* selectedModelConfig() const;
     const Workspace* activeWorkspace() const;
     const Session* currentSession() const;
     const std::vector<Message>& messages() const { return m_messages; }
@@ -98,10 +98,17 @@ public:
     bool loading() const { return m_loading; }
     bool loadingConversation() const { return m_loadingConversation; }
     bool connected() const { return m_eventConnected; }
+    bool serverConnected() const { return m_serverConnected; }
     bool running() const { return m_running; }
     bool submitting() const { return m_promptSubmitting; }
-    bool configurationLocked() const { return m_running || m_promptSubmitting; }
+    bool configurationLocked() const {
+        return m_running || m_promptSubmitting ||
+                m_configurationSubmitting;
+    }
+    bool configurationComplete() const;
     std::optional<Usage> contextUsage() const;
+    long long contextWindow() const;
+    long long maxOutputTokens() const;
 
     void selectWorkspace(const std::string& workspaceID);
     void selectSession(const std::string& sessionID);
@@ -144,9 +151,9 @@ private:
         setError(std::move(message), static_cast<ChangeFlags>(change));
     }
     void setError(std::string message, ChangeFlags changes = 0);
-    void loadRuntime();
-    void loadCollections();
-    void finishBootstrap();
+    void loadRuntime(std::uint64_t generation);
+    void loadCollections(std::uint64_t generation);
+    void finishBootstrap(std::uint64_t generation);
     void syncComposerFromCurrentSession();
     void loadSessionConversation();
     void connectEvents(std::uint64_t generation);
@@ -168,8 +175,6 @@ private:
     Session* findSession(const std::string& sessionID);
     Message* findMessage(const std::string& messageID);
     Part* ensurePart(Message& message, long long index, const std::string& type);
-    void appendUserMessageFromInput(const AgentEvent& event);
-
     std::shared_ptr<EasyCodeApi> m_api;
     std::string m_baseUrl;
     std::string m_token;
@@ -197,19 +202,17 @@ private:
 
     bool m_loading = false;
     bool m_loadingConversation = false;
+    bool m_serverConnected = false;
     bool m_eventConnected = false;
     bool m_running = false;
     bool m_promptSubmitting = false;
+    bool m_configurationSubmitting = false;
     bool m_reconnectScheduled = false;
+    std::uint64_t m_bootstrapGeneration = 0;
     std::uint64_t m_sessionGeneration = 0;
     long long m_lastSeq = 0;
     std::shared_ptr<NetworkTask> m_eventTask;
 
-    struct PendingInput {
-        std::string text;
-        std::vector<Content> content;
-    };
-    std::unordered_map<std::string, PendingInput> m_pendingInputs;
 };
 
 } // namespace agent_client
