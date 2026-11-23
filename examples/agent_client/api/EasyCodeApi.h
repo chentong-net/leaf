@@ -70,6 +70,13 @@ public:
             const std::string& requestID,
             const std::vector<QuestionAnswer>& answers,
             ApiCallback callback);
+    void updateSessionConfiguration(
+            const std::string& sessionID,
+            const std::string& modelConfigID,
+            const std::string& promptProfileID,
+            const std::string& reasoningEffort,
+            bool clearReasoningEffort,
+            ApiCallback callback);
     void renameSession(
             const std::string& sessionID,
             const std::string& title,

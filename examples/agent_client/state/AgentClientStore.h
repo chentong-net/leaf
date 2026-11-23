@@ -1,0 +1,216 @@
+#ifndef AGENT_CLIENT_STORE_H
+#define AGENT_CLIENT_STORE_H
+
+#include "AgentModels.h"
+#include "EasyCodeApi.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace agent_client {
+
+enum class Change : std::uint32_t {
+    Connection = 1u << 0,
+    Sidebar = 1u << 1,
+    Conversation = 1u << 2,
+    Composer = 1u << 3,
+    Status = 1u << 4,
+    Permissions = 1u << 5,
+    Task = 1u << 6
+};
+
+using ChangeFlags = std::uint32_t;
+using ChangeHandler = std::function<void(ChangeFlags)>;
+using ActionResult = std::function<void(bool)>;
+
+inline ChangeFlags operator|(Change lhs, Change rhs) {
+    return static_cast<ChangeFlags>(lhs) | static_cast<ChangeFlags>(rhs);
+}
+
+inline ChangeFlags operator|(ChangeFlags lhs, Change rhs) {
+    return lhs | static_cast<ChangeFlags>(rhs);
+}
+
+inline ChangeFlags operator|(Change lhs, ChangeFlags rhs) {
+    return static_cast<ChangeFlags>(lhs) | rhs;
+}
+
+inline ChangeFlags& operator|=(ChangeFlags& lhs, Change rhs) {
+    lhs |= static_cast<ChangeFlags>(rhs);
+    return lhs;
+}
+
+class AgentClientStore final
+        : public std::enable_shared_from_this<AgentClientStore> {
+public:
+    static std::shared_ptr<AgentClientStore> create(
+            std::string baseUrl,
+            std::string token);
+
+    ~AgentClientStore();
+
+    void setChangeHandler(ChangeHandler handler);
+    void connect();
+    void retry() { connect(); }
+    void clearError();
+
+    const std::string& baseUrl() const { return m_baseUrl; }
+    const std::string& token() const { return m_token; }
+    const HealthInfo& health() const { return m_health; }
+    const RuntimeInfo& runtimeInfo() const { return m_runtimeInfo; }
+    const std::vector<Workspace>& workspaces() const { return m_workspaces; }
+    const std::vector<Session>& sessions() const { return m_sessions; }
+    const std::vector<ModelConfigSummary>& modelConfigs() const {
+        return m_modelConfigs.configs;
+    }
+    const std::vector<PromptProfileSummary>& promptProfiles() const {
+        return m_promptProfiles;
+    }
+    const Workspace* activeWorkspace() const;
+    const Session* currentSession() const;
+    const std::vector<Message>& messages() const { return m_messages; }
+    const std::vector<PermissionRequest>& permissions() const {
+        return m_permissions;
+    }
+    const std::vector<QuestionRequest>& questions() const {
+        return m_questions;
+    }
+    const std::optional<TaskState>& task() const { return m_task; }
+    const std::string& error() const { return m_error; }
+    const std::string& compactionNote() const { return m_compactionNote; }
+
+    const std::string& currentSessionID() const { return m_currentSessionID; }
+    const std::string& activeWorkspaceID() const { return m_activeWorkspaceID; }
+    const std::string& modelConfigID() const { return m_modelConfigID; }
+    const std::string& promptProfileID() const { return m_promptProfileID; }
+    const std::string& reasoningEffort() const { return m_reasoningEffort; }
+    const std::vector<std::string>& availableReasoningEfforts() const {
+        return m_modelConfigs.availableReasoningEfforts;
+    }
+
+    bool loading() const { return m_loading; }
+    bool loadingConversation() const { return m_loadingConversation; }
+    bool connected() const { return m_eventConnected; }
+    bool running() const { return m_running; }
+    bool submitting() const { return m_promptSubmitting; }
+    bool configurationLocked() const { return m_running || m_promptSubmitting; }
+    std::optional<Usage> contextUsage() const;
+
+    void selectWorkspace(const std::string& workspaceID);
+    void selectSession(const std::string& sessionID);
+    void startNewSession();
+    void submitPrompt(const std::string& text, ActionResult callback = nullptr);
+    void interrupt();
+    void replyPermission(
+            const std::string& requestID,
+            const std::string& reply,
+            const std::string& feedback = {});
+    void replyQuestion(
+            const std::string& requestID,
+            const std::vector<QuestionAnswer>& answers);
+
+    void setModelConfigID(const std::string& configID);
+    void setPromptProfileID(const std::string& profileID);
+    void setReasoningEffort(const std::string& effort);
+
+    void addWorkspace(const std::string& directory, ActionResult callback = nullptr);
+    void renameSession(
+            const std::string& sessionID,
+            const std::string& title,
+            ActionResult callback = nullptr);
+    void pinSession(
+            const std::string& sessionID,
+            bool pinned,
+            ActionResult callback = nullptr);
+    void deleteSession(
+            const std::string& sessionID,
+            ActionResult callback = nullptr);
+
+private:
+    AgentClientStore(std::string baseUrl, std::string token);
+
+    void notify(Change change) {
+        notify(static_cast<ChangeFlags>(change));
+    }
+    void notify(ChangeFlags changes);
+    void setError(std::string message, Change change) {
+        setError(std::move(message), static_cast<ChangeFlags>(change));
+    }
+    void setError(std::string message, ChangeFlags changes = 0);
+    void loadRuntime();
+    void loadCollections();
+    void finishBootstrap();
+    void syncComposerFromCurrentSession();
+    void loadSessionConversation();
+    void connectEvents(std::uint64_t generation);
+    void scheduleReconnect(std::uint64_t generation);
+    void clearEventStream();
+    void handleEvent(AgentEvent event, std::uint64_t generation);
+    void updateSessionFromEvent(const AgentEvent& event);
+    void refreshPermissions();
+    void refreshQuestions();
+    void refreshMessagesAndTask();
+    void requestSessionConfiguration(
+            const std::string& modelConfigID,
+            const std::string& promptProfileID,
+            const std::string& reasoningEffort,
+            bool clearReasoning);
+    void createSessionAndSubmit(const std::string& text, ActionResult callback);
+
+    Session* mutableCurrentSession();
+    Session* findSession(const std::string& sessionID);
+    Message* findMessage(const std::string& messageID);
+    Part* ensurePart(Message& message, long long index, const std::string& type);
+    void appendUserMessageFromInput(const AgentEvent& event);
+
+    std::shared_ptr<EasyCodeApi> m_api;
+    std::string m_baseUrl;
+    std::string m_token;
+    ChangeHandler m_onChange;
+
+    RuntimeInfo m_runtimeInfo;
+    HealthInfo m_health;
+    std::vector<Workspace> m_workspaces;
+    std::vector<Session> m_sessions;
+    ModelConfigs m_modelConfigs;
+    std::vector<PromptProfileSummary> m_promptProfiles;
+
+    std::string m_activeWorkspaceID;
+    std::string m_currentSessionID;
+    std::vector<Message> m_messages;
+    std::vector<PermissionRequest> m_permissions;
+    std::vector<QuestionRequest> m_questions;
+    std::optional<TaskState> m_task;
+
+    std::string m_modelConfigID;
+    std::string m_promptProfileID = "coding";
+    std::string m_reasoningEffort;
+    std::string m_error;
+    std::string m_compactionNote;
+
+    bool m_loading = false;
+    bool m_loadingConversation = false;
+    bool m_eventConnected = false;
+    bool m_running = false;
+    bool m_promptSubmitting = false;
+    bool m_reconnectScheduled = false;
+    std::uint64_t m_sessionGeneration = 0;
+    long long m_lastSeq = 0;
+    std::shared_ptr<NetworkTask> m_eventTask;
+
+    struct PendingInput {
+        std::string text;
+        std::vector<Content> content;
+    };
+    std::unordered_map<std::string, PendingInput> m_pendingInputs;
+};
+
+} // namespace agent_client
+
+#endif // AGENT_CLIENT_STORE_H

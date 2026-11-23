@@ -292,6 +292,35 @@ void EasyCodeApi::replyQuestion(
             std::move(callback));
 }
 
+void EasyCodeApi::updateSessionConfiguration(
+        const std::string& sessionID,
+        const std::string& modelConfigID,
+        const std::string& promptProfileID,
+        const std::string& reasoningEffort,
+        bool clearReasoningEffort,
+        ApiCallback callback) {
+    JsonWriter body;
+    body.beginObject();
+    if (!modelConfigID.empty()) {
+        body.key("modelConfigID").string(modelConfigID);
+    }
+    if (!promptProfileID.empty()) {
+        body.key("promptProfileID").string(promptProfileID);
+    }
+    if (clearReasoningEffort) {
+        body.key("reasoningEffort").nullValue();
+    } else if (!reasoningEffort.empty()) {
+        body.key("reasoningEffort").string(reasoningEffort);
+    }
+    body.endObject();
+    request(
+            HttpMethod::Put,
+            encodedSessionPath(sessionID) + "/configuration",
+            body.str(),
+            true,
+            std::move(callback));
+}
+
 void EasyCodeApi::renameSession(
         const std::string& sessionID,
         const std::string& title,
