@@ -2,6 +2,7 @@
 
 #include "AgentClientPage.h"
 #include "AgentClientStore.h"
+#include "AgentSettings.h"
 
 #include <cstdlib>
 #include <string>
@@ -22,12 +23,17 @@ AgentClientApp::Ptr AgentClientApp::create() {
 }
 
 LFNode::Ptr AgentClientApp::start() {
-    const std::string baseUrl = environmentValue(
+    AgentEndpointSettings settings = loadAgentEndpointSettings();
+    settings.baseUrl = environmentValue(
             "EASYCODE_BASE_URL",
-            "http://127.0.0.1:58984");
-    const std::string token = environmentValue("EASYCODE_TOKEN", "");
+            settings.baseUrl);
+    settings.token = environmentValue(
+            "EASYCODE_TOKEN",
+            settings.token);
 
-    auto store = AgentClientStore::create(baseUrl, token);
+    auto store = AgentClientStore::create(
+            settings.baseUrl,
+            settings.token);
     m_pageController = AgentClientPage::create(store);
 
     auto page = LFPage::create();
