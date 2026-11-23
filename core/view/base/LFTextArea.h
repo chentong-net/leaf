@@ -5,6 +5,7 @@
 #ifndef LEAF_LFTEXTAREA_H
 #define LEAF_LFTEXTAREA_H
 
+#include "event/LFEvent.h"
 #include "view/base/LFNode.h"
 
 #include <string>
@@ -20,6 +21,8 @@ public:
     using Ptr = std::shared_ptr<LFTextArea>;
     using TextChangeCallback = std::function<void(const std::string&)>;
     using SubmitCallback = std::function<void(const std::string&)>;
+    using ShortcutCallback =
+            std::function<bool(LFKeyCode, uint32_t modifiers)>;
 
     LFTextArea();
     ~LFTextArea() override = default;
@@ -28,6 +31,7 @@ public:
 
     void setText(const std::string& text);
     const std::string& getText() const { return m_text; }
+    float getPreferredHeight() const;
 
     void setPlaceholder(const std::string& placeholder);
     void setFontSize(float fontSize);
@@ -40,6 +44,7 @@ public:
 
     void setOnChange(TextChangeCallback callback);
     void setOnSubmit(SubmitCallback callback);
+    void setOnShortcut(ShortcutCallback callback);
 
 protected:
     void onDrawContent(LFPaint& paint) override;
@@ -50,6 +55,8 @@ private:
     void insertText(const std::string& utf8);
     void deleteBackward();
     void deleteForward();
+    void deleteSelection();
+    void copySelection() const;
     void moveCursorLeft();
     void moveCursorRight();
     void moveCursorVertically(int direction);
@@ -60,6 +67,9 @@ private:
     void moveCursorToPoint(float localX, float localY);
     void commitTextChanged();
     void ensureCursorVisible();
+    void clearSelection();
+    std::pair<size_t, size_t> selectionRange() const;
+    std::string selectedText() const;
 
     float contentWidth() const;
     float contentHeight() const;
@@ -83,10 +93,13 @@ private:
     uint32_t m_cursorColor = 0xFF18181B;
     size_t m_maxLength = 0;
     size_t m_cursorIndex = 0;
+    size_t m_selectionAnchor = 0;
     float m_scrollY = 0.0f;
+    bool m_hasSelection = false;
 
     TextChangeCallback m_onChange;
     SubmitCallback m_onSubmit;
+    ShortcutCallback m_onShortcut;
 };
 
 #endif // LEAF_LFTEXTAREA_H

@@ -4,6 +4,7 @@
 
 #include "view/base/LFTextArea.h"
 
+#include "LFClipboard.h"
 #include "LFEngine.h"
 #include "text/LFTextLayout.h"
 
@@ -136,7 +137,21 @@ void LFTextArea::setText(const std::string& text) {
         m_cursorIndex = m_text.size();
     }
     m_scrollY = 0.0f;
+    clearSelection();
     markDirty();
+}
+
+float LFTextArea::getPreferredHeight() const {
+    const LFLayoutFrame& frame = getLayoutFrame();
+    const LFTextLayout layout = buildLayout(contentWidth());
+    const float fallbackLineHeight = std::max(
+            1.0f,
+            m_fontSize * m_lineHeight);
+    return layoutHeight(layout, fallbackLineHeight) +
+            frame.padding.top +
+            frame.padding.bottom +
+            frame.border.top +
+            frame.border.bottom;
 }
 
 void LFTextArea::setPlaceholder(const std::string& placeholder) {
@@ -202,6 +217,7 @@ void LFTextArea::setMaxLength(size_t maxLength) {
         }
         m_text = std::move(truncated);
         m_cursorIndex = std::min(m_cursorIndex, m_text.size());
+        clearSelection();
         commitTextChanged();
     } else {
         markDirty();
@@ -216,9 +232,14 @@ void LFTextArea::setOnSubmit(SubmitCallback callback) {
     m_onSubmit = std::move(callback);
 }
 
+void LFTextArea::setOnShortcut(ShortcutCallback callback) {
+    m_onShortcut = std::move(callback);
+}
+
 void LFTextArea::setupEvents() {
     setOnTouchDown([this](const LFTouchEvent& event) {
         requestFocus();
+        clearSelection();
         const LFTouchPoint* touch = event.getPrimaryTouch();
         if (touch) {
             float localX = touch->x;
@@ -242,6 +263,50 @@ void LFTextArea::setupEvents() {
 
     setOnKeyDown([this](LFKeyEvent& event) {
         if (!hasFocus()) return;
+        if (m_onShortcut &&
+            m_onShortcut(event.keyCode, event.modifiers)) {
+            return;
+        }
+
+        const bool command = (event.modifiers &
+                (LFKeyModSuper | LFKeyModCtrl)) != 0;
+        if (command) {
+            if (event.keyCode == LFKeyCode::KeyA) {
+                m_selectionAnchor = 0;
+                m_cursorIndex = m_text.size();
+                m_hasSelection = m_cursorIndex > 0;
+                markDirty();
+                return;
+            }
+            if (event.keyCode == LFKeyCode::KeyC) {
+                copySelection();
+                return;
+            }
+            if (event.keyCode == LFKeyCode::KeyX) {
+                copySelection();
+                deleteSelection();
+                return;
+            }
+            if (event.keyCode == LFKeyCode::KeyV) {
+                std::string clipboard = LFClipboard::readText();
+                if (!clipboard.empty()) {
+                    std::string normalized;
+                    normalized.reserve(clipboard.size());
+                    for (size_t index = 0;
+                         index < clipboard.size();
+                         ++index) {
+                        if (clipboard[index] == '\r' &&
+                            index + 1 < clipboard.size() &&
+                            clipboard[index + 1] == '\n') {
+                            continue;
+                        }
+                        normalized.push_back(clipboard[index]);
+                    }
+                    insertText(normalized);
+                }
+                return;
+            }
+        }
 
         switch (event.keyCode) {
             case LFKeyCode::Backspace:
@@ -287,14 +352,25 @@ void LFTextArea::setupEvents() {
 void LFTextArea::insertText(const std::string& utf8) {
     if (utf8.empty()) return;
 
+    const auto [selectionBegin, selectionEnd] = selectionRange();
+    const size_t selectedCount = m_hasSelection
+            ? LFGraphemeCount(m_text.substr(
+                      selectionBegin,
+                      selectionEnd - selectionBegin))
+            : 0;
     if (m_maxLength > 0) {
         const size_t currentCount = LFGraphemeCount(m_text);
         const size_t appendCount = LFGraphemeCount(utf8);
-        if (currentCount + appendCount > m_maxLength) {
+        if (currentCount - selectedCount + appendCount > m_maxLength) {
             return;
         }
     }
 
+    if (m_hasSelection) {
+        m_text.erase(selectionBegin, selectionEnd - selectionBegin);
+        m_cursorIndex = selectionBegin;
+        clearSelection();
+    }
     m_text.insert(m_cursorIndex, utf8);
     m_cursorIndex += utf8.size();
     ensureCursorVisible();
@@ -302,6 +378,10 @@ void LFTextArea::insertText(const std::string& utf8) {
 }
 
 void LFTextArea::deleteBackward() {
+    if (m_hasSelection) {
+        deleteSelection();
+        return;
+    }
     if (m_cursorIndex == 0 || m_text.empty()) return;
     const size_t previous = previousGrapheme(m_text, m_cursorIndex);
     if (previous >= m_cursorIndex) return;
@@ -312,6 +392,10 @@ void LFTextArea::deleteBackward() {
 }
 
 void LFTextArea::deleteForward() {
+    if (m_hasSelection) {
+        deleteSelection();
+        return;
+    }
     if (m_cursorIndex >= m_text.size() || m_text.empty()) return;
     const size_t next = nextGrapheme(m_text, m_cursorIndex);
     if (next <= m_cursorIndex) return;
@@ -320,6 +404,7 @@ void LFTextArea::deleteForward() {
 }
 
 void LFTextArea::moveCursorLeft() {
+    clearSelection();
     if (m_cursorIndex == 0) return;
     m_cursorIndex = previousGrapheme(m_text, m_cursorIndex);
     ensureCursorVisible();
@@ -327,6 +412,7 @@ void LFTextArea::moveCursorLeft() {
 }
 
 void LFTextArea::moveCursorRight() {
+    clearSelection();
     if (m_cursorIndex >= m_text.size()) return;
     m_cursorIndex = nextGrapheme(m_text, m_cursorIndex);
     ensureCursorVisible();
@@ -334,6 +420,7 @@ void LFTextArea::moveCursorRight() {
 }
 
 void LFTextArea::moveCursorVertically(int direction) {
+    clearSelection();
     if (direction == 0) return;
 
     const LFTextLayout layout = buildLayout(contentWidth());
@@ -377,6 +464,7 @@ void LFTextArea::moveCursorVertically(int direction) {
 }
 
 void LFTextArea::moveCursorToLineStart() {
+    clearSelection();
     const LFTextLayout layout = buildLayout(contentWidth());
     m_cursorIndex = lineStartAt(layout, m_text.size(), cursorLineIndex(layout));
     ensureCursorVisible();
@@ -384,6 +472,7 @@ void LFTextArea::moveCursorToLineStart() {
 }
 
 void LFTextArea::moveCursorToLineEnd() {
+    clearSelection();
     const LFTextLayout layout = buildLayout(contentWidth());
     m_cursorIndex = lineEndAt(layout, m_text.size(), cursorLineIndex(layout));
     ensureCursorVisible();
@@ -391,6 +480,7 @@ void LFTextArea::moveCursorToLineEnd() {
 }
 
 void LFTextArea::moveCursorToStart() {
+    clearSelection();
     if (m_cursorIndex == 0) return;
     m_cursorIndex = 0;
     ensureCursorVisible();
@@ -398,6 +488,7 @@ void LFTextArea::moveCursorToStart() {
 }
 
 void LFTextArea::moveCursorToEnd() {
+    clearSelection();
     if (m_cursorIndex == m_text.size()) return;
     m_cursorIndex = m_text.size();
     ensureCursorVisible();
@@ -447,6 +538,46 @@ void LFTextArea::commitTextChanged() {
         m_onChange(m_text);
     }
     markDirty();
+}
+
+void LFTextArea::deleteSelection() {
+    if (!m_hasSelection || m_text.empty()) {
+        clearSelection();
+        return;
+    }
+    const auto [begin, end] = selectionRange();
+    m_text.erase(begin, end - begin);
+    m_cursorIndex = begin;
+    clearSelection();
+    ensureCursorVisible();
+    commitTextChanged();
+}
+
+void LFTextArea::copySelection() const {
+    if (!m_hasSelection) return;
+    const std::string text = selectedText();
+    if (!text.empty()) {
+        LFClipboard::writeText(text);
+    }
+}
+
+void LFTextArea::clearSelection() {
+    m_hasSelection = false;
+    m_selectionAnchor = m_cursorIndex;
+}
+
+std::pair<size_t, size_t> LFTextArea::selectionRange() const {
+    if (!m_hasSelection) return {m_cursorIndex, m_cursorIndex};
+    return {
+            std::min(m_selectionAnchor, m_cursorIndex),
+            std::max(m_selectionAnchor, m_cursorIndex)
+    };
+}
+
+std::string LFTextArea::selectedText() const {
+    const auto [begin, end] = selectionRange();
+    if (begin >= end || end > m_text.size()) return {};
+    return m_text.substr(begin, end - begin);
 }
 
 void LFTextArea::ensureCursorVisible() {
@@ -625,6 +756,31 @@ void LFTextArea::onDrawContent(LFPaint& paint) {
         for (size_t index = 0; index < layout.lines.size(); ++index) {
             const LFTextLine& line = layout.lines[index];
             if (line.end <= line.begin) continue;
+
+            if (m_hasSelection) {
+                const auto [selectionBegin, selectionEnd] = selectionRange();
+                const size_t begin = std::max(line.begin, selectionBegin);
+                const size_t end = std::min(line.end, selectionEnd);
+                if (begin < end) {
+                    const float selectionX = contentX +
+                            measureTextWidth(m_text.substr(
+                                    line.begin,
+                                    begin - line.begin));
+                    const float selectionWidth = measureTextWidth(
+                            m_text.substr(begin, end - begin));
+                    paint.drawRoundedRect(
+                            {
+                                    selectionX,
+                                    contentY +
+                                            static_cast<float>(index) *
+                                                    lineAdvance,
+                                    std::max(selectionWidth, kCursorWidth),
+                                    lineAdvance
+                            },
+                            2.0f,
+                            0x663B82F6);
+                }
+            }
 
             LFTextDraw text;
             text.font = font;

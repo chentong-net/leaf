@@ -5,6 +5,7 @@
 #ifndef LEAF_LFINPUT_H
 #define LEAF_LFINPUT_H
 
+#include "event/LFEvent.h"
 #include "view/base/LFNode.h"
 #include <utility>
 
@@ -16,6 +17,8 @@ public:
     using Ptr = std::shared_ptr<LFInput>;
     using TextChangeCallback = std::function<void(const std::string&)>;
     using SubmitCallback = std::function<void(const std::string&)>;
+    using ShortcutCallback =
+            std::function<bool(LFKeyCode, uint32_t modifiers)>;
 
     LFInput();
     virtual ~LFInput() = default;
@@ -36,6 +39,7 @@ public:
 
     void setOnChange(TextChangeCallback callback);
     void setOnSubmit(SubmitCallback callback);
+    void setOnShortcut(ShortcutCallback callback);
 
 protected:
     void onDrawContent(LFPaint& paint) override;
@@ -47,11 +51,16 @@ private:
     void insertText(const std::string& utf8);
     void deleteBackward();
     void deleteForward();
+    void deleteSelection();
+    void copySelection() const;
     void moveCursorLeft();
     void moveCursorRight();
     void moveCursorToStart();
     void moveCursorToEnd();
     void commitTextChanged();
+    void clearSelection();
+    std::pair<size_t, size_t> selectionRange() const;
+    std::string selectedText() const;
 
     std::string getDisplayText() const;
     size_t cursorCodepointIndex() const;
@@ -76,11 +85,14 @@ private:
     uint32_t m_cursorColor = 0xFF222222;
     size_t m_maxLength = 0; // 0表示不限制
     size_t m_cursorIndex = 0; // UTF-8字节索引
+    size_t m_selectionAnchor = 0;
     float m_scrollX = 0.0f;
     bool m_passwordMode = false;
+    bool m_hasSelection = false;
 
     TextChangeCallback m_onChange;
     SubmitCallback m_onSubmit;
+    ShortcutCallback m_onShortcut;
 };
 
 #endif // LEAF_LFINPUT_H

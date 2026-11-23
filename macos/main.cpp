@@ -1,4 +1,5 @@
 #include "LFAppLaunch.h"
+#include "LFClipboard.h"
 #include "LFEngine.h"
 #include "render/nanovg/LFNanoVGRenderer.h"
 #include "text/LFFont.h"
@@ -9,6 +10,7 @@
 #include <fstream>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <mach-o/dyld.h>
@@ -150,6 +152,11 @@ uint32_t toLFKeyMods(int glfwMods) {
 }
 
 LFKeyCode toLFKeyCode(int key) {
+    if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z) {
+        return static_cast<LFKeyCode>(
+                static_cast<int>(LFKeyCode::KeyA) +
+                (key - GLFW_KEY_A));
+    }
     switch (key) {
         case GLFW_KEY_ENTER:
         case GLFW_KEY_KP_ENTER:
@@ -160,6 +167,8 @@ LFKeyCode toLFKeyCode(int key) {
             return LFKeyCode::Backspace;
         case GLFW_KEY_ESCAPE:
             return LFKeyCode::Escape;
+        case GLFW_KEY_COMMA:
+            return LFKeyCode::Comma;
         case GLFW_KEY_DELETE:
             return LFKeyCode::Delete;
         case GLFW_KEY_LEFT:
@@ -239,6 +248,16 @@ int main() {
     }
 
     glfwMakeContextCurrent(window);
+    LFClipboard::setHandlers(
+            [window]() {
+                const char* text = glfwGetClipboardString(window);
+                return text ? std::string(text) : std::string();
+            },
+            [window](std::string_view text) {
+                glfwSetClipboardString(
+                        window,
+                        std::string(text).c_str());
+            });
     glfwSwapInterval(1);
     glfwSetFramebufferSizeCallback(window, framebufferSizeCallback);
     glfwSetMouseButtonCallback(window, mouseButtonCallback);
@@ -325,6 +344,7 @@ int main() {
     }
 
     LFEngine::getInstance().shutdown();
+    LFClipboard::setHandlers({}, {});
     renderer.reset();
     glfwDestroyWindow(window);
     glfwTerminate();

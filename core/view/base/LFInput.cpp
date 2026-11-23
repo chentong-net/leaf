@@ -3,6 +3,7 @@
 //
 
 #include "view/base/LFInput.h"
+#include "LFClipboard.h"
 #include "LFEngine.h"
 #include "text/LFTextLayout.h"
 
@@ -42,6 +43,7 @@ void LFInput::setText(const std::string& text) {
     if (m_text == text) return;
     m_text = text;
     m_cursorIndex = graphemeBoundaryAtOrBefore(m_text, m_cursorIndex);
+    clearSelection();
     commitTextChanged();
 }
 
@@ -102,6 +104,7 @@ void LFInput::setMaxLength(size_t maxLength) {
         if (m_cursorIndex > m_text.size()) {
             m_cursorIndex = m_text.size();
         }
+        clearSelection();
         commitTextChanged();
     } else {
         markDirty();
@@ -122,9 +125,14 @@ void LFInput::setOnSubmit(SubmitCallback callback) {
     m_onSubmit = callback;
 }
 
+void LFInput::setOnShortcut(ShortcutCallback callback) {
+    m_onShortcut = std::move(callback);
+}
+
 void LFInput::setupEvents() {
     setOnTouchDown([this](const LFTouchEvent&) {
         requestFocus();
+        clearSelection();
         moveCursorToEnd();
         markDirty();
     });
@@ -147,6 +155,38 @@ void LFInput::setupEvents() {
 
     setOnKeyDown([this](LFKeyEvent& event) {
         if (!hasFocus()) return;
+        if (m_onShortcut &&
+            m_onShortcut(event.keyCode, event.modifiers)) {
+            return;
+        }
+
+        const bool command = (event.modifiers &
+                (LFKeyModSuper | LFKeyModCtrl)) != 0;
+        if (command) {
+            if (event.keyCode == LFKeyCode::KeyA) {
+                m_selectionAnchor = 0;
+                m_cursorIndex = m_text.size();
+                m_hasSelection = m_cursorIndex > 0;
+                markDirty();
+                return;
+            }
+            if (event.keyCode == LFKeyCode::KeyC) {
+                copySelection();
+                return;
+            }
+            if (event.keyCode == LFKeyCode::KeyX) {
+                copySelection();
+                deleteSelection();
+                return;
+            }
+            if (event.keyCode == LFKeyCode::KeyV) {
+                std::string clipboard = LFClipboard::readText();
+                if (!clipboard.empty()) {
+                    insertText(clipboard);
+                }
+                return;
+            }
+        }
 
         switch (event.keyCode) {
             case LFKeyCode::Backspace:
@@ -184,20 +224,35 @@ void LFInput::setupEvents() {
 void LFInput::insertText(const std::string& utf8) {
     if (utf8.empty()) return;
 
+    const auto [selectionBegin, selectionEnd] = selectionRange();
+    const size_t selectedCount = m_hasSelection
+            ? graphemeCount(m_text.substr(
+                    selectionBegin,
+                    selectionEnd - selectionBegin))
+            : 0;
     if (m_maxLength > 0) {
         size_t currentCount = graphemeCount(m_text);
         size_t appendCount = graphemeCount(utf8);
-        if (currentCount + appendCount > m_maxLength) {
+        if (currentCount - selectedCount + appendCount > m_maxLength) {
             return;
         }
     }
 
+    if (m_hasSelection) {
+        m_text.erase(selectionBegin, selectionEnd - selectionBegin);
+        m_cursorIndex = selectionBegin;
+        clearSelection();
+    }
     m_text.insert(m_cursorIndex, utf8);
     m_cursorIndex += utf8.size();
     commitTextChanged();
 }
 
 void LFInput::deleteBackward() {
+    if (m_hasSelection) {
+        deleteSelection();
+        return;
+    }
     if (m_cursorIndex == 0 || m_text.empty()) return;
     size_t prev = prevGraphemeIndex(m_text, m_cursorIndex);
     if (prev >= m_cursorIndex) return;
@@ -207,6 +262,10 @@ void LFInput::deleteBackward() {
 }
 
 void LFInput::deleteForward() {
+    if (m_hasSelection) {
+        deleteSelection();
+        return;
+    }
     if (m_cursorIndex >= m_text.size() || m_text.empty()) return;
     size_t next = nextGraphemeIndex(m_text, m_cursorIndex);
     if (next <= m_cursorIndex) return;
@@ -215,24 +274,28 @@ void LFInput::deleteForward() {
 }
 
 void LFInput::moveCursorLeft() {
+    clearSelection();
     if (m_cursorIndex == 0) return;
     m_cursorIndex = prevGraphemeIndex(m_text, m_cursorIndex);
     markDirty();
 }
 
 void LFInput::moveCursorRight() {
+    clearSelection();
     if (m_cursorIndex >= m_text.size()) return;
     m_cursorIndex = nextGraphemeIndex(m_text, m_cursorIndex);
     markDirty();
 }
 
 void LFInput::moveCursorToStart() {
+    clearSelection();
     if (m_cursorIndex == 0) return;
     m_cursorIndex = 0;
     markDirty();
 }
 
 void LFInput::moveCursorToEnd() {
+    clearSelection();
     size_t endIndex = m_text.size();
     if (m_cursorIndex == endIndex) return;
     m_cursorIndex = endIndex;
@@ -247,6 +310,45 @@ void LFInput::commitTextChanged() {
         m_onChange(m_text);
     }
     markDirty();
+}
+
+void LFInput::deleteSelection() {
+    if (!m_hasSelection || m_text.empty()) {
+        clearSelection();
+        return;
+    }
+    const auto [begin, end] = selectionRange();
+    m_text.erase(begin, end - begin);
+    m_cursorIndex = begin;
+    clearSelection();
+    commitTextChanged();
+}
+
+void LFInput::copySelection() const {
+    if (!m_hasSelection) return;
+    const std::string text = selectedText();
+    if (!text.empty()) {
+        LFClipboard::writeText(text);
+    }
+}
+
+void LFInput::clearSelection() {
+    m_hasSelection = false;
+    m_selectionAnchor = m_cursorIndex;
+}
+
+std::pair<size_t, size_t> LFInput::selectionRange() const {
+    if (!m_hasSelection) return {m_cursorIndex, m_cursorIndex};
+    return {
+            std::min(m_selectionAnchor, m_cursorIndex),
+            std::max(m_selectionAnchor, m_cursorIndex)
+    };
+}
+
+std::string LFInput::selectedText() const {
+    const auto [begin, end] = selectionRange();
+    if (begin >= end || end > m_text.size()) return {};
+    return m_text.substr(begin, end - begin);
 }
 
 std::string LFInput::getDisplayText() const {
@@ -416,6 +518,25 @@ void LFInput::onDrawContent(LFPaint& paint) {
     paint.clipRect({contentX, contentY, contentW, contentH});
 
     if (!drawText.empty()) {
+        if (m_hasSelection && !m_passwordMode) {
+            const auto [selectionBegin, selectionEnd] = selectionRange();
+            const float selectionX = contentX +
+                    measureTextWidth(m_text.substr(0, selectionBegin)) -
+                    m_scrollX;
+            const float selectionWidth = measureTextWidth(
+                    m_text.substr(
+                            selectionBegin,
+                            selectionEnd - selectionBegin));
+            paint.drawRoundedRect(
+                    {
+                            selectionX,
+                            drawY,
+                            selectionWidth,
+                            std::max(m_fontSize * 1.4f, textHeight)
+                    },
+                    2.0f,
+                    0x663B82F6);
+        }
         LFTextDraw text;
         text.font = font;
         text.text = drawText;
