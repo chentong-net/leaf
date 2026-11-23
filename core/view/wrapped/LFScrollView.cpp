@@ -337,6 +337,18 @@ float LFScrollView::getBoundaryPosition(float targetPosition) const {
     return targetPosition;
 }
 
+float LFScrollView::getDistanceFromBottom() const {
+    if (!m_content) return 0.0f;
+    const float viewportExtent =
+            m_isHorizontal ? getLayoutWidth() : getLayoutHeight();
+    const float contentExtent = m_isHorizontal
+            ? m_content->getLayoutWidth()
+            : m_content->getLayoutHeight();
+    if (contentExtent <= viewportExtent) return 0.0f;
+    const float bottomPosition = -(contentExtent - viewportExtent);
+    return std::max(0.0f, m_scrollPosition - bottomPosition);
+}
+
 bool LFScrollView::isOutOfBounds(float position) const {
     return position != getBoundaryPosition(position);
 }

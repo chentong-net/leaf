@@ -47,6 +47,7 @@ public:
     float getScrollPosition() const { return m_scrollPosition; }
     float getScrollX() const { return m_isHorizontal ? m_scrollPosition : 0.0f; }
     float getScrollY() const { return m_isHorizontal ? 0.0f : m_scrollPosition; }
+    float getDistanceFromBottom() const;
     bool isHorizontal() const { return m_isHorizontal; }
 
     void setScrollBarEnabled(bool enabled);
