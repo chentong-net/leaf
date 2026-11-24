@@ -834,13 +834,19 @@ void LFTextArea::onDrawContent(LFPaint& paint) {
         const float inkHeight = std::max(
                 0.0f,
                 line.inkMaxY - line.inkMinY);
-        const float cursorHeight = std::max(m_fontSize, inkHeight);
-        const float inkCenter = inkHeight > 0.0f
-                ? baseline +
-                        (line.inkMinY + line.inkMaxY) * 0.5f -
-                        ascender
-                : baseline - m_fontSize * 0.5f;
-        const float cursorTop = inkCenter - cursorHeight * 0.5f;
+        const float fallbackHeight = std::max(
+                std::isfinite(metrics.lineHeight)
+                        ? metrics.lineHeight
+                        : 0.0f,
+                m_fontSize * 1.3f);
+        const float cursorHeight = std::max(fallbackHeight, inkHeight);
+        const bool hasInk = inkHeight > 0.0f;
+        const float inkCenter = baseline +
+                (line.inkMinY + line.inkMaxY) * 0.5f -
+                ascender;
+        const float cursorTop = hasInk
+                ? inkCenter - cursorHeight * 0.5f
+                : contentY + static_cast<float>(lineIndex) * lineAdvance;
         const float cursorBottom = cursorTop + cursorHeight;
 
         auto cursorInWindow = localToWindow(cursorX, cursorBottom);
