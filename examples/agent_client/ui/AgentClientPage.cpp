@@ -397,7 +397,7 @@ void AgentClientPage::build() {
             [weakComposer](bool focused) {
                 if (auto target = weakComposer.lock()) {
                     target->setBorder(
-                            focused ? 1.5f : 1.0f,
+                            1.0f,
                             focused
                                     ? theme::kBorderStrong
                                     : theme::kBorder);

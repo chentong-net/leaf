@@ -601,9 +601,5 @@ void LFInput::onDrawContent(LFPaint& paint) {
 }
 
 void LFInput::onFocusChanged(bool focused) {
-    if (focused) {
-        setBorder(1.5f, 0xFF4C9AFF);
-    } else {
-        setBorder(1.0f, 0xFFDDDDDD);
-    }
+    setBorder(1.0f, focused ? 0xFF4C9AFF : 0xFFDDDDDD);
 }
