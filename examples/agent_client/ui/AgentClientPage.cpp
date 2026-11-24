@@ -26,6 +26,8 @@ constexpr float kAssistantPartSpacing = 16.0f;
 constexpr float kReasoningHeaderHeight = 32.0f;
 constexpr float kReasoningAccentHeight = 18.0f;
 constexpr float kReasoningExpandedBottomPadding = 8.0f;
+constexpr float kMarkdownTopOpticalInset = 8.0f;
+constexpr float kMarkdownBottomOpticalInset = 1.0f;
 
 void clearChildren(const LFNode::Ptr& node) {
     if (!node) return;
@@ -1142,9 +1144,23 @@ LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {
     messageView->setMargin(LFLayoutEdge::Bottom, 18.0f);
 
     for (size_t index = 0; index < message.parts.size(); ++index) {
-        messageView->addChild(createAssistantPart(
+        const Part& part = message.parts[index];
+        auto partView = createAssistantPart(
                 message.parts[index],
-                message.id + ":" + std::to_string(index)));
+                message.id + ":" + std::to_string(index));
+        if (part.type == "text" && !part.text.empty()) {
+            if (index > 0) {
+                partView->setMargin(
+                        LFLayoutEdge::Top,
+                        -kMarkdownTopOpticalInset);
+            }
+            if (index + 1 < message.parts.size()) {
+                partView->setMargin(
+                        LFLayoutEdge::Bottom,
+                        -kMarkdownBottomOpticalInset);
+            }
+        }
+        messageView->addChild(partView);
     }
     if (message.parts.empty() && !message.error.empty()) {
         messageView->addChild(makeBlockText(
