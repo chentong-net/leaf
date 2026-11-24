@@ -22,6 +22,10 @@ constexpr uint32_t kUserBubble = 0xFFFAFAFA;
 constexpr double kStreamingRefreshInterval = 0.05;
 constexpr float kHairlineHeight = 1.0f;
 constexpr float kStatusDotSize = 6.0f;
+constexpr float kAssistantPartSpacing = 16.0f;
+constexpr float kReasoningHeaderHeight = 32.0f;
+constexpr float kReasoningAccentHeight = 18.0f;
+constexpr float kReasoningExpandedBottomPadding = 8.0f;
 
 void clearChildren(const LFNode::Ptr& node) {
     if (!node) return;
@@ -1134,7 +1138,7 @@ LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {
     auto messageView = LFLinear::createVertical();
     messageView->matchParentWidth();
     messageView->wrapContentHeight();
-    messageView->setSpacing(8.0f);
+    messageView->setSpacing(kAssistantPartSpacing);
     messageView->setMargin(LFLayoutEdge::Bottom, 18.0f);
 
     for (size_t index = 0; index < message.parts.size(); ++index) {
@@ -1198,18 +1202,17 @@ LFNode::Ptr AgentClientPage::createReasoningCard(
     card->matchParentWidth();
     card->wrapContentHeight();
     card->setSpacing(4.0f);
-    card->setMargin(LFLayoutEdge::Bottom, 4.0f);
 
     auto header = LFLinear::createHorizontal();
     header->matchParentWidth();
-    header->setHeight(32.0f);
+    header->setHeight(kReasoningHeaderHeight);
     header->setGravity(LFAlignment::Start, LFAlignment::Center);
     header->setSpacing(8.0f);
     card->addChild(header);
 
     auto accent = LFBox::create();
     accent->setWidth(2.0f);
-    accent->setHeight(18.0f);
+    accent->setHeight(kReasoningAccentHeight);
     accent->setBorderRadius(1.0f);
     accent->setBackgroundColor(theme::kBorderStrong);
     header->addChild(accent);
@@ -1240,17 +1243,28 @@ LFNode::Ptr AgentClientPage::createReasoningCard(
             12.5f,
             theme::kTextDim);
     body->setPadding(LFLayoutEdge::Horizontal, 10.0f);
-    body->setPadding(LFLayoutEdge::Bottom, 8.0f);
+    body->setPadding(
+            LFLayoutEdge::Bottom,
+            kReasoningExpandedBottomPadding);
     body->setVisible(expanded);
     body->setDisplay(expanded ? LFDisplay::Flex : LFDisplay::None);
     card->addChild(body);
+
+    auto updateOpticalSpacing = [card](bool expandedValue) {
+        const float bottomInset = expandedValue
+                ? kReasoningExpandedBottomPadding
+                : (kReasoningHeaderHeight - kReasoningAccentHeight) * 0.5f;
+        card->setMargin(LFLayoutEdge::Bottom, -bottomInset);
+    };
+    updateOpticalSpacing(expanded);
 
     std::weak_ptr<LFButton> weakToggle = toggle;
     toggle->setOnClick(
             [weak = weak_from_this(),
              key,
              body,
-             weakToggle](LFButton*) {
+             weakToggle,
+             updateOpticalSpacing](LFButton*) {
                 auto self = weak.lock();
                 if (!self) return;
                 auto toggle = weakToggle.lock();
@@ -1264,6 +1278,7 @@ LFNode::Ptr AgentClientPage::createReasoningCard(
                 }
                 body->setVisible(next);
                 body->setDisplay(next ? LFDisplay::Flex : LFDisplay::None);
+                updateOpticalSpacing(next);
                 toggle->setText(next ? "收起" : "展开");
             });
     return card;
@@ -1279,7 +1294,6 @@ LFNode::Ptr AgentClientPage::createToolCard(
     card->setBorder(1.0f, theme::kBorder);
     card->setBorderRadius(12.0f);
     card->setMasksToBounds(true);
-    card->setMargin(LFLayoutEdge::Bottom, 8.0f);
 
     auto header = LFLinear::createHorizontal();
     header->matchParentWidth();
