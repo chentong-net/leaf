@@ -14,6 +14,7 @@ namespace {
 
 constexpr float kCursorWidth = 1.2f;
 constexpr float kCursorGap = 1.0f;
+constexpr float kTextOpticalBaselineOffset = 1.5f;
 
 LFFontHandle resolveFont(LFRenderer* renderer, const std::string& family) {
     if (!renderer) return 0;
@@ -531,7 +532,7 @@ void LFInput::onDrawContent(LFPaint& paint) {
             (ascender + descender) * 0.5f +
             (m_passwordMode && !drawPlaceholder
                     ? m_fontSize * 0.36f
-                    : 0.0f);
+                    : kTextOpticalBaselineOffset);
     const float textTop = baseline - ascender;
 
     paint.clipRect({contentX, contentY, contentW, contentH});
