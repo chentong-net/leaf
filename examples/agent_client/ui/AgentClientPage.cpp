@@ -20,6 +20,7 @@ namespace {
 constexpr uint32_t kLinkBlue = 0xFF2563EB;
 constexpr uint32_t kUserBubble = 0xFFFAFAFA;
 constexpr double kStreamingRefreshInterval = 0.05;
+constexpr float kHairlineHeight = 1.0f;
 
 void clearChildren(const LFNode::Ptr& node) {
     if (!node) return;
@@ -860,13 +861,18 @@ void AgentClientPage::refreshHeader() {
     clearChildren(m_headerHost);
     auto row = LFLinear::createHorizontal();
     row->matchParentWidth();
-    row->setHeight(theme::kHeaderHeight);
+    row->setHeight(theme::kHeaderHeight - kHairlineHeight);
     row->setPadding(LFLayoutEdge::Horizontal, 24.0f);
     row->setGravity(LFAlignment::Start, LFAlignment::Center);
     row->setSpacing(12.0f);
     row->setBackgroundColor(theme::kBackground);
-    row->setBorder(1.0f, theme::kBorder);
     m_headerHost->addChild(row);
+
+    auto divider = LFBox::create();
+    divider->matchParentWidth();
+    divider->setHeight(kHairlineHeight);
+    divider->setBackgroundColor(theme::kBorder);
+    m_headerHost->addChild(divider);
 
     const Session* session = m_store->currentSession();
     auto title = makeText(
