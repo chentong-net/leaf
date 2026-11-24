@@ -729,27 +729,39 @@ void LFTextArea::onDrawContent(LFPaint& paint) {
     const float lineAdvance = layout.lines.empty()
             ? std::max(1.0f, m_fontSize * m_lineHeight)
             : layout.lineAdvance;
-    const float firstBaseline = layout.lines.empty()
-            ? m_fontSize
-            : layout.firstBaseline;
+    const auto measureInkBounds = [&](std::string_view value) {
+        return renderer->measureTextInkBounds(
+                font,
+                m_fontSize,
+                m_lineHeight,
+                value);
+    };
 
     if (m_text.empty()) {
         if (!m_placeholder.empty()) {
+            const LFTextBounds bounds = measureInkBounds(m_placeholder);
+            const float inkHeight = std::max(
+                    0.0f,
+                    bounds.maxY - bounds.minY);
+            const float lineTop =
+                    contentY + std::max(
+                            0.0f,
+                            (lineAdvance - inkHeight) * 0.5f);
             LFTextDraw placeholder;
             placeholder.font = font;
             placeholder.text = m_placeholder;
             placeholder.x = contentX;
-            placeholder.y = contentY + firstBaseline;
+            placeholder.y = lineTop - bounds.minY;
             placeholder.visualBounds = {
                     contentX,
-                    contentY,
+                    lineTop,
                     std::max(0.0f, width),
-                    std::max(m_fontSize * 1.6f, lineAdvance)
+                    inkHeight
             };
             placeholder.fontSize = m_fontSize;
             placeholder.lineHeight = m_lineHeight;
             placeholder.color = m_placeholderColor;
-            placeholder.origin = LFTextOrigin::Baseline;
+            placeholder.origin = LFTextOrigin::Top;
             paint.drawText(placeholder);
         }
     } else {
@@ -782,25 +794,35 @@ void LFTextArea::onDrawContent(LFPaint& paint) {
                 }
             }
 
-            LFTextDraw text;
-            text.font = font;
-            text.text = std::string_view(m_text).substr(
+            const std::string_view lineText = std::string_view(m_text).substr(
                     line.begin,
                     line.end - line.begin);
+            const LFTextBounds bounds = measureInkBounds(lineText);
+            const float inkHeight = std::max(
+                    0.0f,
+                    bounds.maxY - bounds.minY);
+            if (inkHeight <= 0.0f) continue;
+            const float lineTop = contentY +
+                    static_cast<float>(index) * lineAdvance +
+                    std::max(
+                            0.0f,
+                            (lineAdvance - inkHeight) * 0.5f);
+
+            LFTextDraw text;
+            text.font = font;
+            text.text = lineText;
             text.x = contentX;
-            text.y = contentY +
-                    firstBaseline +
-                    static_cast<float>(index) * lineAdvance;
+            text.y = lineTop - bounds.minY;
             text.visualBounds = {
                     contentX,
-                    contentY + static_cast<float>(index) * lineAdvance,
+                    lineTop,
                     width,
-                    lineAdvance
+                    inkHeight
             };
             text.fontSize = m_fontSize;
             text.lineHeight = m_lineHeight;
             text.color = m_textColor;
-            text.origin = LFTextOrigin::Baseline;
+            text.origin = LFTextOrigin::Top;
             paint.drawText(text);
         }
     }
@@ -823,30 +845,42 @@ void LFTextArea::onDrawContent(LFPaint& paint) {
                         layout,
                         line,
                         lineAdvance);
-        const LFFontMetrics metrics =
-                renderer->measureFontMetrics(font, m_fontSize, m_lineHeight);
-        const float ascender = std::isfinite(metrics.ascender) && metrics.ascender > 0.0f
-                ? metrics.ascender
-                : m_fontSize;
-        const float baseline = contentY +
-                firstBaseline +
-                static_cast<float>(lineIndex) * lineAdvance;
+        const std::string_view cursorLineText =
+                m_text.empty()
+                ? std::string_view(m_placeholder)
+                : lineIndex < layout.lines.size()
+                ? std::string_view(m_text).substr(
+                        line.begin,
+                        line.end - line.begin)
+                : std::string_view();
+        const LFTextBounds bounds = measureInkBounds(cursorLineText);
         const float inkHeight = std::max(
                 0.0f,
-                line.inkMaxY - line.inkMinY);
+                bounds.maxY - bounds.minY);
+        const LFFontMetrics metrics =
+                renderer->measureFontMetrics(font, m_fontSize, m_lineHeight);
         const float fallbackHeight = std::max(
                 std::isfinite(metrics.lineHeight)
                         ? metrics.lineHeight
                         : 0.0f,
                 m_fontSize * 1.3f);
-        const float cursorHeight = std::max(fallbackHeight, inkHeight);
+        const float lineTop = contentY +
+                static_cast<float>(lineIndex) * lineAdvance;
+        const float visualTop = inkHeight > 0.0f
+                ? lineTop + std::max(
+                        0.0f,
+                        (lineAdvance - inkHeight) * 0.5f)
+                : lineTop;
+        const float visualCenter = inkHeight > 0.0f
+                ? visualTop + inkHeight * 0.5f
+                : lineTop + lineAdvance * 0.5f;
+        const float cursorHeight = std::min(
+                lineAdvance,
+                std::max(fallbackHeight, inkHeight));
         const bool hasInk = inkHeight > 0.0f;
-        const float inkCenter = baseline +
-                (line.inkMinY + line.inkMaxY) * 0.5f -
-                ascender;
         const float cursorTop = hasInk
-                ? inkCenter - cursorHeight * 0.5f
-                : contentY + static_cast<float>(lineIndex) * lineAdvance;
+                ? visualCenter - cursorHeight * 0.5f
+                : lineTop;
         const float cursorBottom = cursorTop + cursorHeight;
 
         auto cursorInWindow = localToWindow(cursorX, cursorBottom);

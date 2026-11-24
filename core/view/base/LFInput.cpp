@@ -512,10 +512,10 @@ void LFInput::onDrawContent(LFPaint& paint) {
     LFTextBounds textBounds;
     float textHeight = 0.0f;
     if (!drawText.empty()) {
-        textBounds = renderer->measureTextBounds(
+        textBounds = renderer->measureTextInkBounds(
             font,
             m_fontSize,
-            LFTextOrigin::Top,
+            1.0f,
             drawText
         );
         textHeight = std::max(0.0f, textBounds.maxY - textBounds.minY);
@@ -528,8 +528,8 @@ void LFInput::onDrawContent(LFPaint& paint) {
                 ? metrics.lineHeight
                 : m_fontSize;
     }
-    const float textTop =
-            contentY + std::max(0.0f, (contentH - textHeight) * 0.5f);
+    const float contentCenter = contentY + contentH * 0.5f;
+    const float textTop = contentCenter - textHeight * 0.5f;
     const float drawY = textTop - textBounds.minY;
 
     paint.clipRect({contentX, contentY, contentW, contentH});
@@ -575,13 +575,16 @@ void LFInput::onDrawContent(LFPaint& paint) {
     if (hasFocus()) {
         const float cursorX =
                 contentX + measureCursorOffset() - m_scrollX + kCursorGap;
-        const float cursorTop = textTop;
-        const float cursorBottom = cursorTop + textHeight;
+        const float cursorHeight = std::min(
+                contentH,
+                std::max(m_fontSize * 1.3f, textHeight));
+        const float cursorTop = contentCenter - cursorHeight * 0.5f;
+        const float cursorBottom = cursorTop + cursorHeight;
         auto cursorInWindow = localToWindow(cursorX, cursorBottom);
         LFEngine::getInstance().updateTextInputCursor(
                 cursorInWindow.first,
                 cursorInWindow.second,
-                textHeight);
+                cursorHeight);
 
         double t = LFEngine::getInstance().getElapsedTime();
         bool cursorVisible = std::fmod(t, 1.0) < 0.5;
