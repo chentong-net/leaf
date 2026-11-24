@@ -17,7 +17,7 @@
 namespace {
 
 constexpr float kCursorWidth = 1.2f;
-constexpr float kCursorPadding = 1.0f;
+constexpr float kCursorGap = 1.0f;
 
 LFFontHandle resolveFont(LFRenderer* renderer, const std::string& family) {
     if (!renderer) return 0;
@@ -818,10 +818,11 @@ void LFTextArea::onDrawContent(LFPaint& paint) {
         const LFTextLine& line = lineIndex < layout.lines.size()
                 ? layout.lines[lineIndex]
                 : virtualLine;
-        const float cursorX = contentX + measureCursorOffset(
-                layout,
-                line,
-                lineAdvance);
+        const float cursorX = contentX + kCursorGap +
+                measureCursorOffset(
+                        layout,
+                        line,
+                        lineAdvance);
         const LFFontMetrics metrics =
                 renderer->measureFontMetrics(font, m_fontSize, m_lineHeight);
         const float ascender = std::isfinite(metrics.ascender) && metrics.ascender > 0.0f
@@ -830,14 +831,23 @@ void LFTextArea::onDrawContent(LFPaint& paint) {
         const float baseline = contentY +
                 firstBaseline +
                 static_cast<float>(lineIndex) * lineAdvance;
-        const float cursorTop = baseline - ascender + kCursorPadding;
-        const float cursorBottom = baseline + kCursorPadding;
+        const float inkHeight = std::max(
+                0.0f,
+                line.inkMaxY - line.inkMinY);
+        const float cursorHeight = std::max(m_fontSize, inkHeight);
+        const float inkCenter = inkHeight > 0.0f
+                ? baseline +
+                        (line.inkMinY + line.inkMaxY) * 0.5f -
+                        ascender
+                : baseline - m_fontSize * 0.5f;
+        const float cursorTop = inkCenter - cursorHeight * 0.5f;
+        const float cursorBottom = cursorTop + cursorHeight;
 
         auto cursorInWindow = localToWindow(cursorX, cursorBottom);
         LFEngine::getInstance().updateTextInputCursor(
                 cursorInWindow.first,
                 cursorInWindow.second,
-                m_fontSize);
+                cursorHeight);
 
         const double elapsed = LFEngine::getInstance().getElapsedTime();
         if (std::fmod(elapsed, 1.0) < 0.5) {

@@ -7,7 +7,13 @@
 #include "LFEngine.h"
 #include "text/LFTextLayout.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace {
+
+constexpr float kCursorWidth = 1.2f;
+constexpr float kCursorGap = 1.0f;
 
 LFFontHandle resolveFont(LFRenderer* renderer, const std::string& family) {
     if (!renderer) return 0;
@@ -503,17 +509,28 @@ void LFInput::onDrawContent(LFPaint& paint) {
 
     paint.pushState();
 
+    LFTextBounds textBounds;
     float textHeight = 0.0f;
     if (!drawText.empty()) {
-        const LFTextBounds bounds = renderer->measureTextBounds(
+        textBounds = renderer->measureTextBounds(
             font,
             m_fontSize,
             LFTextOrigin::Top,
             drawText
         );
-        textHeight = std::max(0.0f, bounds.maxY - bounds.minY);
+        textHeight = std::max(0.0f, textBounds.maxY - textBounds.minY);
     }
-    float drawY = contentY + std::max(0.0f, (contentH - textHeight) * 0.5f);
+    if (textHeight <= 0.0f) {
+        const LFFontMetrics metrics =
+                renderer->measureFontMetrics(font, m_fontSize, 1.0f);
+        textHeight = std::isfinite(metrics.lineHeight) &&
+                        metrics.lineHeight > 0.0f
+                ? metrics.lineHeight
+                : m_fontSize;
+    }
+    const float textTop =
+            contentY + std::max(0.0f, (contentH - textHeight) * 0.5f);
+    const float drawY = textTop - textBounds.minY;
 
     paint.clipRect({contentX, contentY, contentW, contentH});
 
@@ -530,9 +547,9 @@ void LFInput::onDrawContent(LFPaint& paint) {
             paint.drawRoundedRect(
                     {
                             selectionX,
-                            drawY,
+                            textTop,
                             selectionWidth,
-                            std::max(m_fontSize * 1.4f, textHeight)
+                            textHeight
                     },
                     2.0f,
                     0x663B82F6);
@@ -544,9 +561,9 @@ void LFInput::onDrawContent(LFPaint& paint) {
         text.y = drawY;
         text.visualBounds = {
             text.x,
-            drawY,
+            textTop,
             std::max(0.0f, contentW + m_scrollX),
-            std::max(m_fontSize * 1.5f, textHeight)
+            textHeight
         };
         text.fontSize = m_fontSize;
         text.lineHeight = 1.0f;
@@ -556,24 +573,26 @@ void LFInput::onDrawContent(LFPaint& paint) {
     }
 
     if (hasFocus()) {
-        float cursorX = contentX + measureCursorOffset() - m_scrollX;
-        float cursorBottom = contentY + std::max(0.0f, (contentH - m_fontSize) * 0.5f) + m_fontSize;
+        const float cursorX =
+                contentX + measureCursorOffset() - m_scrollX + kCursorGap;
+        const float cursorTop = textTop;
+        const float cursorBottom = cursorTop + textHeight;
         auto cursorInWindow = localToWindow(cursorX, cursorBottom);
-        LFEngine::getInstance().updateTextInputCursor(cursorInWindow.first, cursorInWindow.second, m_fontSize);
+        LFEngine::getInstance().updateTextInputCursor(
+                cursorInWindow.first,
+                cursorInWindow.second,
+                textHeight);
 
         double t = LFEngine::getInstance().getElapsedTime();
         bool cursorVisible = std::fmod(t, 1.0) < 0.5;
         if (cursorVisible) {
-            float cursorTop = contentY + std::max(0.0f, (contentH - m_fontSize) * 0.5f);
-            float cursorBottom = cursorTop + m_fontSize;
-
             paint.drawLine(
                 cursorX,
                 cursorTop,
                 cursorX,
                 cursorBottom,
                 m_cursorColor,
-                1.2f
+                kCursorWidth
             );
         }
     }
