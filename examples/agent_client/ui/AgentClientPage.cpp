@@ -828,7 +828,7 @@ LFNode::Ptr AgentClientPage::createSessionRow(const Session& session) {
     row->setGravity(LFAlignment::Start, LFAlignment::Center);
     row->setSpacing(6.0f);
     row->setBorderRadius(9.0f);
-    row->setMargin(LFLayoutEdge::Bottom, 2.0f);
+    row->setMargin(LFLayoutEdge::Top, 2.0f);
     setRowHover(
             row,
             active ? theme::kHover : 0x00000000,
