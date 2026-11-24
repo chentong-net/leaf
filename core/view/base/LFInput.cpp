@@ -509,28 +509,30 @@ void LFInput::onDrawContent(LFPaint& paint) {
 
     paint.pushState();
 
-    LFTextBounds textBounds;
-    float textHeight = 0.0f;
-    if (!drawText.empty()) {
-        textBounds = renderer->measureTextInkBounds(
-            font,
-            m_fontSize,
-            1.0f,
-            drawText
-        );
-        textHeight = std::max(0.0f, textBounds.maxY - textBounds.minY);
-    }
-    if (textHeight <= 0.0f) {
-        const LFFontMetrics metrics =
-                renderer->measureFontMetrics(font, m_fontSize, 1.0f);
-        textHeight = std::isfinite(metrics.lineHeight) &&
+    const LFFontMetrics metrics =
+            renderer->measureFontMetrics(font, m_fontSize, 1.0f);
+    const float ascender = std::isfinite(metrics.ascender) &&
+                    metrics.ascender > 0.0f
+            ? metrics.ascender
+            : m_fontSize;
+    float descender = metrics.descender;
+    if (!std::isfinite(descender) || descender > 0.0f) {
+        descender = std::isfinite(metrics.lineHeight) &&
                         metrics.lineHeight > 0.0f
-                ? metrics.lineHeight
-                : m_fontSize;
+                ? ascender - metrics.lineHeight
+                : 0.0f;
     }
+    const float lineHeight = std::max(
+            1.0f,
+            ascender - descender);
     const float contentCenter = contentY + contentH * 0.5f;
-    const float textTop = contentCenter - textHeight * 0.5f;
-    const float drawY = textTop - textBounds.minY;
+    const float baseline =
+            contentCenter +
+            (ascender + descender) * 0.5f +
+            (m_passwordMode && !drawPlaceholder
+                    ? m_fontSize * 0.36f
+                    : 0.0f);
+    const float textTop = baseline - ascender;
 
     paint.clipRect({contentX, contentY, contentW, contentH});
 
@@ -549,7 +551,7 @@ void LFInput::onDrawContent(LFPaint& paint) {
                             selectionX,
                             textTop,
                             selectionWidth,
-                            textHeight
+                            lineHeight
                     },
                     2.0f,
                     0x663B82F6);
@@ -558,17 +560,17 @@ void LFInput::onDrawContent(LFPaint& paint) {
         text.font = font;
         text.text = drawText;
         text.x = contentX - m_scrollX;
-        text.y = drawY;
+        text.y = baseline;
         text.visualBounds = {
             text.x,
             textTop,
             std::max(0.0f, contentW + m_scrollX),
-            textHeight
+            lineHeight
         };
         text.fontSize = m_fontSize;
         text.lineHeight = 1.0f;
         text.color = drawPlaceholder ? m_placeholderColor : m_textColor;
-        text.origin = LFTextOrigin::Top;
+        text.origin = LFTextOrigin::Baseline;
         paint.drawText(text);
     }
 
@@ -577,7 +579,7 @@ void LFInput::onDrawContent(LFPaint& paint) {
                 contentX + measureCursorOffset() - m_scrollX + kCursorGap;
         const float cursorHeight = std::min(
                 contentH,
-                std::max(m_fontSize * 1.3f, textHeight));
+                m_fontSize * 1.1f);
         const float cursorTop = contentCenter - cursorHeight * 0.5f;
         const float cursorBottom = cursorTop + cursorHeight;
         auto cursorInWindow = localToWindow(cursorX, cursorBottom);
