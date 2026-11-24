@@ -21,6 +21,7 @@ constexpr uint32_t kLinkBlue = 0xFF2563EB;
 constexpr uint32_t kUserBubble = 0xFFFAFAFA;
 constexpr double kStreamingRefreshInterval = 0.05;
 constexpr float kHairlineHeight = 1.0f;
+constexpr float kStatusDotSize = 6.0f;
 
 void clearChildren(const LFNode::Ptr& node) {
     if (!node) return;
@@ -2308,7 +2309,7 @@ void AgentClientPage::refreshStatus() {
         connectionColor = theme::kSuccess;
     } else if (m_store->serverConnected()) {
         connection = "服务已连接";
-        connectionColor = theme::kTextDim;
+        connectionColor = theme::kSuccess;
     } else {
         connection = "未连接";
         connectionColor = theme::kDanger;
@@ -2318,20 +2319,20 @@ void AgentClientPage::refreshStatus() {
             11.5f,
             connectionColor,
             LFFontWeight::Medium);
-    connectionText->setMargin(LFLayoutEdge::Right, 4.0f);
-    status->addChild(connectionText);
 
-    auto settings = makeButton(
-            "设置",
-            32.0f,
-            0x00000000,
-            theme::kTextDim);
-    settings->setBorder(0.0f, 0x00000000);
-    settings->setMargin(LFLayoutEdge::Left, 10.0f);
-    settings->setOnClick([weak = weak_from_this()](LFButton*) {
-        if (auto self = weak.lock()) self->showSettings();
-    });
-    status->addChild(settings);
+    auto connectionIndicator = LFLinear::createHorizontal();
+    connectionIndicator->wrapContentHeight();
+    connectionIndicator->setGravity(LFAlignment::Start, LFAlignment::Center);
+    connectionIndicator->setSpacing(6.0f);
+    status->addChild(connectionIndicator);
+
+    auto connectionDot = LFBox::create();
+    connectionDot->setWidth(kStatusDotSize);
+    connectionDot->setHeight(kStatusDotSize);
+    connectionDot->setBorderRadius(kStatusDotSize * 0.5f);
+    connectionDot->setBackgroundColor(connectionColor);
+    connectionIndicator->addChild(connectionDot);
+    connectionIndicator->addChild(connectionText);
 }
 
 void AgentClientPage::showSessionActions() {
