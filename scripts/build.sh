@@ -231,16 +231,20 @@ build_macos_target() {
 
     LEAF_SOURCE_BINARY="${LEAF_NATIVE_DIR}/leaf-macos"
     LEAF_SOURCE_ASSETS="${LEAF_NATIVE_DIR}/assets"
+    LEAF_SOURCE_KODA_SERVER="${LEAF_NATIVE_DIR}/koda_server"
     [ -x "${LEAF_SOURCE_BINARY}" ] ||
             leaf_die "macOS executable not found: ${LEAF_SOURCE_BINARY}"
     [ -d "${LEAF_SOURCE_ASSETS}" ] ||
             leaf_die "macOS assets not found: ${LEAF_SOURCE_ASSETS}"
+    [ -x "${LEAF_SOURCE_KODA_SERVER}" ] ||
+            leaf_die "Koda Server executable not found: ${LEAF_SOURCE_KODA_SERVER}"
 
     leaf_begin_staging macos "${LEAF_MODE}"
     LEAF_ARCH=$(leaf_host_arch)
     LEAF_ARTIFACT="${LEAF_FINAL_DIR}/${LEAF_APPLICATION_NAME}-macos-${LEAF_MODE}-${LEAF_ARCH}"
     LEAF_STAGED_ARTIFACT="${LEAF_STAGING_DIR}/$(basename "${LEAF_ARTIFACT}")"
     cp -p "${LEAF_SOURCE_BINARY}" "${LEAF_STAGED_ARTIFACT}"
+    cp -p "${LEAF_SOURCE_KODA_SERVER}" "${LEAF_STAGING_DIR}/koda_server"
     cp -R "${LEAF_SOURCE_ASSETS}" "${LEAF_STAGING_DIR}/assets"
     write_leaf_manifest macos "${LEAF_ARCH}"
     leaf_promote_staging

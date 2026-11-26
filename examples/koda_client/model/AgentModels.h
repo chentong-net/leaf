@@ -93,19 +93,6 @@ struct Message {
     std::vector<Part> parts;
 };
 
-struct RuntimeInfo {
-    std::string workspaceDirectory;
-    std::string dataDir;
-};
-
-struct HealthInfo {
-    bool ok = false;
-    std::string version;
-    std::string model;
-    long long contextWindow = 0;
-    long long maxOutputTokens = 0;
-};
-
 struct ModelConfigSummary {
     std::string id;
     long long revision = 0;
@@ -211,8 +198,6 @@ std::vector<Session> parseSessions(const LFJSONValue& value);
 std::vector<Workspace> parseWorkspaces(const LFJSONValue& value);
 Message parseMessage(const LFJSONValue& value);
 std::vector<Message> parseMessages(const LFJSONValue& value);
-RuntimeInfo parseRuntimeInfo(const LFJSONValue& value);
-HealthInfo parseHealthInfo(const LFJSONValue& value);
 ModelConfigs parseModelConfigs(const LFJSONValue& value);
 std::vector<PromptProfileSummary> parsePromptProfiles(const LFJSONValue& value);
 std::vector<PermissionRequest> parsePermissions(const LFJSONValue& value);

@@ -6,6 +6,7 @@
 
 #include <GLFW/glfw3.h>
 
+#include <csignal>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -22,8 +23,13 @@
 namespace {
 
 std::filesystem::path g_assetsRootDir;
+volatile std::sig_atomic_t g_stopRequested = 0;
 constexpr double kDiscreteWheelStepInLogicalPixels = 32.0;
 constexpr double kPreciseWheelStepInLogicalPixels = 12.0;
+
+void requestStop(int) {
+    g_stopRequested = 1;
+}
 
 std::filesystem::path getExecutableDir() {
     uint32_t size = 0;
@@ -266,6 +272,8 @@ int main() {
     glfwSetScrollCallback(window, scrollCallback);
     glfwSetKeyCallback(window, keyCallback);
     glfwSetCharCallback(window, charCallback);
+    std::signal(SIGINT, requestStop);
+    std::signal(SIGTERM, requestStop);
 
     if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress))) {
         glfwDestroyWindow(window);
@@ -333,6 +341,9 @@ int main() {
 
     double lastFrameTime = glfwGetTime();
     while (!glfwWindowShouldClose(window)) {
+        if (g_stopRequested) {
+            glfwSetWindowShouldClose(window, GLFW_TRUE);
+        }
         const double frameTime = glfwGetTime();
         const float dt = static_cast<float>(std::clamp(frameTime - lastFrameTime, 0.0, 0.1));
         lastFrameTime = frameTime;

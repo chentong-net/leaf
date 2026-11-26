@@ -21,8 +21,8 @@ add_library(agent-client STATIC
         model/JsonUtils.cpp
         network/HttplibNetworkClient.cpp
         transport/SseParser.cpp
-        api/EasyCodeApi.cpp
-        settings/AgentSettings.cpp
+        api/KodaServerApi.cpp
+        server/KodaServerProcess.cpp
         state/AgentClientStore.cpp
         ui/AgentClientPage.cpp
 )
@@ -35,7 +35,7 @@ target_include_directories(agent-client
         ${CMAKE_CURRENT_SOURCE_DIR}/api
         ${CMAKE_CURRENT_SOURCE_DIR}/model
         ${CMAKE_CURRENT_SOURCE_DIR}/network
-        ${CMAKE_CURRENT_SOURCE_DIR}/settings
+        ${CMAKE_CURRENT_SOURCE_DIR}/server
         ${CMAKE_CURRENT_SOURCE_DIR}/transport
         ${CMAKE_CURRENT_SOURCE_DIR}/state
         ${CMAKE_CURRENT_SOURCE_DIR}/ui

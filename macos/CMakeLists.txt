@@ -16,6 +16,7 @@ set(LEAF_CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../core)
 set(APPLICATION_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../application)
 set(DEPS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../third_party)
 set(GLFW_DIR ${DEPS_DIR}/glfw)
+set(KODA_SERVER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../examples/koda_server)
 
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -26,6 +27,7 @@ set(LEAF_PLATFORM_DEF "MACOS")
 set(LEAF_USE_GL3 ON)
 add_subdirectory(${LEAF_CORE_DIR} leaf_core_build)
 add_subdirectory(${APPLICATION_DIR} application_build)
+add_subdirectory(${KODA_SERVER_DIR} koda_server_build)
 
 include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -34,6 +36,14 @@ include_directories(
 
 add_executable(leaf-macos
         main.cpp
+)
+add_dependencies(leaf-macos koda_server)
+add_custom_command(TARGET leaf-macos POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:koda_server>"
+                "$<TARGET_FILE_DIR:leaf-macos>/koda_server"
+        COMMENT "Copying Koda Server next to the application"
+        VERBATIM
 )
 
 target_link_libraries(leaf-macos PRIVATE

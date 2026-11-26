@@ -1,4 +1,4 @@
-#include "EasyCodeApi.h"
+#include "KodaServerApi.h"
 
 #include "JsonUtils.h"
 #include "SseParser.h"
@@ -94,29 +94,24 @@ void setErrorFromBody(ApiResponse& response) {
 
 } // namespace
 
-EasyCodeApi::EasyCodeApi(std::shared_ptr<NetworkClient> network)
+KodaServerApi::KodaServerApi(std::shared_ptr<NetworkClient> network)
     : m_network(std::move(network)) {
 }
 
-void EasyCodeApi::setEndpoint(std::string baseUrl, std::string token) {
+void KodaServerApi::setEndpoint(std::string baseUrl) {
     m_baseUrl = std::move(baseUrl);
-    m_token = std::move(token);
     if (m_network) m_network->setBaseUrl(m_baseUrl);
 }
 
-void EasyCodeApi::getHealth(ApiCallback callback) {
-    request(HttpMethod::Get, "/api/health", {}, true, std::move(callback));
+void KodaServerApi::checkConnection(ApiCallback callback) {
+    request(HttpMethod::Get, "/api/agents", {}, true, std::move(callback));
 }
 
-void EasyCodeApi::getRuntimeInfo(ApiCallback callback) {
-    request(HttpMethod::Get, "/api/runtime-info", {}, true, std::move(callback));
-}
-
-void EasyCodeApi::getWorkspaces(ApiCallback callback) {
+void KodaServerApi::getWorkspaces(ApiCallback callback) {
     request(HttpMethod::Get, "/api/workspaces", {}, true, std::move(callback));
 }
 
-void EasyCodeApi::addWorkspace(
+void KodaServerApi::addWorkspace(
         const std::string& directory,
         ApiCallback callback) {
     JsonWriter body;
@@ -126,11 +121,11 @@ void EasyCodeApi::addWorkspace(
     request(HttpMethod::Post, "/api/workspaces", body.str(), true, std::move(callback));
 }
 
-void EasyCodeApi::getSessions(ApiCallback callback) {
+void KodaServerApi::getSessions(ApiCallback callback) {
     request(HttpMethod::Get, "/api/sessions", {}, true, std::move(callback));
 }
 
-void EasyCodeApi::createSession(
+void KodaServerApi::createSession(
         const std::string& directory,
         const std::string& title,
         const std::string& modelConfigID,
@@ -154,15 +149,15 @@ void EasyCodeApi::createSession(
     request(HttpMethod::Post, "/api/sessions", body.str(), true, std::move(callback));
 }
 
-void EasyCodeApi::getModelConfigs(ApiCallback callback) {
+void KodaServerApi::getModelConfigs(ApiCallback callback) {
     request(HttpMethod::Get, "/api/model-configs", {}, true, std::move(callback));
 }
 
-void EasyCodeApi::getPromptProfiles(ApiCallback callback) {
+void KodaServerApi::getPromptProfiles(ApiCallback callback) {
     request(HttpMethod::Get, "/api/prompt-profiles", {}, true, std::move(callback));
 }
 
-void EasyCodeApi::getMessages(
+void KodaServerApi::getMessages(
         const std::string& sessionID,
         ApiCallback callback) {
     request(
@@ -173,7 +168,7 @@ void EasyCodeApi::getMessages(
             std::move(callback));
 }
 
-void EasyCodeApi::getTask(
+void KodaServerApi::getTask(
         const std::string& sessionID,
         ApiCallback callback) {
     request(
@@ -184,7 +179,7 @@ void EasyCodeApi::getTask(
             std::move(callback));
 }
 
-void EasyCodeApi::getPermissions(
+void KodaServerApi::getPermissions(
         const std::string& sessionID,
         ApiCallback callback) {
     request(
@@ -195,7 +190,7 @@ void EasyCodeApi::getPermissions(
             std::move(callback));
 }
 
-void EasyCodeApi::getQuestions(
+void KodaServerApi::getQuestions(
         const std::string& sessionID,
         ApiCallback callback) {
     request(
@@ -206,7 +201,7 @@ void EasyCodeApi::getQuestions(
             std::move(callback));
 }
 
-void EasyCodeApi::sendPrompt(
+void KodaServerApi::sendPrompt(
         const std::string& sessionID,
         const std::string& text,
         const std::string& delivery,
@@ -219,24 +214,24 @@ void EasyCodeApi::sendPrompt(
             .endObject();
     request(
             HttpMethod::Post,
-            encodedSessionPath(sessionID) + "/prompt",
+            encodedSessionPath(sessionID) + "/prompts",
             body.str(),
             true,
             std::move(callback));
 }
 
-void EasyCodeApi::interrupt(
+void KodaServerApi::interrupt(
         const std::string& sessionID,
         ApiCallback callback) {
     request(
-            HttpMethod::Post,
-            encodedSessionPath(sessionID) + "/interrupt",
+            HttpMethod::Delete,
+            encodedSessionPath(sessionID) + "/run",
             {},
             true,
             std::move(callback));
 }
 
-void EasyCodeApi::replyPermission(
+void KodaServerApi::replyPermission(
         const std::string& sessionID,
         const std::string& requestID,
         const std::string& reply,
@@ -250,17 +245,16 @@ void EasyCodeApi::replyPermission(
     }
     body.endObject();
     request(
-            HttpMethod::Post,
+            HttpMethod::Patch,
             encodedSessionPath(sessionID) +
                     "/permissions/" +
-                    encodePathComponent(requestID) +
-                    "/reply",
+                    encodePathComponent(requestID),
             body.str(),
             true,
             std::move(callback));
 }
 
-void EasyCodeApi::replyQuestion(
+void KodaServerApi::replyQuestion(
         const std::string& sessionID,
         const std::string& requestID,
         const std::vector<QuestionAnswer>& answers,
@@ -282,17 +276,16 @@ void EasyCodeApi::replyQuestion(
     }
     body.endArray().endObject();
     request(
-            HttpMethod::Post,
+            HttpMethod::Patch,
             encodedSessionPath(sessionID) +
                     "/questions/" +
-                    encodePathComponent(requestID) +
-                    "/reply",
+                    encodePathComponent(requestID),
             body.str(),
             true,
             std::move(callback));
 }
 
-void EasyCodeApi::updateSessionConfiguration(
+void KodaServerApi::updateSessionConfiguration(
         const std::string& sessionID,
         const std::string& modelConfigID,
         const std::string& promptProfileID,
@@ -314,14 +307,14 @@ void EasyCodeApi::updateSessionConfiguration(
     }
     body.endObject();
     request(
-            HttpMethod::Put,
+            HttpMethod::Patch,
             encodedSessionPath(sessionID) + "/configuration",
             body.str(),
             true,
             std::move(callback));
 }
 
-void EasyCodeApi::renameSession(
+void KodaServerApi::renameSession(
         const std::string& sessionID,
         const std::string& title,
         ApiCallback callback) {
@@ -335,21 +328,21 @@ void EasyCodeApi::renameSession(
             std::move(callback));
 }
 
-void EasyCodeApi::pinSession(
+void KodaServerApi::pinSession(
         const std::string& sessionID,
         bool pinned,
         ApiCallback callback) {
     JsonWriter body;
     body.beginObject().key("pinned").boolean(pinned).endObject();
     request(
-            HttpMethod::Post,
-            encodedSessionPath(sessionID) + "/pin",
+            HttpMethod::Patch,
+            encodedSessionPath(sessionID),
             body.str(),
             true,
             std::move(callback));
 }
 
-void EasyCodeApi::deleteSession(
+void KodaServerApi::deleteSession(
         const std::string& sessionID,
         ApiCallback callback) {
     request(
@@ -360,7 +353,7 @@ void EasyCodeApi::deleteSession(
             std::move(callback));
 }
 
-std::shared_ptr<NetworkTask> EasyCodeApi::subscribeSessionEvents(
+std::shared_ptr<NetworkTask> KodaServerApi::subscribeSessionEvents(
         const std::string& sessionID,
         long long afterSeq,
         SessionEventHandlers handlers) {
@@ -376,9 +369,6 @@ std::shared_ptr<NetworkTask> EasyCodeApi::subscribeSessionEvents(
             std::to_string(std::max<long long>(0, afterSeq));
     request.timeoutMs = 60000;
     request.headers.emplace_back("accept", "text/event-stream");
-    if (!m_token.empty()) {
-        request.headers.emplace_back("x-easycode-token", m_token);
-    }
 
     auto sharedHandlers = std::make_shared<SessionEventHandlers>(
             std::move(handlers));
@@ -470,7 +460,7 @@ std::shared_ptr<NetworkTask> EasyCodeApi::subscribeSessionEvents(
             });
 }
 
-void EasyCodeApi::request(
+void KodaServerApi::request(
         HttpMethod method,
         const std::string& path,
         const std::string& body,
@@ -492,9 +482,6 @@ void EasyCodeApi::request(
     }
     if (!body.empty()) {
         request.headers.emplace_back("content-type", "application/json");
-    }
-    if (!m_token.empty()) {
-        request.headers.emplace_back("x-easycode-token", m_token);
     }
 
     m_network->send(
@@ -548,7 +535,7 @@ void EasyCodeApi::request(
             });
 }
 
-std::string EasyCodeApi::encodedSessionPath(
+std::string KodaServerApi::encodedSessionPath(
         const std::string& sessionID) const {
     return "/api/sessions/" + encodePathComponent(sessionID);
 }

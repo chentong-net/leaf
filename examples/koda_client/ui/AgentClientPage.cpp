@@ -1,6 +1,5 @@
 #include "AgentClientPage.h"
 
-#include "AgentSettings.h"
 #include "AgentTheme.h"
 #include "LFMarkdownParser.h"
 #include "LFMarkdownRenderer.h"
@@ -664,7 +663,7 @@ void AgentClientPage::refreshSidebar() {
     m_sidebarHost->addChild(brand);
 
     auto brandName = makeText(
-            "EasyCode",
+            "Koda",
             18.0f,
             theme::kText,
             LFFontWeight::SemiBold);
@@ -942,7 +941,7 @@ void AgentClientPage::refreshThread() {
     if (m_store->loading()) {
         clearMessageViews();
         auto loading = makeBlockText(
-                "正在连接 EasyCode…",
+                "正在启动 Koda Server…",
                 15.0f,
                 theme::kTextDim);
         loading->setTextHAlign(LFTextHAlign::Center);
@@ -964,7 +963,7 @@ void AgentClientPage::refreshThread() {
         m_threadContent->addChild(title);
 
         auto hint = makeBlockText(
-                "先连接 EasyCode 服务，并添加一个工作区。",
+                "请先在设置中添加一个工作区。",
                 14.0f,
                 theme::kTextDim);
         hint->setTextHAlign(LFTextHAlign::Center);
@@ -2755,7 +2754,7 @@ void AgentClientPage::showSettings() {
     panel->addChild(header);
 
     auto heading = makeText(
-            "连接与工作区",
+            "Koda Server 与工作区",
             20.0f,
             theme::kText,
             LFFontWeight::SemiBold);
@@ -2770,36 +2769,19 @@ void AgentClientPage::showSettings() {
     close->setBorder(0.0f, 0x00000000);
     header->addChild(close);
     panel->addChild(makeBlockText(
-            "客户端通过 EasyCode Server 的 HTTP + SSE 接口通信。",
+            "Koda Client 会在启动时同步启动本机 Koda Server。",
             12.5f,
             theme::kTextDim));
 
     panel->addChild(makeBlockText(
-            "服务地址",
+            "当前服务：" + m_store->baseUrl(),
             12.0f,
-            theme::kTextDim,
-            LFFontWeight::Medium));
-    auto baseUrlInput = LFInput::create();
-    baseUrlInput->matchParentWidth();
-    baseUrlInput->setHeight(42.0f);
-    baseUrlInput->setFontSize(13.5f);
-    baseUrlInput->setText(m_store->baseUrl());
-    baseUrlInput->setPlaceholder("http://127.0.0.1:58984");
-    panel->addChild(baseUrlInput);
+            theme::kText));
 
     panel->addChild(makeBlockText(
-            "访问令牌",
-            12.0f,
-            theme::kTextDim,
-            LFFontWeight::Medium));
-    auto tokenInput = LFInput::create();
-    tokenInput->matchParentWidth();
-    tokenInput->setHeight(42.0f);
-    tokenInput->setFontSize(13.5f);
-    tokenInput->setText(m_store->token());
-    tokenInput->setPasswordMode(true);
-    tokenInput->setPlaceholder("未配置令牌时留空");
-    panel->addChild(tokenInput);
+            "端口被占用时，客户端会更新 koda_server_config.toml 并改用可用端口。",
+            11.5f,
+            theme::kTextFaint));
 
     auto divider = LFBox::create();
     divider->matchParentWidth();
@@ -2814,7 +2796,7 @@ void AgentClientPage::showSettings() {
             theme::kText,
             LFFontWeight::SemiBold));
     panel->addChild(makeBlockText(
-            "目录必须存在于运行 EasyCode Server 的机器上。",
+            "目录必须存在于本机。",
             11.5f,
             theme::kTextFaint));
 
@@ -2889,13 +2871,6 @@ void AgentClientPage::showSettings() {
                         });
             });
 
-    auto actions = LFLinear::createHorizontal();
-    actions->matchParentWidth();
-    actions->wrapContentHeight();
-    actions->setGravity(LFAlignment::End, LFAlignment::Center);
-    actions->setSpacing(8.0f);
-    panel->addChild(actions);
-
     std::weak_ptr<LFOverlay> weakOverlay = m_settingsOverlay;
     auto dismissOnShortcut =
             [weakOverlay](LFKeyCode key, uint32_t modifiers) {
@@ -2910,47 +2885,15 @@ void AgentClientPage::showSettings() {
                 }
                 return true;
             };
-    baseUrlInput->setOnShortcut(dismissOnShortcut);
-    tokenInput->setOnShortcut(dismissOnShortcut);
     workspaceInput->setOnShortcut(dismissOnShortcut);
     close->setOnClick([weakOverlay](LFButton*) {
         if (auto overlay = weakOverlay.lock()) overlay->dismiss();
     });
-    auto cancel = makeButton("取消", 36.0f);
-    cancel->setOnClick([weakOverlay](LFButton*) {
-        if (auto overlay = weakOverlay.lock()) overlay->dismiss();
-    });
-    actions->addChild(cancel);
-
-    auto save = makeButton(
-            "保存并重连",
-            38.0f,
-            theme::kText,
-            0xFFFFFFFF);
-    save->setWidth(124.0f);
-    save->setBorder(0.0f, 0x00000000);
-    save->setOnClick(
-            [weak, weakOverlay, baseUrlInput, tokenInput](LFButton*) {
-                auto self = weak.lock();
-                if (!self) return;
-                const std::string baseUrl = trimmed(baseUrlInput->getText());
-                if (baseUrl.empty()) {
-                    baseUrlInput->setPlaceholder("服务地址不能为空");
-                    return;
-                }
-                if (auto overlay = weakOverlay.lock()) overlay->dismiss();
-                saveAgentEndpointSettings({
-                        baseUrl,
-                        tokenInput->getText()
-                });
-                self->m_store->reconnect(baseUrl, tokenInput->getText());
-            });
-    actions->addChild(save);
 
     m_settingsOverlay->show(panel, LFBoxAlign::Center);
-    std::weak_ptr<LFInput> weakBaseUrlInput = baseUrlInput;
-    LFEngine::getInstance().addFrameTask([weakBaseUrlInput]() {
-        if (auto input = weakBaseUrlInput.lock()) {
+    std::weak_ptr<LFInput> weakWorkspaceInput = workspaceInput;
+    LFEngine::getInstance().addFrameTask([weakWorkspaceInput]() {
+        if (auto input = weakWorkspaceInput.lock()) {
             input->requestFocus();
         }
         return false;

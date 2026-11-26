@@ -122,18 +122,16 @@ void sortSessions(std::vector<Session>& sessions) {
 } // namespace
 
 std::shared_ptr<AgentClientStore> AgentClientStore::create(
-        std::string baseUrl,
-        std::string token) {
+        std::string baseUrl) {
     return std::shared_ptr<AgentClientStore>(
-            new AgentClientStore(std::move(baseUrl), std::move(token)));
+            new AgentClientStore(std::move(baseUrl)));
 }
 
-AgentClientStore::AgentClientStore(std::string baseUrl, std::string token)
+AgentClientStore::AgentClientStore(std::string baseUrl)
     : m_baseUrl(std::move(baseUrl))
-    , m_token(std::move(token))
-    , m_api(std::make_shared<EasyCodeApi>(
+    , m_api(std::make_shared<KodaServerApi>(
               std::make_shared<HttplibNetworkClient>())) {
-    m_api->setEndpoint(m_baseUrl, m_token);
+    m_api->setEndpoint(m_baseUrl);
 }
 
 AgentClientStore::~AgentClientStore() {
@@ -196,8 +194,6 @@ void AgentClientStore::connect() {
     m_configurationSubmitting = false;
     m_compactionNote = "暂无上下文压缩记录";
     m_error.clear();
-    m_runtimeInfo = {};
-    m_health = {};
     m_workspaces.clear();
     m_sessions.clear();
     m_modelConfigs = {};
@@ -213,19 +209,18 @@ void AgentClientStore::connect() {
     m_task.reset();
     m_lastSeq = 0;
     invalidateConversation();
-    m_api->setEndpoint(m_baseUrl, m_token);
+    m_api->setEndpoint(m_baseUrl);
     notify(Change::Connection | Change::Sidebar | Change::Conversation |
            Change::Composer | Change::Status | Change::Permissions | Change::Task);
 
     std::weak_ptr<AgentClientStore> weak = weak_from_this();
-    m_api->getHealth([weak, generation](ApiResponse response) mutable {
+    m_api->checkConnection([weak, generation](ApiResponse response) mutable {
         postToMain([weak, generation, response = std::move(response)]() mutable {
             auto self = weak.lock();
             if (!self || generation != self->m_bootstrapGeneration) return;
             if (response.ok) {
-                self->m_health = parseHealthInfo(response.data);
                 self->m_serverConnected = true;
-                self->loadRuntime(generation);
+                self->loadWorkspaces(generation);
             } else {
                 self->m_loading = false;
                 self->m_serverConnected = false;
@@ -242,56 +237,51 @@ void AgentClientStore::connect() {
     });
 }
 
-void AgentClientStore::reconnect(std::string baseUrl, std::string token) {
+void AgentClientStore::reconnect(std::string baseUrl) {
     m_baseUrl = std::move(baseUrl);
-    m_token = std::move(token);
     connect();
 }
 
-void AgentClientStore::loadRuntime(std::uint64_t generation) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
-    m_api->getRuntimeInfo([weak, generation](ApiResponse response) mutable {
-        postToMain([weak, generation, response = std::move(response)]() mutable {
-            auto self = weak.lock();
-            if (!self || generation != self->m_bootstrapGeneration) return;
-            if (!response.ok) {
-                self->m_loading = false;
-                self->setError(
-                        response.message,
-                        Change::Conversation |
-                        Change::Sidebar |
-                        Change::Composer);
-                return;
-            }
-            self->m_runtimeInfo = parseRuntimeInfo(response.data);
+void AgentClientStore::reportStartupError(std::string message) {
+    m_loading = false;
+    m_serverConnected = false;
+    setError(
+            std::move(message),
+            Change::Connection |
+            Change::Sidebar |
+            Change::Conversation |
+            Change::Composer |
+            Change::Permissions |
+            Change::Task);
+}
 
-            self->m_api->getWorkspaces(
-                    [weak, generation](ApiResponse workspacesResponse) mutable {
-                        postToMain(
-                                [weak,
-                                 generation,
-                                 response = std::move(workspacesResponse)]() mutable {
-                                    auto self = weak.lock();
-                                    if (!self ||
-                                        generation != self->m_bootstrapGeneration) {
-                                        return;
-                                    }
-                                    if (!response.ok) {
-                                        self->m_loading = false;
-                                        self->setError(
-                                                response.message,
-                                                Change::Conversation |
-                                                Change::Sidebar |
-                                                Change::Composer);
-                                        return;
-                                    }
-                                    self->m_workspaces =
-                                            parseWorkspaces(response.data);
-                                    self->loadCollections(generation);
-                                });
-                    });
-        });
-    });
+void AgentClientStore::loadWorkspaces(std::uint64_t generation) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    m_api->getWorkspaces(
+            [weak, generation](ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         generation,
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self ||
+                                generation != self->m_bootstrapGeneration) {
+                                return;
+                            }
+                            if (!response.ok) {
+                                self->m_loading = false;
+                                self->setError(
+                                        response.message,
+                                        Change::Conversation |
+                                        Change::Sidebar |
+                                        Change::Composer);
+                                return;
+                            }
+                            self->m_workspaces =
+                                    parseWorkspaces(response.data);
+                            self->loadCollections(generation);
+                        });
+            });
 }
 
 void AgentClientStore::loadCollections(std::uint64_t generation) {
@@ -476,9 +466,7 @@ long long AgentClientStore::contextWindow() const {
     if (model && model->contextWindow > 0) {
         return model->contextWindow;
     }
-    return m_currentSessionID.empty()
-            ? m_health.contextWindow
-            : 0;
+    return 0;
 }
 
 long long AgentClientStore::maxOutputTokens() const {
@@ -486,9 +474,7 @@ long long AgentClientStore::maxOutputTokens() const {
     if (model && model->maxOutputTokens > 0) {
         return model->maxOutputTokens;
     }
-    return m_currentSessionID.empty()
-            ? m_health.maxOutputTokens
-            : 0;
+    return 0;
 }
 
 void AgentClientStore::syncComposerFromCurrentSession() {

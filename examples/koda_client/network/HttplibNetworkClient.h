@@ -10,7 +10,7 @@ namespace agent_client {
 
 class HttplibNetworkClient final : public NetworkClient {
 public:
-    explicit HttplibNetworkClient(std::string baseUrl = "http://127.0.0.1:58984");
+    explicit HttplibNetworkClient(std::string baseUrl = "http://127.0.0.1:8080");
 
     void setBaseUrl(const std::string& baseUrl) override;
     std::string getBaseUrl() const override;

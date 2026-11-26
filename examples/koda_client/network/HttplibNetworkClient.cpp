@@ -61,15 +61,15 @@ void configureClient(httplib::Client& client, int timeoutMs) {
 std::string describeError(httplib::Error error) {
     switch (error) {
         case httplib::Error::Connection:
-            return "无法连接 EasyCode Server，请检查服务地址和进程状态";
+            return "无法连接 Koda Server，请检查服务进程状态";
         case httplib::Error::BindIPAddress:
             return "网络客户端绑定地址失败";
         case httplib::Error::Read:
-            return "读取 EasyCode Server 响应超时或失败";
+            return "读取 Koda Server 响应超时或失败";
         case httplib::Error::Write:
-            return "向 EasyCode Server 发送请求失败";
+            return "向 Koda Server 发送请求失败";
         case httplib::Error::ExceedRedirectCount:
-            return "EasyCode Server 重定向次数过多";
+            return "Koda Server 重定向次数过多";
         case httplib::Error::Canceled:
             return "请求已取消";
         default:
@@ -161,7 +161,7 @@ HttplibNetworkClient::Endpoint HttplibNetworkClient::endpointSnapshot() const {
     const std::string baseUrl = getBaseUrl();
     Endpoint endpoint;
     if (baseUrl.rfind("http://", 0) != 0) {
-        endpoint.error = "当前仅支持 http:// 类型的 EasyCode 服务地址";
+        endpoint.error = "Koda Server 仅支持 http:// 地址";
         return endpoint;
     }
 

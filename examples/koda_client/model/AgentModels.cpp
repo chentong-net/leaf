@@ -288,27 +288,6 @@ std::vector<Message> parseMessages(const LFJSONValue& value) {
     return messages;
 }
 
-RuntimeInfo parseRuntimeInfo(const LFJSONValue& value) {
-    RuntimeInfo info;
-    if (!value.isObject()) return info;
-    LFJSONObject::Ptr object = value.asObject();
-    info.workspaceDirectory = stringValue(object, "workspaceDirectory");
-    info.dataDir = stringValue(object, "dataDir");
-    return info;
-}
-
-HealthInfo parseHealthInfo(const LFJSONValue& value) {
-    HealthInfo info;
-    if (!value.isObject()) return info;
-    LFJSONObject::Ptr object = value.asObject();
-    info.ok = boolValue(object, "ok");
-    info.version = stringValue(object, "version");
-    info.model = stringValue(object, "model");
-    info.contextWindow = numberValue(object, "contextWindow");
-    info.maxOutputTokens = numberValue(object, "maxOutputTokens");
-    return info;
-}
-
 ModelConfigs parseModelConfigs(const LFJSONValue& value) {
     ModelConfigs result;
     if (!value.isObject()) return result;
@@ -358,13 +337,17 @@ std::vector<PermissionRequest> parsePermissions(const LFJSONValue& value) {
         if (!item.isObject()) continue;
         LFJSONObject::Ptr object = item.asObject();
         PermissionRequest request;
-        request.id = stringValue(object, "id");
+        request.id = stringValue(object, "requestID");
+        if (request.id.empty()) request.id = stringValue(object, "id");
         request.sessionID = stringValue(object, "sessionID");
         request.callID = stringValue(object, "callID");
         request.action = stringValue(object, "action");
         request.resources = stringArray(object, "resources");
         request.save = stringArray(object, "save");
         request.createdAt = numberValue(object, "createdAt");
+        if (request.createdAt == 0) {
+            request.createdAt = numberValue(object, "timestamp");
+        }
         if (!request.id.empty()) permissions.push_back(std::move(request));
     }
     return permissions;
@@ -377,11 +360,15 @@ std::vector<QuestionRequest> parseQuestions(const LFJSONValue& value) {
         if (!item.isObject()) continue;
         LFJSONObject::Ptr object = item.asObject();
         QuestionRequest request;
-        request.id = stringValue(object, "id");
+        request.id = stringValue(object, "requestID");
+        if (request.id.empty()) request.id = stringValue(object, "id");
         request.sessionID = stringValue(object, "sessionID");
         request.source = stringValue(object, "source");
         request.title = stringValue(object, "title");
         request.createdAt = numberValue(object, "createdAt");
+        if (request.createdAt == 0) {
+            request.createdAt = numberValue(object, "timestamp");
+        }
 
         const LFJSONValue* prompts = field(object, "questions");
         if (prompts && prompts->isArray()) {

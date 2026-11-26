@@ -2,7 +2,7 @@
 #define AGENT_CLIENT_STORE_H
 
 #include "AgentModels.h"
-#include "EasyCodeApi.h"
+#include "KodaServerApi.h"
 
 #include <cstdint>
 #include <functional>
@@ -55,21 +55,18 @@ class AgentClientStore final
         : public std::enable_shared_from_this<AgentClientStore> {
 public:
     static std::shared_ptr<AgentClientStore> create(
-            std::string baseUrl,
-            std::string token);
+            std::string baseUrl);
 
     ~AgentClientStore();
 
     void setChangeHandler(ChangeHandler handler);
     void connect();
-    void reconnect(std::string baseUrl, std::string token);
+    void reconnect(std::string baseUrl);
+    void reportStartupError(std::string message);
     void retry() { connect(); }
     void clearError();
 
     const std::string& baseUrl() const { return m_baseUrl; }
-    const std::string& token() const { return m_token; }
-    const HealthInfo& health() const { return m_health; }
-    const RuntimeInfo& runtimeInfo() const { return m_runtimeInfo; }
     const std::vector<Workspace>& workspaces() const { return m_workspaces; }
     const std::vector<Session>& sessions() const { return m_sessions; }
     const std::vector<ModelConfigSummary>& modelConfigs() const {
@@ -149,7 +146,7 @@ public:
             ActionResult callback = nullptr);
 
 private:
-    AgentClientStore(std::string baseUrl, std::string token);
+    AgentClientStore(std::string baseUrl);
 
     void notify(Change change) {
         notify(static_cast<ChangeFlags>(change));
@@ -161,7 +158,7 @@ private:
     void setError(std::string message, ChangeFlags changes = 0);
     void invalidateConversation();
     void invalidateMessage(const std::string& messageID);
-    void loadRuntime(std::uint64_t generation);
+    void loadWorkspaces(std::uint64_t generation);
     void loadCollections(std::uint64_t generation);
     void finishBootstrap(std::uint64_t generation);
     void syncComposerFromCurrentSession();
@@ -185,13 +182,10 @@ private:
     Session* findSession(const std::string& sessionID);
     Message* findMessage(const std::string& messageID);
     Part* ensurePart(Message& message, long long index, const std::string& type);
-    std::shared_ptr<EasyCodeApi> m_api;
+    std::shared_ptr<KodaServerApi> m_api;
     std::string m_baseUrl;
-    std::string m_token;
     ChangeHandler m_onChange;
 
-    RuntimeInfo m_runtimeInfo;
-    HealthInfo m_health;
     std::vector<Workspace> m_workspaces;
     std::vector<Session> m_sessions;
     ModelConfigs m_modelConfigs;

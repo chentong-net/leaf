@@ -15,6 +15,7 @@ public:
     LFNode::Ptr start();
 
 private:
+    std::shared_ptr<class KodaServerProcess> m_serverProcess;
     std::shared_ptr<class AgentClientPage> m_pageController;
 };
 

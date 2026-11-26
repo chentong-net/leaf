@@ -2,45 +2,33 @@
 
 #include "AgentClientPage.h"
 #include "AgentClientStore.h"
-#include "AgentSettings.h"
+#include "KodaServerProcess.h"
 
-#include <cstdlib>
 #include <string>
+#include <utility>
 
 namespace agent_client {
-
-namespace {
-
-std::string environmentValue(const char* name, const std::string& fallback) {
-    const char* value = std::getenv(name);
-    return value && *value ? std::string(value) : fallback;
-}
-
-} // namespace
 
 AgentClientApp::Ptr AgentClientApp::create() {
     return std::make_shared<AgentClientApp>();
 }
 
 LFNode::Ptr AgentClientApp::start() {
-    AgentEndpointSettings settings = loadAgentEndpointSettings();
-    settings.baseUrl = environmentValue(
-            "EASYCODE_BASE_URL",
-            settings.baseUrl);
-    settings.token = environmentValue(
-            "EASYCODE_TOKEN",
-            settings.token);
-
+    m_serverProcess = KodaServerProcess::create();
+    std::string serverError;
+    const bool serverStarted = m_serverProcess->start(serverError);
     auto store = AgentClientStore::create(
-            settings.baseUrl,
-            settings.token);
+            serverStarted
+                    ? m_serverProcess->baseUrl()
+                    : std::string("http://127.0.0.1:8080"));
+    if (!serverStarted) store->reportStartupError(std::move(serverError));
     m_pageController = AgentClientPage::create(store);
 
     auto page = LFPage::create();
     page->setBackgroundColor(0xFFFFFFFF);
     m_pageController->mount(page);
 
-    store->connect();
+    if (serverStarted) store->connect();
     return page;
 }
 

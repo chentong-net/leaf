@@ -1,5 +1,5 @@
-#ifndef AGENT_CLIENT_EASYCODE_API_H
-#define AGENT_CLIENT_EASYCODE_API_H
+#ifndef AGENT_CLIENT_KODA_SERVER_API_H
+#define AGENT_CLIENT_KODA_SERVER_API_H
 
 #include "AgentModels.h"
 #include "NetworkClient.h"
@@ -27,16 +27,14 @@ struct SessionEventHandlers {
     std::function<void()> onClosed;
 };
 
-class EasyCodeApi {
+class KodaServerApi {
 public:
-    explicit EasyCodeApi(std::shared_ptr<NetworkClient> network);
+    explicit KodaServerApi(std::shared_ptr<NetworkClient> network);
 
-    void setEndpoint(std::string baseUrl, std::string token);
+    void setEndpoint(std::string baseUrl);
     const std::string& baseUrl() const { return m_baseUrl; }
-    const std::string& token() const { return m_token; }
 
-    void getHealth(ApiCallback callback);
-    void getRuntimeInfo(ApiCallback callback);
+    void checkConnection(ApiCallback callback);
     void getWorkspaces(ApiCallback callback);
     void addWorkspace(const std::string& directory, ApiCallback callback);
     void getSessions(ApiCallback callback);
@@ -105,9 +103,8 @@ private:
 
     std::shared_ptr<NetworkClient> m_network;
     std::string m_baseUrl;
-    std::string m_token;
 };
 
 } // namespace agent_client
 
-#endif // AGENT_CLIENT_EASYCODE_API_H
+#endif // AGENT_CLIENT_KODA_SERVER_API_H
