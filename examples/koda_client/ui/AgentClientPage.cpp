@@ -28,6 +28,7 @@ constexpr float kReasoningExpandedBottomPadding = 8.0f;
 constexpr float kMarkdownTopOpticalInset = 8.0f;
 constexpr float kMarkdownBottomOpticalInset = 1.0f;
 constexpr float kInteractionMaxHeight = 420.0f;
+constexpr uint32_t kSelectedOptionBackground = 0xFFF0FDF4;
 
 void clearChildren(const LFNode::Ptr& node) {
     if (!node) return;
@@ -1806,7 +1807,6 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                 13.0f,
                 theme::kTextDim));
 
-        std::vector<std::weak_ptr<LFText>> optionTexts;
         std::vector<std::weak_ptr<LFNode>> optionRows;
         for (size_t optionIndex = 0;
              optionIndex < question.options.size();
@@ -1821,7 +1821,7 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
             row->setBorderRadius(8.0f);
             row->setBackgroundColor(0xB3FFFFFF);
 
-            std::string label = "未选择：" + option.label;
+            std::string label = option.label;
             if (!option.description.empty()) {
                 label += "\n" + option.description;
             }
@@ -1830,7 +1830,6 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                     12.5f,
                     theme::kText);
             row->addChild(text);
-            optionTexts.push_back(text);
             optionRows.push_back(row);
 
             item->addChild(row);
@@ -1849,26 +1848,16 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
         custom->setOnChange(
                 [draft,
                  multiple = question.multiple,
-                 optionTexts,
                  optionRows,
-                 options = question.options,
                  refreshSubmitState](
                         const std::string& value) {
                     draft->custom = value;
                     if (!multiple && !trimmed(value).empty()) {
                         draft->selected.clear();
-                        for (size_t index = 0; index < optionTexts.size(); ++index) {
-                            std::string label =
-                                    "未选择：" +
-                                    options[index].label;
-                            if (!options[index].description.empty()) {
-                                label += "\n" + options[index].description;
-                            }
-                            if (auto text = optionTexts[index].lock()) {
-                                text->setText(label);
-                            }
-                            if (auto row = optionRows[index].lock()) {
+                        for (const auto& weakRow : optionRows) {
+                            if (auto row = weakRow.lock()) {
                                 row->setBackgroundColor(0xB3FFFFFF);
+                                row->setBorder(1.0f, theme::kBorder);
                             }
                         }
                     }
@@ -1886,7 +1875,6 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                      label,
                      multiple = question.multiple,
                      weakCustom,
-                     optionTexts,
                      optionRows,
                      options = question.options,
                      refreshSubmitState](
@@ -1909,7 +1897,7 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                             }
                         }
                         for (size_t index = 0;
-                             index < optionTexts.size();
+                             index < optionRows.size();
                              ++index) {
                             const bool selected =
                                     std::find(
@@ -1917,22 +1905,16 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
                                             draft->selected.end(),
                                             options[index].label) !=
                                     draft->selected.end();
-                            std::string next = selected
-                                    ? "已选择："
-                                    : "未选择：";
-                            next += options[index].label;
-                            if (!options[index].description.empty()) {
-                                next += "\n" +
-                                        options[index].description;
-                            }
-                            if (auto text = optionTexts[index].lock()) {
-                                text->setText(next);
-                            }
                             if (auto row = optionRows[index].lock()) {
                                 row->setBackgroundColor(
                                         selected
-                                                ? theme::kBackground
+                                                ? kSelectedOptionBackground
                                                 : 0xB3FFFFFF);
+                                row->setBorder(
+                                        1.0f,
+                                        selected
+                                                ? theme::kSuccess
+                                                : theme::kBorder);
                             }
                         }
                         if (*refreshSubmitState) {
