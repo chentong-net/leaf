@@ -1,5 +1,6 @@
 #include "plugin/LFPlugin.h"
-#include "LFEngine.h"
+
+#include "LFMainDispatcher.h"
 
 LFPluginCenter& LFPluginCenter::getInstance() {
     static LFPluginCenter center;
@@ -46,11 +47,5 @@ void LFPluginCenter::invoke(
 }
 
 void LFPluginCenter::dispatchToMain(std::function<void()> task) {
-    if (!task) {
-        return;
-    }
-    LFEngine::getInstance().addFrameTask([task = std::move(task)]() mutable {
-        task();
-        return false;
-    });
+    LFMainDispatcher::post(std::move(task));
 }

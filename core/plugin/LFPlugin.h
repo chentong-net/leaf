@@ -3,6 +3,10 @@
 
 #include "LFDef.h"
 
+#include <functional>
+#include <mutex>
+#include <unordered_map>
+
 struct LFPluginResult {
     bool ok = false;
     std::string data;

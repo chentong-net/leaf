@@ -68,6 +68,7 @@ set(LEAF_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/render/nanovg/LFNanoVGRenderer.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/LFClipboard.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/LFGlobalAnimationManager.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/LFMainDispatcher.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/LFEngine.cpp
 )
 

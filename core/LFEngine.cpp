@@ -3,6 +3,7 @@
 //
 
 #include "LFEngine.h"
+#include "LFMainDispatcher.h"
 
 #include <cmath>
 #include <iterator>
@@ -116,7 +117,11 @@ void LFEngine::update(float dt) {
     // 2. 处理动画系统 (TODO: LFAnimator::update(dt))
     LFGlobalAnimationManager::getInstance().update(dt);
 
-    // 3. 处理帧任务。先交换出本帧快照，任务回调中可安全注册新任务。
+    // 3. 处理主线程任务。该队列独立于 Surface 生命周期，
+    // 可在引擎重建后继续执行。
+    LFMainDispatcher::drain();
+
+    // 4. 处理帧任务。先交换出本帧快照，任务回调中可安全注册新任务。
     std::vector<LFFrameTask> frameTasks;
     {
         std::lock_guard<std::mutex> lock(m_taskMutex);
@@ -151,8 +156,8 @@ void LFEngine::update(float dt) {
         );
     }
 
-    // 3. 处理定时器 (TODO: LFTimer::update(dt))
-    // 4. 执行 JS 里的 requestAnimationFrame
+    // 5. 处理定时器 (TODO: LFTimer::update(dt))
+    // 6. 执行 JS 里的 requestAnimationFrame
 }
 
 
@@ -227,6 +232,9 @@ bool LFEngine::hasPendingFrame() const {
         return true;
     }
     if (LFGlobalAnimationManager::getInstance().hasActiveAnimations()) {
+        return true;
+    }
+    if (LFMainDispatcher::hasPending()) {
         return true;
     }
     // 光标闪烁通过脏标记触发重绘，帧任务由平台空闲轮询驱动。
