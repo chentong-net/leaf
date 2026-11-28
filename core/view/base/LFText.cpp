@@ -338,6 +338,7 @@ void LFText::setMeasureContext(LFRenderer* renderer) {
 void LFText::setText(const std::string& text) {
     if (m_text == text) return;
     m_text = text;
+    invalidateTextLayoutCache();
     invalidateLayout();
 }
 
@@ -345,6 +346,7 @@ void LFText::setFontSize(float size) {
     const float safeSize = std::max(1.0f, size);
     if (m_fontSize == safeSize) return;
     m_fontSize = safeSize;
+    invalidateTextLayoutCache();
     invalidateLayout();
 }
 
@@ -358,18 +360,21 @@ void LFText::setLineHeight(float lineHeight) {
     const float safeLineHeight = sanitizeLineHeight(lineHeight);
     if (m_lineHeight == safeLineHeight) return;
     m_lineHeight = safeLineHeight;
+    invalidateTextLayoutCache();
     invalidateLayout();
 }
 
 void LFText::setFontFamily(const std::string& family) {
     if (m_fontFamily == family) return;
     m_fontFamily = family;
+    invalidateTextLayoutCache();
     invalidateLayout();
 }
 
 void LFText::setFontWeight(LFFontWeight weight) {
     if (m_fontWeight == weight) return;
     m_fontWeight = weight;
+    invalidateTextLayoutCache();
     invalidateLayout();
 }
 
@@ -397,6 +402,7 @@ void LFText::setMaxLines(int maxLines) {
     if (m_hasMaxLinesConfigured && m_maxLines == safeMaxLines) return;
     m_maxLines = safeMaxLines;
     m_hasMaxLinesConfigured = true;
+    invalidateTextLayoutCache();
     invalidateLayout();
 }
 
@@ -418,6 +424,72 @@ void LFText::setHoverUnderline(bool enabled) {
     markDirty();
 }
 
+void LFText::invalidateTextLayoutCache() {
+    ++m_layoutGeneration;
+}
+
+std::shared_ptr<const LFTextLayout> LFText::resolveTextLayout(
+        LFRenderer* renderer,
+        float wrapWidth) const {
+    if (!renderer || m_text.empty()) {
+        return nullptr;
+    }
+
+    const LFFontHandle font = resolveFont(renderer, fontFamilyForStyle());
+    if (font == 0) {
+        return nullptr;
+    }
+
+    const float pixelRatio = std::max(
+        0.01f,
+        LFEngine::getInstance().getPixelRatio()
+    );
+    const float effectiveWrapWidth = canonicalizeWidth(wrapWidth, pixelRatio);
+    const float effectiveLineHeight = sanitizeLineHeight(m_lineHeight);
+    const int effectiveMaxLines = std::max(0, m_maxLines);
+
+    for (const CachedTextLayout& cached : m_layoutCache) {
+        if (cached.layout &&
+            cached.generation == m_layoutGeneration &&
+            cached.renderer == renderer &&
+            cached.font == font &&
+            cached.fontSize == m_fontSize &&
+            cached.lineHeight == effectiveLineHeight &&
+            cached.wrapWidth == effectiveWrapWidth &&
+            cached.pixelRatio == pixelRatio &&
+            cached.maxLines == effectiveMaxLines) {
+            return cached.layout;
+        }
+    }
+
+    auto layout = getTextLayout(
+        renderer,
+        m_text,
+        fontFamilyForStyle(),
+        m_fontSize,
+        effectiveLineHeight,
+        effectiveWrapWidth,
+        effectiveMaxLines
+    );
+    if (!layout) {
+        return nullptr;
+    }
+
+    CachedTextLayout& slot =
+            m_layoutCache[m_nextLayoutCacheSlot % m_layoutCache.size()];
+    ++m_nextLayoutCacheSlot;
+    slot.layout = layout;
+    slot.renderer = renderer;
+    slot.font = font;
+    slot.fontSize = m_fontSize;
+    slot.lineHeight = effectiveLineHeight;
+    slot.wrapWidth = effectiveWrapWidth;
+    slot.pixelRatio = pixelRatio;
+    slot.maxLines = effectiveMaxLines;
+    slot.generation = m_layoutGeneration;
+    return layout;
+}
+
 LFSize LFText::measureLayout(const LFMeasureInput& input) const {
     LFRenderer* renderer = s_measureContext;
     if (!renderer || m_text.empty()) {
@@ -430,15 +502,7 @@ LFSize LFText::measureLayout(const LFMeasureInput& input) const {
         wrapWidth = std::max(0.0f, input.width.size);
     }
 
-    const auto layout = getTextLayout(
-        renderer,
-        m_text,
-        fontFamilyForStyle(),
-        m_fontSize,
-        m_lineHeight,
-        wrapWidth,
-        m_maxLines
-    );
+    const auto layout = resolveTextLayout(renderer, wrapWidth);
     if (!layout) {
         return {};
     }
@@ -469,15 +533,7 @@ float LFText::baselineLayout(const LFBaselineInput& input) const {
         input.height
     );
 
-    const auto layout = getTextLayout(
-        s_measureContext,
-        m_text,
-        fontFamilyForStyle(),
-        m_fontSize,
-        m_lineHeight,
-        content.width,
-        m_maxLines
-    );
+    const auto layout = resolveTextLayout(s_measureContext, content.width);
     if (!layout || layout->empty()) {
         return std::max(0.0f, input.height);
     }
@@ -512,15 +568,7 @@ void LFText::onDrawContent(LFPaint& paint) {
         return;
     }
 
-    const auto layout = getTextLayout(
-        renderer,
-        m_text,
-        fontFamilyForStyle(),
-        m_fontSize,
-        m_lineHeight,
-        content.width,
-        m_maxLines
-    );
+    const auto layout = resolveTextLayout(renderer, content.width);
     if (!layout || layout->empty()) {
         return;
     }

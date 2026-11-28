@@ -8,7 +8,13 @@
 #include "view/base/LFNode.h"
 #include "text/LFFont.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+
 class LFRenderer;
+struct LFTextLayout;
 
 /**
 * Center表示按字形着墨边界进行视觉居中
@@ -54,9 +60,26 @@ protected:
     void onDrawContent(LFPaint& paint) override;
 
 private:
+    struct CachedTextLayout {
+        std::shared_ptr<const LFTextLayout> layout;
+        LFRenderer* renderer = nullptr;
+        LFFontHandle font = 0;
+        float fontSize = 0.0f;
+        float lineHeight = 0.0f;
+        float wrapWidth = 0.0f;
+        float pixelRatio = 1.0f;
+        int maxLines = 0;
+        uint64_t generation = 0;
+    };
+
     LFSize measureLayout(const LFMeasureInput& input) const;
     float baselineLayout(const LFBaselineInput& input) const;
+    std::shared_ptr<const LFTextLayout> resolveTextLayout(
+            LFRenderer* renderer,
+            float wrapWidth) const;
+    void invalidateTextLayoutCache();
     std::string fontFamilyForStyle() const;
+
     // 成员变量
     std::string m_text;
     float m_fontSize = 16.0f;
@@ -71,6 +94,9 @@ private:
     bool m_italic = false;
     bool m_underline = false;
     bool m_hoverUnderline = false;
+    uint64_t m_layoutGeneration = 0;
+    mutable size_t m_nextLayoutCacheSlot = 0;
+    mutable std::array<CachedTextLayout, 4> m_layoutCache;
 
     // 静态测量上下文
     static LFRenderer* s_measureContext;
