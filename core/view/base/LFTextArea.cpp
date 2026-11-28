@@ -87,6 +87,16 @@ bool textEndsWithNewline(const std::string& text) {
     return !text.empty() && text.back() == '\n';
 }
 
+bool isHorizontalWhitespace(std::string_view text) {
+    return std::all_of(
+        text.begin(),
+        text.end(),
+        [](char value) {
+            return value == ' ' || value == '\t';
+        }
+    );
+}
+
 size_t lineStartAt(const LFTextLayout& layout, size_t textSize, size_t index) {
     if (index < layout.lines.size()) {
         return layout.lines[index].begin;
@@ -645,7 +655,14 @@ float LFTextArea::measureCursorOffset(
         float lineAdvance) const {
     (void)lineAdvance;
     const size_t begin = line.begin;
-    const size_t end = std::clamp(m_cursorIndex, line.begin, line.end);
+    size_t end = std::clamp(m_cursorIndex, line.begin, line.end);
+    if (m_cursorIndex > line.end &&
+        m_cursorIndex <= m_text.size() &&
+        isHorizontalWhitespace(std::string_view(m_text).substr(
+            line.end,
+            m_cursorIndex - line.end))) {
+        end = m_cursorIndex;
+    }
     const size_t from = std::min(begin, end);
     return measureTextWidth(m_text.substr(from, end - from));
 }
@@ -655,6 +672,16 @@ size_t LFTextArea::cursorLineIndex(const LFTextLayout& layout) const {
     for (size_t index = 0; index < layout.lines.size(); ++index) {
         const LFTextLine& line = layout.lines[index];
         if (m_cursorIndex >= line.begin && m_cursorIndex <= line.end) {
+            return index;
+        }
+        const size_t nextBegin = index + 1 < layout.lines.size()
+                ? layout.lines[index + 1].begin
+                : m_text.size();
+        if (m_cursorIndex > line.end &&
+            m_cursorIndex <= nextBegin &&
+            isHorizontalWhitespace(std::string_view(m_text).substr(
+                line.end,
+                nextBegin - line.end))) {
             return index;
         }
     }
