@@ -416,7 +416,35 @@ std::vector<GraphemeUnit> buildGraphemeUnits(std::string_view text) {
     return units;
 }
 
-bool canBreakBetween(const GraphemeUnit& previous, const GraphemeUnit& next) {
+bool isLatinWord(const GraphemeUnit& unit) {
+    const uint32_t value = unit.first;
+    return (value >= '0' && value <= '9') ||
+           (value >= 'A' && value <= 'Z') ||
+           (value >= 'a' && value <= 'z') ||
+           (value >= 0x00C0 && value <= 0x024F);
+}
+
+bool shortCjkRunLeadsIntoLatin(const std::vector<GraphemeUnit>& units,
+                               size_t begin) {
+    size_t end = begin;
+    while (end < units.size() &&
+           !units[end].newline &&
+           units[end].cjk &&
+           !units[end].openingPunctuation &&
+           !units[end].closingPunctuation) {
+        ++end;
+    }
+    return end > begin &&
+           end - begin <= 6 &&
+           end < units.size() &&
+           isLatinWord(units[end]);
+}
+
+bool canBreakBetween(const std::vector<GraphemeUnit>& units,
+                     size_t previousIndex,
+                     size_t nextIndex) {
+    const GraphemeUnit& previous = units[previousIndex];
+    const GraphemeUnit& next = units[nextIndex];
     if (next.newline || previous.space) {
         return true;
     }
@@ -429,7 +457,10 @@ bool canBreakBetween(const GraphemeUnit& previous, const GraphemeUnit& next) {
     if (previous.breakableHyphen || previous.first == 0x200B) {
         return true;
     }
-    return previous.cjk || next.cjk;
+    if (shortCjkRunLeadsIntoLatin(units, nextIndex)) {
+        return false;
+    }
+    return previous.cjk && next.cjk;
 }
 
 size_t skipSpaces(const std::vector<GraphemeUnit>& units, size_t begin, size_t end) {
@@ -597,7 +628,11 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
                  ++candidateEnd) {
                 const bool paragraphFinished = candidateEnd == paragraphEnd;
                 if (!paragraphFinished &&
-                    !canBreakBetween(units[candidateEnd - 1], units[candidateEnd])) {
+                    !canBreakBetween(
+                        units,
+                        candidateEnd - 1,
+                        candidateEnd
+                    )) {
                     continue;
                 }
 
