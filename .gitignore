@@ -47,5 +47,6 @@ Fix*.md
 Test*.md
 /report/
 /tmp/
+/changelog/
 
 emsdk/
