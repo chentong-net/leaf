@@ -1,5 +1,6 @@
 #include "LFMarkdownRenderer.h"
 
+#include "LFMarkdownInlineView.h"
 #include "event/LFEvent.h"
 #include "view/base/LFImage.h"
 #include "view/base/LFText.h"
@@ -30,6 +31,16 @@ size_t visibleCharacters(const std::string& text) {
         if ((value & 0xC0) != 0x80) ++count;
     }
     return count;
+}
+
+bool containsImage(const std::vector<LFMarkdownInline>& inlines) {
+    for (const LFMarkdownInline& value : inlines) {
+        if (value.type == LFMarkdownInlineType::Image ||
+            containsImage(value.children)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void appendBlock(const std::shared_ptr<LFLinear>& parent,
@@ -395,6 +406,32 @@ void LFMarkdownRenderer::renderImageBlock(
 }
 
 std::shared_ptr<LFNode> LFMarkdownRenderer::renderInlineFlow(
+        const std::vector<LFMarkdownInline>& inlines,
+        float fontSize,
+        uint32_t textColor,
+        LFMarkdownTextAlign align) const {
+    if (containsImage(inlines)) {
+        return renderFlexibleInlineFlow(inlines, fontSize, textColor, align);
+    }
+    return LFMarkdownInlineView::create(
+        inlines,
+        m_theme.fontFamily,
+        m_theme.codeFontFamily,
+        m_theme.boldWeight,
+        fontSize,
+        m_theme.lineHeight,
+        textColor,
+        m_theme.boldTextColor,
+        m_theme.italicTextColor,
+        m_theme.linkColor,
+        m_theme.inlineCodeTextColor,
+        m_theme.inlineCodeBackgroundColor,
+        align,
+        m_onLinkTap
+    );
+}
+
+std::shared_ptr<LFNode> LFMarkdownRenderer::renderFlexibleInlineFlow(
         const std::vector<LFMarkdownInline>& inlines,
         float fontSize,
         uint32_t textColor,

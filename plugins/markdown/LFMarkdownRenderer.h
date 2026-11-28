@@ -50,6 +50,11 @@ private:
         float fontSize,
         uint32_t textColor,
         LFMarkdownTextAlign align = LFMarkdownTextAlign::Left) const;
+    std::shared_ptr<LFNode> renderFlexibleInlineFlow(
+        const std::vector<LFMarkdownInline>& inlines,
+        float fontSize,
+        uint32_t textColor,
+        LFMarkdownTextAlign align = LFMarkdownTextAlign::Left) const;
 
     float spacingAfterBlock(const LFMarkdownBlock& current,
                             const LFMarkdownBlock* next,

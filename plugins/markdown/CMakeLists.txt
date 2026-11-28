@@ -4,6 +4,7 @@ endif()
 
 add_library(markdown STATIC
         LFMarkdownInlineParser.cpp
+        LFMarkdownInlineView.cpp
         LFMarkdownParser.cpp
         LFMarkdownRenderer.cpp
         LFMarkdownView.cpp
