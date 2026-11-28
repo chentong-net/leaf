@@ -27,6 +27,8 @@ std::filesystem::path g_assetsRootDir;
 volatile std::sig_atomic_t g_stopRequested = 0;
 constexpr double kDiscreteWheelStepInLogicalPixels = 32.0;
 constexpr double kPreciseWheelStepInLogicalPixels = 12.0;
+constexpr double kActiveFrameInterval = 1.0 / 60.0;
+constexpr double kIdlePollInterval = 0.05;
 
 void requestStop(int) {
     g_stopRequested = 1;
@@ -354,18 +356,29 @@ int main(int argc, char** argv) {
 
     double lastFrameTime = glfwGetTime();
     while (!glfwWindowShouldClose(window)) {
+        glfwWaitEventsTimeout(
+                LFEngine::getInstance().hasPendingFrame()
+                        ? kActiveFrameInterval
+                        : kIdlePollInterval
+        );
+
         if (g_stopRequested) {
             glfwSetWindowShouldClose(window, GLFW_TRUE);
         }
+        if (glfwWindowShouldClose(window)) {
+            break;
+        }
+
         const double frameTime = glfwGetTime();
         const float dt = static_cast<float>(std::clamp(frameTime - lastFrameTime, 0.0, 0.1));
         lastFrameTime = frameTime;
 
         LFEngine::getInstance().update(dt > 0.0f ? dt : 1.0f / 60.0f);
-        renderer->clear(0x00000000);
-        LFEngine::getInstance().render();
-        glfwSwapBuffers(window);
-        glfwPollEvents();
+        if (LFEngine::getInstance().hasPendingFrame()) {
+            renderer->clear(0x00000000);
+            LFEngine::getInstance().render();
+            glfwSwapBuffers(window);
+        }
     }
 
     LFEngine::getInstance().shutdown();
