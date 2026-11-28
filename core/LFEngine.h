@@ -172,6 +172,9 @@ private:
     std::vector<LFFrameTask> m_frameTasks;
     std::mutex m_taskMutex; // 保证任务注册的线程安全
 
+    std::weak_ptr<LFNode> m_cursorBlinkNode;
+    bool m_cursorBlinkVisible = false;
+
     LFTextInputCursorCallback m_textInputCursorCallback;
 };
 

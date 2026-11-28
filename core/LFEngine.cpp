@@ -4,6 +4,7 @@
 
 #include "LFEngine.h"
 
+#include <cmath>
 #include <iterator>
 
 LFEngine& LFEngine::getInstance() {
@@ -98,6 +99,18 @@ void LFEngine::update(float dt) {
 
         auto& dispatcher = LFEventDispatcher::getInstance();
         dispatcher.update(currentTime, m_rootNode);
+
+        auto focusedNode = dispatcher.getFocusedNode();
+        const bool cursorVisible = std::fmod(currentTime, 1.0) < 0.5;
+        auto previousBlinkNode = m_cursorBlinkNode.lock();
+        if (focusedNode != previousBlinkNode ||
+            cursorVisible != m_cursorBlinkVisible) {
+            m_cursorBlinkNode = focusedNode;
+            m_cursorBlinkVisible = cursorVisible;
+            if (focusedNode) {
+                focusedNode->markDirty();
+            }
+        }
     }
 
     // 2. 处理动画系统 (TODO: LFAnimator::update(dt))
@@ -146,9 +159,7 @@ void LFEngine::update(float dt) {
 void LFEngine::render() {
     if (!m_renderer || !m_rootNode) return;
 
-    const bool textInputActive =
-        LFEventDispatcher::getInstance().getFocusedNode() != nullptr;
-    if (!m_rootNode->isDirty() && !textInputActive &&
+    if (!m_rootNode->isDirty() &&
         m_renderer->supportsDeferredPresentation()) {
         m_renderer->presentLastFrame();
         return;
@@ -215,13 +226,10 @@ bool LFEngine::hasPendingFrame() const {
     if (m_rootNode && m_rootNode->isDirty()) {
         return true;
     }
-    if (LFEventDispatcher::getInstance().getFocusedNode() != nullptr) {
-        return true;
-    }
     if (LFGlobalAnimationManager::getInstance().hasActiveAnimations()) {
         return true;
     }
-    // 帧任务由平台空闲轮询驱动；只有运行中的动画需要持续申请显示刷新。
+    // 光标闪烁通过脏标记触发重绘，帧任务由平台空闲轮询驱动。
     return false;
 }
 
