@@ -16,7 +16,7 @@ public:
     static std::shared_ptr<BookshelfPage> create(std::weak_ptr<LFNavigator> nav);
 
 protected:
-    void onAfterCalculateLayout() override;
+    void onBeforeCalculateLayout(float ownerWidth, float ownerHeight) override;
 
 private:
     void initUI();

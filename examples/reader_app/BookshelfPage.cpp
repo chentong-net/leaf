@@ -353,10 +353,10 @@ void BookshelfPage::setStatusText(const std::string& text, uint32_t color) {
     m_statusText->setTextColor(color);
 }
 
-void BookshelfPage::onAfterCalculateLayout() {
-    LFPage::onAfterCalculateLayout();
+void BookshelfPage::onBeforeCalculateLayout(float ownerWidth, float ownerHeight) {
+    LFPage::onBeforeCalculateLayout(ownerWidth, ownerHeight);
     if (!m_grid) return;
-    updateGridColumnsForLayoutWidth(m_grid->getLayoutWidth());
+    updateGridColumnsForLayoutWidth(ownerWidth);
 }
 
 void BookshelfPage::updateGridColumnsForLayoutWidth(float gridLayoutWidth) {
