@@ -26,8 +26,8 @@ SSE 访问本机 Koda Server。
 
 ## 启动
 
-客户端启动时会同步启动同目录下的 `koda_server`，等待服务就绪后连接。退出客户端时，
-由客户端启动的 Server 会同步停止。
+客户端和 Koda Server 编译在同一个可执行文件中。使用 `--server` 参数启动时，客户端会在
+后台线程中启动 Koda Server，等待服务就绪后连接。退出客户端时，Server 随进程一起结束。
 
 Server 工作目录为：
 
@@ -46,12 +46,18 @@ Server 工作目录为：
 ./leaf.sh build --target macos --mode debug
 ```
 
+构建后通过以下方式同时启动客户端和 Server：
+
+```bash
+./build/macos/debug/leaf-app-macos-debug-arm64 --server
+```
+
 ## 分层
 
 - `network/NetworkClient.h` 定义与第三方 HTTP 库无关的请求、响应和流接口。
 - `network/HttplibNetworkClient.*` 是当前唯一的 `cpp-httplib` 适配实现。
 - `api/KodaServerApi.*` 负责 Koda Server 路由、统一响应信封和 SSE 解码。
-- `server/KodaServerProcess.*` 负责 Server 配置、端口选择、子进程生命周期和就绪探测。
+- `server/KodaServerBackground.*` 负责 Server 配置、端口选择、后台启动和就绪探测。
 - `model/` 保存协议对象和 JSON 工具，不包含 UI 或图形 API。
 - `state/AgentClientStore.*` 负责后台回调编排、主线程切换、事件去重和重连。
 - `ui/AgentClientPage.*` 只组合 Leaf 组件，不直接调用图形绘制 API。

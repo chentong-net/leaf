@@ -6,8 +6,12 @@ if (NOT TARGET markdown)
     message(FATAL_ERROR "agent-client requires markdown target")
 endif()
 
+if (NOT TARGET koda_server)
+    message(FATAL_ERROR "agent-client requires koda_server target")
+endif()
+
 set(AGENT_CLIENT_HTTPLIB_DIR
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/cpp-httplib)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../koda_server/third_party/cpp-httplib)
 if (NOT EXISTS "${AGENT_CLIENT_HTTPLIB_DIR}/httplib.h")
     message(FATAL_ERROR
             "agent-client requires third_party/cpp-httplib/httplib.h")
@@ -22,12 +26,16 @@ add_library(agent-client STATIC
         network/HttplibNetworkClient.cpp
         transport/SseParser.cpp
         api/KodaServerApi.cpp
-        server/KodaServerProcess.cpp
+        server/KodaServerBackground.cpp
         state/AgentClientStore.cpp
         ui/AgentClientPage.cpp
 )
 
 set_target_properties(agent-client PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(agent-client PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(agent-client PRIVATE -Wno-deprecated-declarations)
+endif()
 
 target_include_directories(agent-client
         PUBLIC
@@ -41,6 +49,7 @@ target_include_directories(agent-client
         ${CMAKE_CURRENT_SOURCE_DIR}/ui
         PRIVATE
         ${AGENT_CLIENT_HTTPLIB_DIR}
+        ${CMAKE_BINARY_DIR}/third_party/openssl/install/include
 )
 
 target_link_libraries(agent-client
@@ -48,5 +57,6 @@ target_link_libraries(agent-client
         leaf-core
         markdown
         PRIVATE
+        koda_server
         Threads::Threads
 )

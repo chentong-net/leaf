@@ -2,10 +2,9 @@
 
 #include "AgentClientPage.h"
 #include "AgentClientStore.h"
-#include "KodaServerProcess.h"
+#include "KodaServerBackground.h"
 
 #include <string>
-#include <utility>
 
 namespace agent_client {
 
@@ -14,21 +13,23 @@ AgentClientApp::Ptr AgentClientApp::create() {
 }
 
 LFNode::Ptr AgentClientApp::start() {
-    m_serverProcess = KodaServerProcess::create();
-    std::string serverError;
-    const bool serverStarted = m_serverProcess->start(serverError);
+    const KodaServerBackgroundStatus server =
+            kodaServerBackgroundStatus();
+    const std::string baseUrl = server.baseUrl.empty()
+            ? std::string("http://127.0.0.1:8080")
+            : server.baseUrl;
     auto store = AgentClientStore::create(
-            serverStarted
-                    ? m_serverProcess->baseUrl()
-                    : std::string("http://127.0.0.1:8080"));
-    if (!serverStarted) store->reportStartupError(std::move(serverError));
+            baseUrl);
+    if (server.requested && !server.started) {
+        store->reportStartupError(server.error);
+    }
     m_pageController = AgentClientPage::create(store);
 
     auto page = LFPage::create();
     page->setBackgroundColor(0xFFFFFFFF);
     m_pageController->mount(page);
 
-    if (serverStarted) store->connect();
+    if (!server.requested || server.started) store->connect();
     return page;
 }
 

@@ -1,16 +1,16 @@
-#include "KodaServerProcess.h"
+#include "KodaServerBackground.h"
+
+#include "koda_server.h"
 
 #include "httplib.h"
 
-#include <mach-o/dyld.h>
-
-#include <cerrno>
+#include <atomic>
 #include <chrono>
-#include <csignal>
-#include <cstdint>
 #include <cstdlib>
-#include <cstring>
+#include <filesystem>
 #include <fstream>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -18,12 +18,9 @@
 #include <thread>
 #include <vector>
 
-#include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/types.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 namespace agent_client {
@@ -33,7 +30,6 @@ namespace {
 constexpr int kDefaultPort = 8080;
 constexpr int kPortSearchLimit = 256;
 constexpr int kStartupTimeoutMs = 15000;
-constexpr int kShutdownTimeoutMs = 4000;
 
 const char* kDefaultConfig = R"(# Koda Server 配置
 
@@ -47,6 +43,21 @@ log_level = "info"
 struct ServerConfig {
     int port = kDefaultPort;
 };
+
+struct BackgroundState {
+    std::mutex mutex;
+    KodaServerBackgroundStatus status;
+};
+
+struct WorkerState {
+    std::atomic<bool> finished{false};
+    std::atomic<int> exitCode{0};
+};
+
+BackgroundState& backgroundState() {
+    static BackgroundState state;
+    return state;
+}
 
 std::string trim(std::string_view value) {
     const size_t begin = value.find_first_not_of(" \t\r\n");
@@ -97,18 +108,6 @@ std::filesystem::path applicationSupportDirectory() {
             "koda_server";
 }
 
-std::filesystem::path executableDirectory() {
-    uint32_t size = 0;
-    if (_NSGetExecutablePath(nullptr, &size) != -1) return {};
-    std::vector<char> path(size + 1);
-    if (_NSGetExecutablePath(path.data(), &size) != 0) return {};
-    std::error_code error;
-    const std::filesystem::path resolved =
-            std::filesystem::weakly_canonical(path.data(), error);
-    if (error) return std::filesystem::path(path.data()).parent_path();
-    return resolved.parent_path();
-}
-
 bool loadConfig(
         const std::filesystem::path& path,
         ServerConfig& config,
@@ -126,9 +125,7 @@ bool loadConfig(
     while (std::getline(input, line)) {
         const std::string value = trim(line);
         if (value.empty() || value.front() == '#') continue;
-        if (!value.empty() &&
-            value.front() == '[' &&
-            value.back() == ']') {
+        if (value.front() == '[' && value.back() == ']') {
             inServer = trim(std::string_view(value).substr(1, value.size() - 2)) ==
                     "server";
             continue;
@@ -188,7 +185,9 @@ bool updateConfigPort(
     std::optional<size_t> serverHeader;
     while (std::getline(input, line)) {
         const std::string value = trim(line);
-        if (value.front() == '[' && value.back() == ']') {
+        if (!value.empty() &&
+            value.front() == '[' &&
+            value.back() == ']') {
             inServer = trim(std::string_view(value).substr(1, value.size() - 2)) ==
                     "server";
             if (inServer) serverHeader = lines.size();
@@ -251,42 +250,32 @@ bool serverResponding(int port) {
             response->body.find("\"code\": 0") != std::string::npos;
 }
 
-std::string exitDescription(int status) {
-    if (WIFEXITED(status)) {
-        return "退出码 " + std::to_string(WEXITSTATUS(status));
-    }
-    if (WIFSIGNALED(status)) {
-        return "被信号 " + std::to_string(WTERMSIG(status)) + " 终止";
-    }
-    return "未知退出状态";
+void setStatusError(
+        KodaServerBackgroundStatus& status,
+        std::string error) {
+    std::lock_guard<std::mutex> lock(backgroundState().mutex);
+    status.started = false;
+    status.error = std::move(error);
 }
 
 } // namespace
 
-std::unique_ptr<KodaServerProcess> KodaServerProcess::create() {
-    return std::unique_ptr<KodaServerProcess>(new KodaServerProcess());
-}
-
-KodaServerProcess::KodaServerProcess() = default;
-
-KodaServerProcess::~KodaServerProcess() {
-    stop();
-}
-
-bool KodaServerProcess::start(std::string& error) {
-    if (running()) return true;
+bool startServerInBackground(std::string& error) {
+    auto& state = backgroundState();
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        if (state.status.requested) {
+            error = state.status.error;
+            return state.status.started;
+        }
+        state.status.requested = true;
+    }
 
     const std::filesystem::path supportDirectory =
             applicationSupportDirectory();
     if (supportDirectory.empty()) {
         error = "无法定位 Koda Server 配置目录";
-        return false;
-    }
-
-    const std::filesystem::path executable =
-            executableDirectory() / "koda_server";
-    if (!std::filesystem::is_regular_file(executable)) {
-        error = "未找到 Koda Server 可执行文件：" + executable.string();
+        setStatusError(state.status, error);
         return false;
     }
 
@@ -294,20 +283,24 @@ bool KodaServerProcess::start(std::string& error) {
     std::filesystem::create_directories(supportDirectory, filesystemError);
     if (filesystemError) {
         error = "无法创建 Koda Server 配置目录：" + supportDirectory.string();
+        setStatusError(state.status, error);
         return false;
     }
 
-    m_configPath = supportDirectory / "koda_server_config.toml";
-    m_logPath = supportDirectory / "koda_server.log";
-    if (!std::filesystem::exists(m_configPath)) {
-        if (!writeFileAtomically(m_configPath, kDefaultConfig)) {
-            error = "无法创建 Koda Server 配置：" + m_configPath.string();
-            return false;
-        }
+    const std::filesystem::path configPath =
+            supportDirectory / "koda_server_config.toml";
+    if (!std::filesystem::exists(configPath) &&
+        !writeFileAtomically(configPath, kDefaultConfig)) {
+        error = "无法创建 Koda Server 配置：" + configPath.string();
+        setStatusError(state.status, error);
+        return false;
     }
 
     ServerConfig config;
-    if (!loadConfig(m_configPath, config, error)) return false;
+    if (!loadConfig(configPath, config, error)) {
+        setStatusError(state.status, error);
+        return false;
+    }
 
     int selectedPort = 0;
     for (int offset = 0; offset < kPortSearchLimit; ++offset) {
@@ -327,95 +320,69 @@ bool KodaServerProcess::start(std::string& error) {
     }
     if (selectedPort == 0) {
         error = "没有找到可用的 Koda Server 端口";
+        setStatusError(state.status, error);
         return false;
     }
     if (selectedPort != config.port &&
-        !updateConfigPort(m_configPath, selectedPort, error)) {
+        !updateConfigPort(configPath, selectedPort, error)) {
+        setStatusError(state.status, error);
         return false;
     }
-    m_baseUrl =
+
+    const std::string baseUrl =
             "http://127.0.0.1:" + std::to_string(selectedPort);
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        state.status.baseUrl = baseUrl;
+    }
 
-    const pid_t pid = ::fork();
-    if (pid < 0) {
-        error = "无法启动 Koda Server：" + std::string(std::strerror(errno));
+    std::filesystem::current_path(supportDirectory, filesystemError);
+    if (filesystemError) {
+        error = "无法切换 Koda Server 工作目录：" +
+                supportDirectory.string();
+        setStatusError(state.status, error);
         return false;
     }
-    if (pid == 0) {
-        (void)::setpgid(0, 0);
-        if (::chdir(supportDirectory.c_str()) != 0) _exit(126);
 
-        const int input = ::open("/dev/null", O_RDONLY);
-        const int output = ::open(
-                m_logPath.c_str(),
-                O_WRONLY | O_CREAT | O_APPEND,
-                S_IRUSR | S_IWUSR);
-        if (input < 0 || output < 0) _exit(126);
-        (void)::dup2(input, STDIN_FILENO);
-        (void)::dup2(output, STDOUT_FILENO);
-        (void)::dup2(output, STDERR_FILENO);
-        ::close(input);
-        ::close(output);
-
-        ::execl(
-                executable.c_str(),
-                executable.c_str(),
-                static_cast<char*>(nullptr));
-        _exit(127);
+    auto worker = std::make_shared<WorkerState>();
+    try {
+        std::thread([worker] {
+            worker->exitCode.store(koda_server::start(), std::memory_order_release);
+            worker->finished.store(true, std::memory_order_release);
+        }).detach();
+    } catch (const std::exception& exception) {
+        error = "无法启动 Koda Server 线程：" + std::string(exception.what());
+        setStatusError(state.status, error);
+        return false;
     }
-
-    (void)::setpgid(pid, pid);
-    m_pid = pid;
 
     const auto deadline = std::chrono::steady_clock::now() +
             std::chrono::milliseconds(kStartupTimeoutMs);
     while (std::chrono::steady_clock::now() < deadline) {
-        if (serverResponding(selectedPort)) return true;
-
-        int status = 0;
-        const pid_t result = ::waitpid(m_pid, &status, WNOHANG);
-        if (result == m_pid) {
-            m_pid = -1;
-            error = "Koda Server 启动失败（" +
-                    exitDescription(status) +
-                    "），日志：" +
-                    m_logPath.string();
+        if (serverResponding(selectedPort)) {
+            std::lock_guard<std::mutex> lock(state.mutex);
+            state.status.started = true;
+            state.status.error.clear();
+            return true;
+        }
+        if (worker->finished.load(std::memory_order_acquire)) {
+            error = "Koda Server 启动失败（退出码 " +
+                    std::to_string(worker->exitCode.load(std::memory_order_acquire)) +
+                    "）";
+            setStatusError(state.status, error);
             return false;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
-    stop();
-    error = "等待 Koda Server 就绪超时，日志：" + m_logPath.string();
+    error = "等待 Koda Server 就绪超时";
+    setStatusError(state.status, error);
     return false;
 }
 
-void KodaServerProcess::stop() {
-    if (m_pid <= 0) return;
-
-    (void)::kill(-m_pid, SIGTERM);
-    (void)::kill(m_pid, SIGTERM);
-    const auto deadline = std::chrono::steady_clock::now() +
-            std::chrono::milliseconds(kShutdownTimeoutMs);
-    int status = 0;
-    while (std::chrono::steady_clock::now() < deadline) {
-        const pid_t result = ::waitpid(m_pid, &status, WNOHANG);
-        if (result == m_pid) {
-            m_pid = -1;
-            return;
-        }
-        if (result < 0 && errno == ECHILD) {
-            m_pid = -1;
-            return;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-
-    (void)::kill(-m_pid, SIGKILL);
-    (void)::kill(m_pid, SIGKILL);
-    while (::waitpid(m_pid, &status, 0) < 0 && errno == EINTR) {
-    }
-    m_pid = -1;
+KodaServerBackgroundStatus kodaServerBackgroundStatus() {
+    std::lock_guard<std::mutex> lock(backgroundState().mutex);
+    return backgroundState().status;
 }
 
 } // namespace agent_client
