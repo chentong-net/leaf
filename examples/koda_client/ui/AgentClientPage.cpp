@@ -27,6 +27,7 @@ constexpr float kReasoningAccentHeight = 18.0f;
 constexpr float kReasoningExpandedBottomPadding = 8.0f;
 constexpr float kMarkdownTopOpticalInset = 8.0f;
 constexpr float kMarkdownBottomOpticalInset = 1.0f;
+constexpr float kInteractionMaxHeight = 420.0f;
 
 void clearChildren(const LFNode::Ptr& node) {
     if (!node) return;
@@ -308,6 +309,8 @@ void AgentClientPage::build() {
     m_threadScroll = LFScrollView::createVertical();
     m_threadScroll->setFlexGrow(1.0f);
     m_threadScroll->setFlexShrink(1.0f);
+    m_threadScroll->setFlexBasis(0.0f);
+    m_threadScroll->setMinHeight(0.0f);
     m_threadScroll->matchParentWidth();
     m_threadScroll->setBackgroundColor(theme::kBackground);
     m_threadScroll->setBounces(true);
@@ -347,13 +350,30 @@ void AgentClientPage::build() {
     emptyHint->setTextHAlign(LFTextHAlign::Center);
     m_emptyLanding->addChild(emptyHint);
 
+    m_taskHost = LFLinear::createVertical();
+    m_taskHost->matchParentWidth();
+    m_taskHost->wrapContentHeight();
+    m_taskHost->setPadding(
+            LFLayoutEdge::Horizontal,
+            theme::kContentPadding);
+    m_mainColumn->addChild(m_taskHost);
+
+    m_interactionScroll = LFScrollView::createVertical();
+    m_interactionScroll->matchParentWidth();
+    m_interactionScroll->wrapContentHeight();
+    m_interactionScroll->setMaxHeight(kInteractionMaxHeight);
+    m_interactionScroll->setFlexShrink(1.0f);
+    m_interactionScroll->setMinHeight(0.0f);
+    m_interactionScroll->setBounces(true);
+    m_mainColumn->addChild(m_interactionScroll);
+
     m_interactionHost = LFLinear::createVertical();
     m_interactionHost->matchParentWidth();
     m_interactionHost->wrapContentHeight();
     m_interactionHost->setPadding(
             LFLayoutEdge::Horizontal,
             theme::kContentPadding);
-    m_mainColumn->addChild(m_interactionHost);
+    m_interactionScroll->addChild(m_interactionHost);
 
     m_composerHost = LFLinear::createVertical();
     m_composerHost->matchParentWidth();
@@ -1435,7 +1455,10 @@ LFNode::Ptr AgentClientPage::createToolCard(
 
 void AgentClientPage::refreshInteractions() {
     clearChildren(m_interactionHost);
-    bool hasContent = false;
+    clearChildren(m_taskHost);
+    bool hasTaskContent = false;
+    bool hasInteractionContent = false;
+    const bool hasQuestions = !m_store->questions().empty();
 
     const Session* session = m_store->currentSession();
     if (m_taskExpansionSessionID != m_store->currentSessionID()) {
@@ -1443,33 +1466,38 @@ void AgentClientPage::refreshInteractions() {
         m_taskExpanded = true;
         m_expandedDetailKeys.clear();
     }
-    if ((m_store->task() ||
+    if (!hasQuestions &&
+        (m_store->task() ||
          (session && !session->todos.empty())) &&
         m_store->currentSessionID().size() > 0) {
         LFNode::Ptr task = createTaskCard();
         if (task) {
-            m_interactionHost->addChild(task);
-            hasContent = true;
+            m_taskHost->addChild(task);
+            hasTaskContent = true;
         }
     }
 
     for (const PermissionRequest& request : m_store->permissions()) {
         m_interactionHost->addChild(createPermissionCard(request));
-        hasContent = true;
+        hasInteractionContent = true;
     }
     for (const QuestionRequest& request : m_store->questions()) {
         m_interactionHost->addChild(createQuestionCard(request));
-        hasContent = true;
+        hasInteractionContent = true;
     }
 
+    m_taskHost->setDisplay(
+            hasTaskContent ? LFDisplay::Flex : LFDisplay::None);
+    m_taskHost->setVisible(hasTaskContent);
     m_interactionHost->setDisplay(
-            hasContent ? LFDisplay::Flex : LFDisplay::None);
-    m_interactionHost->setVisible(hasContent);
+            hasInteractionContent ? LFDisplay::Flex : LFDisplay::None);
+    m_interactionHost->setVisible(hasInteractionContent);
+    m_interactionScroll->setDisplay(
+            hasInteractionContent ? LFDisplay::Flex : LFDisplay::None);
+    m_interactionScroll->setVisible(hasInteractionContent);
     m_composerHost->setDisplay(
-            m_store->questions().empty()
-                    ? LFDisplay::Flex
-                    : LFDisplay::None);
-    m_composerHost->setVisible(m_store->questions().empty());
+            hasQuestions ? LFDisplay::None : LFDisplay::Flex);
+    m_composerHost->setVisible(!hasQuestions);
 }
 
 LFNode::Ptr AgentClientPage::createTaskCard() {

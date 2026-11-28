@@ -69,6 +69,8 @@ private:
     std::shared_ptr<LFScrollView> m_threadScroll;
     std::shared_ptr<LFLinear> m_threadContent;
     std::shared_ptr<LFLinear> m_emptyLanding;
+    std::shared_ptr<LFLinear> m_taskHost;
+    std::shared_ptr<LFScrollView> m_interactionScroll;
     std::shared_ptr<LFLinear> m_interactionHost;
     std::shared_ptr<LFLinear> m_composerHost;
     std::shared_ptr<LFBox> m_bottomFiller;
