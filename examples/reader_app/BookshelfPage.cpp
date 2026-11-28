@@ -303,11 +303,6 @@ void BookshelfPage::startImportBook() {
         }
 
         auto& repository = BookRepository::getInstance();
-        if (!repository.upsertBook(importResult.book)) {
-            self->setStatusText("导入失败：写入书架记录失败", 0xFFFF4D4F);
-            return;
-        }
-
         self->m_books = repository.listBooks();
         self->refreshGrid();
         self->setStatusText("导入成功：" + importResult.book.title, 0xFF52C41A);

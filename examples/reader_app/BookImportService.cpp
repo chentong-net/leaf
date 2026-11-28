@@ -4,7 +4,8 @@
 
 #include "BookImportService.h"
 
-#include "LFEngine.h"
+#include "BookRepository.h"
+#include "LFMainDispatcher.h"
 
 #include <algorithm>
 #include <atomic>
@@ -140,6 +141,24 @@ bool copyFromPath(const std::string& sourcePath, std::ofstream& outFile, int64_t
     return !inFile.bad();
 }
 
+void persistImportedBook(BookImportResult& result) {
+    if (!result.ok) {
+        return;
+    }
+
+    if (BookRepository::getInstance().upsertBook(result.book)) {
+        return;
+    }
+
+    std::error_code error;
+    std::filesystem::remove(
+            std::filesystem::u8path(result.book.filePath),
+            error
+    );
+    result.ok = false;
+    result.error = "persist_bookshelf_failed";
+}
+
 struct FdCopyContext {
     LFFileInfo source;
     std::string destPath;
@@ -190,6 +209,7 @@ void finishFdCopySuccess(const std::shared_ptr<FdCopyContext>& context) {
     result.book.lastReadAt = result.book.createdAt;
 
     LFFilePicker::releaseFile(context->source);
+    persistImportedBook(result);
     if (context->callback) {
         context->callback(result);
     }
@@ -230,9 +250,8 @@ void copyNextChunk(const std::shared_ptr<FdCopyContext>& context) {
             return;
         }
 
-        LFEngine::getInstance().addFrameTask([context]() mutable {
+        LFMainDispatcher::post([context]() mutable {
             copyNextChunk(context);
-            return false;
         });
     });
 }
@@ -330,6 +349,7 @@ void BookImportService::importPickedFile(const LFFileInfo& sourceFile,
         result.book.createdAt = nowSeconds();
         result.book.lastReadAt = result.book.createdAt;
         LFFilePicker::releaseFile(sourceFile);
+        persistImportedBook(result);
         callback(result);
         return;
     }
