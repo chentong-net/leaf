@@ -492,14 +492,14 @@ void AgentClientPage::build() {
         dropdown->setTextColor(theme::kTextDim);
         dropdown->setSelectedTextColor(theme::kText);
         dropdown->setPlaceholderColor(theme::kTextFaint);
-        dropdown->setIndicatorText("", "  收起");
+        dropdown->setIndicatorText("", "");
         if (dropdown->getTriggerButton()) {
             dropdown->getTriggerButton()->setHeight(36.0f);
         }
     };
 
     m_modelDropdown = LFDropdown::create();
-    configureDropdown(m_modelDropdown, 152.0f);
+    configureDropdown(m_modelDropdown, 128.0f);
     m_modelDropdown->setPlaceholder("模型配置");
     m_modelDropdown->setOnSelectionChanged(
             [weak](int index, const std::string&) {
@@ -515,7 +515,7 @@ void AgentClientPage::build() {
     toolbar->addChild(m_modelDropdown);
 
     m_profileDropdown = LFDropdown::create();
-    configureDropdown(m_profileDropdown, 136.0f);
+    configureDropdown(m_profileDropdown, 80.0f);
     m_profileDropdown->setPlaceholder("提示配置");
     m_profileDropdown->setOnSelectionChanged(
             [weak](int index, const std::string&) {
@@ -531,7 +531,7 @@ void AgentClientPage::build() {
     toolbar->addChild(m_profileDropdown);
 
     m_reasoningDropdown = LFDropdown::create();
-    configureDropdown(m_reasoningDropdown, 188.0f);
+    configureDropdown(m_reasoningDropdown, 96.0f);
     m_reasoningDropdown->setPlaceholder("思考强度");
     m_reasoningDropdown->setOnSelectionChanged(
             [weak](int index, const std::string&) {
