@@ -47,7 +47,6 @@ public class LeafView extends GLSurfaceView implements LeafRenderer.TextInputFoc
         // 设置渲染器
         renderer = new LeafRenderer(
                 context.getAssets(),
-                context.getFilesDir().getAbsolutePath(),
                 this,
                 this
         );

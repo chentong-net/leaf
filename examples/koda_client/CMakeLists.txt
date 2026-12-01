@@ -61,6 +61,7 @@ target_link_libraries(agent-client
         markdown
         PRIVATE
         koda_server
+        path-provider
         tools-plugin
         Threads::Threads
 )

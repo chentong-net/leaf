@@ -378,20 +378,6 @@ Java_net_chentong_leaf_android_PluginDispatcher_nativeNotifyPluginResult(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_net_chentong_leaf_android_LeafRenderer_nativeSetHomeDirectory(
-        JNIEnv* env,
-        jobject,
-        jstring path) {
-    const std::string home = toStdString(env, path);
-    if (!home.empty()) {
-        setenv("HOME", home.c_str(), 1);
-        const std::string kodaHome = home + "/project";
-        setenv("KODA_HOME_DIR", kodaHome.c_str(), 1);
-        setenv("KODA_WORKSPACE_LOCKED", "1", 1);
-    }
-}
-
-extern "C" JNIEXPORT void JNICALL
 Java_net_chentong_leaf_android_LeafRenderer_nativeOnSurfaceCreated(JNIEnv* env, jobject thiz, jobject asset_mgr) {
     {
         std::lock_guard<std::mutex> lock(g_rendererBridgeMutex);

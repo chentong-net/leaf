@@ -23,9 +23,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // 直接创建并显示 Leaf 视图
-        leafView = new LeafView(this);
-        setContentView(leafView);
         filePickerPlugin = new FilePickerPlugin(this);
         pathProviderPlugin = new PathProviderPlugin(this);
         audioPlayerPlugin = new AudioPlayerPlugin(this);
@@ -36,6 +33,9 @@ public class MainActivity extends Activity {
         PluginRegistry.getInstance().register(audioPlayerPlugin);
         PluginRegistry.getInstance().register(i18nPlugin);
         PluginRegistry.getInstance().register(localTimePlugin);
+
+        leafView = new LeafView(this);
+        setContentView(leafView);
     }
 
     @Override
