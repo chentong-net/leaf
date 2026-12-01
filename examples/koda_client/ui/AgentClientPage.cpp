@@ -221,17 +221,6 @@ void setRowHover(const std::shared_ptr<LFNode>& node,
     });
 }
 
-std::string effortLabel(const std::string& effort) {
-    if (effort == "none") return "不思考";
-    if (effort == "minimal") return "极低";
-    if (effort == "low") return "低";
-    if (effort == "medium") return "中";
-    if (effort == "high") return "高";
-    if (effort == "xhigh") return "极高";
-    if (effort == "max") return "最大";
-    return effort;
-}
-
 std::string taskPhaseLabel(const std::string& phase) {
     if (phase == "clarify") return "澄清需求";
     if (phase == "investigate") return "调查代码";
@@ -503,7 +492,7 @@ void AgentClientPage::build() {
         dropdown->setTextColor(theme::kTextDim);
         dropdown->setSelectedTextColor(theme::kText);
         dropdown->setPlaceholderColor(theme::kTextFaint);
-        dropdown->setIndicatorText("  选择", "  收起");
+        dropdown->setIndicatorText("", "  收起");
         if (dropdown->getTriggerButton()) {
             dropdown->getTriggerButton()->setHeight(36.0f);
         }
@@ -2094,10 +2083,7 @@ void AgentClientPage::refreshComposer() {
     } else {
         for (const PromptProfileSummary& profile : m_store->promptProfiles()) {
             m_profileOptionIDs.push_back(profile.id);
-            profileOptions.push_back(
-                    profile.id == "coding"
-                            ? profile.name + "（默认）"
-                            : profile.name);
+            profileOptions.push_back(profile.name);
         }
         if (!m_store->promptProfileID().empty() &&
             std::find(
@@ -2138,7 +2124,7 @@ void AgentClientPage::refreshComposer() {
         for (const std::string& effort :
              selectedModel->supportedReasoningEfforts) {
             m_reasoningOptions.push_back(effort);
-            efforts.push_back(effortLabel(effort));
+            efforts.push_back(effort);
         }
         if (!m_store->reasoningEffort().empty() &&
             std::find(
@@ -2147,9 +2133,7 @@ void AgentClientPage::refreshComposer() {
                     m_store->reasoningEffort()) ==
                     m_reasoningOptions.end()) {
             m_reasoningOptions.push_back(m_store->reasoningEffort());
-            efforts.push_back(
-                    effortLabel(m_store->reasoningEffort()) +
-                    "（不受支持）");
+            efforts.push_back(m_store->reasoningEffort());
         }
     }
     if (!selectedModel || m_reasoningOptions.size() <= 1) {
@@ -2160,7 +2144,7 @@ void AgentClientPage::refreshComposer() {
         m_reasoningDropdown->setVisible(false);
     } else {
         std::vector<std::string> labels;
-        labels.push_back("不指定（模型默认）");
+        labels.push_back("不指定");
         for (const std::string& label : efforts) {
             labels.push_back(label);
         }
