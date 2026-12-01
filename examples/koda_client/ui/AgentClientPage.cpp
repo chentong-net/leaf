@@ -2219,6 +2219,15 @@ void AgentClientPage::refreshComposer() {
         m_reasoningDropdown->setEnabled(enabled);
     }
 
+    if (m_mobile) {
+        m_profileDropdown->setDisplay(LFDisplay::None);
+        m_profileDropdown->setVisible(false);
+        m_profileDropdown->setEnabled(false);
+        m_reasoningDropdown->setDisplay(LFDisplay::None);
+        m_reasoningDropdown->setVisible(false);
+        m_reasoningDropdown->setEnabled(false);
+    }
+
     m_updatingDropdowns = false;
     m_stopButton->setDisplay(
             m_store->running() ? LFDisplay::Flex : LFDisplay::None);
