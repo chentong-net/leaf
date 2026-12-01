@@ -16,12 +16,15 @@ class AgentClientPage final
         : public std::enable_shared_from_this<AgentClientPage> {
 public:
     static std::shared_ptr<AgentClientPage> create(
-            std::shared_ptr<AgentClientStore> store);
+            std::shared_ptr<AgentClientStore> store,
+            bool mobile = false);
 
     void mount(const LFPage::Ptr& page);
 
 private:
-    explicit AgentClientPage(std::shared_ptr<AgentClientStore> store);
+    AgentClientPage(
+            std::shared_ptr<AgentClientStore> store,
+            bool mobile);
 
     void build();
     void handleStoreChanged(ChangeFlags changes);
@@ -40,6 +43,7 @@ private:
     void updateSendEnabled();
     void submitCurrentInput();
     void showSettings();
+    void showMobileNavigation();
     void showSessionActions();
     void showSessionRename();
 
@@ -60,6 +64,7 @@ private:
     LFNode::Ptr createTaskCard();
 
     std::shared_ptr<AgentClientStore> m_store;
+    bool m_mobile = false;
     LFPage::Ptr m_page;
     std::shared_ptr<LFLinear> m_rootRow;
     std::shared_ptr<LFLinear> m_sidebarHost;
@@ -89,6 +94,7 @@ private:
     std::shared_ptr<LFDropdown> m_profileDropdown;
     std::shared_ptr<LFDropdown> m_reasoningDropdown;
     std::shared_ptr<LFOverlay> m_settingsOverlay;
+    std::shared_ptr<LFOverlay> m_mobileNavigationOverlay;
     std::shared_ptr<LFOverlay> m_sessionOverlay;
     std::vector<std::string> m_modelOptionIDs;
     std::vector<std::string> m_profileOptionIDs;

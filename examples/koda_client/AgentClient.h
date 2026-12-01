@@ -11,10 +11,13 @@ class AgentClientApp {
 public:
     using Ptr = std::shared_ptr<AgentClientApp>;
 
-    static Ptr create();
+    static Ptr create(bool mobile = false);
     LFNode::Ptr start();
 
 private:
+    explicit AgentClientApp(bool mobile);
+
+    bool m_mobile = false;
     std::shared_ptr<class AgentClientPage> m_pageController;
 };
 

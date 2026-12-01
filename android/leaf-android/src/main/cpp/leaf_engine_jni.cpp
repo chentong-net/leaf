@@ -3,6 +3,7 @@
 #include <android/log.h>
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <vector>
@@ -374,6 +375,19 @@ Java_net_chentong_leaf_android_PluginDispatcher_nativeNotifyPluginResult(
     result.data = toStdString(env, data);
     result.error = toStdString(env, error);
     LFNativeSender::getInstance().resolve(result);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_net_chentong_leaf_android_LeafRenderer_nativeSetHomeDirectory(
+        JNIEnv* env,
+        jobject,
+        jstring path) {
+    const std::string home = toStdString(env, path);
+    if (!home.empty()) {
+        setenv("HOME", home.c_str(), 1);
+        const std::string kodaHome = home + "/project";
+        setenv("KODA_HOME_DIR", kodaHome.c_str(), 1);
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL

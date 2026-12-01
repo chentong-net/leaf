@@ -73,11 +73,15 @@ public class LeafRenderer implements GLSurfaceView.Renderer {
     private static final int LF_MOD_ALT = 1 << 2;
     private static final int LF_MOD_SUPER = 1 << 3;
 
-    public LeafRenderer(AssetManager assetManager, TextInputFocusListener listener,
-                        GLSurfaceView hostView) {
+    public LeafRenderer(
+            AssetManager assetManager,
+            String filesDirectory,
+            TextInputFocusListener listener,
+            GLSurfaceView hostView) {
         this.assetManager = assetManager;
         this.textInputFocusListener = listener;
         this.hostView = hostView;
+        nativeSetHomeDirectory(filesDirectory);
     }
 
     // --- Native 方法声明 ---
@@ -87,6 +91,7 @@ public class LeafRenderer implements GLSurfaceView.Renderer {
     }
 
     // 对应 engine_jni.cpp 中的 extern "C" 函数
+    private native void nativeSetHomeDirectory(String path);
     private native void nativeOnSurfaceCreated(AssetManager assetManager);
     private native void nativeOnSurfaceChanged(int width, int height, float density);
     private native void nativeOnDrawFrame();

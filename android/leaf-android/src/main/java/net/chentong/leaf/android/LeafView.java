@@ -45,7 +45,12 @@ public class LeafView extends GLSurfaceView implements LeafRenderer.TextInputFoc
         setEGLConfigChooser(8, 8, 8, 8, 24, 8);
 
         // 设置渲染器
-        renderer = new LeafRenderer(context.getAssets(), this, this);
+        renderer = new LeafRenderer(
+                context.getAssets(),
+                context.getFilesDir().getAbsolutePath(),
+                this,
+                this
+        );
         setRenderer(renderer);
 
         setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);

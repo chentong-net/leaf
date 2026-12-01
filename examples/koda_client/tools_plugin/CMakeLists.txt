@@ -4,6 +4,8 @@ endif()
 
 if (LEAF_PLATFORM_DEF STREQUAL "MACOS")
     add_subdirectory(macos)
+elseif (LEAF_PLATFORM_DEF STREQUAL "ANDROID")
+    add_subdirectory(android)
 else()
     message(FATAL_ERROR
             "tools-plugin has no ${LEAF_PLATFORM_DEF} implementation")

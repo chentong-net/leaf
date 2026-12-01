@@ -8,8 +8,13 @@
 
 namespace agent_client {
 
-AgentClientApp::Ptr AgentClientApp::create() {
-    return std::make_shared<AgentClientApp>();
+AgentClientApp::Ptr AgentClientApp::create(bool mobile) {
+    return std::shared_ptr<AgentClientApp>(
+            new AgentClientApp(mobile));
+}
+
+AgentClientApp::AgentClientApp(bool mobile)
+        : m_mobile(mobile) {
 }
 
 LFNode::Ptr AgentClientApp::start() {
@@ -23,7 +28,7 @@ LFNode::Ptr AgentClientApp::start() {
     if (server.requested && !server.started) {
         store->reportStartupError(server.error);
     }
-    m_pageController = AgentClientPage::create(store);
+    m_pageController = AgentClientPage::create(store, m_mobile);
 
     auto page = LFPage::create();
     page->setBackgroundColor(0xFFFFFFFF);

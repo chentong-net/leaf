@@ -48,3 +48,13 @@ target_link_libraries(leaf-application
         markdown-app
         agent-client
 )
+
+if (LEAF_PLATFORM_DEF STREQUAL "ANDROID")
+    target_compile_definitions(leaf-application PRIVATE
+            LEAF_PLATFORM_ANDROID=1
+    )
+elseif (LEAF_PLATFORM_DEF STREQUAL "MACOS")
+    target_compile_definitions(leaf-application PRIVATE
+            LEAF_PLATFORM_MACOS=1
+    )
+endif()
