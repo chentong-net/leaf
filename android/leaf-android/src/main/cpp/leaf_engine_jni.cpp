@@ -387,6 +387,7 @@ Java_net_chentong_leaf_android_LeafRenderer_nativeSetHomeDirectory(
         setenv("HOME", home.c_str(), 1);
         const std::string kodaHome = home + "/project";
         setenv("KODA_HOME_DIR", kodaHome.c_str(), 1);
+        setenv("KODA_WORKSPACE_LOCKED", "1", 1);
     }
 }
 
