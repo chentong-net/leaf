@@ -1,5 +1,7 @@
 #include "KodaServerBackground.h"
 
+#include "ToolsPlugin.h"
+#include "app.h"
 #include "koda_server.h"
 
 #include "httplib.h"
@@ -57,6 +59,13 @@ struct WorkerState {
 BackgroundState& backgroundState() {
     static BackgroundState state;
     return state;
+}
+
+void configure_server_tools(koda_server::KodaServer& server) {
+    tools_plugin::support_tools(
+            [&server](std::unique_ptr<koda::Tool> tool) {
+                server.config_tool(std::move(tool));
+            });
 }
 
 std::string trim(std::string_view value) {
@@ -347,7 +356,9 @@ bool startServerInBackground(std::string& error) {
     auto worker = std::make_shared<WorkerState>();
     try {
         std::thread([worker] {
-            worker->exitCode.store(koda_server::start(), std::memory_order_release);
+            worker->exitCode.store(
+                    koda_server::start(configure_server_tools),
+                    std::memory_order_release);
             worker->finished.store(true, std::memory_order_release);
         }).detach();
     } catch (const std::exception& exception) {

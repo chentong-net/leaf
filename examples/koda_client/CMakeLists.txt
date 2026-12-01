@@ -19,6 +19,8 @@ endif()
 
 find_package(Threads REQUIRED)
 
+add_subdirectory(tools_plugin tools_plugin_build)
+
 add_library(agent-client STATIC
         AgentClient.cpp
         model/AgentModels.cpp
@@ -58,5 +60,6 @@ target_link_libraries(agent-client
         markdown
         PRIVATE
         koda_server
+        tools-plugin
         Threads::Threads
 )
