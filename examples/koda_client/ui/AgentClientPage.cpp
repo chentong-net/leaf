@@ -1509,7 +1509,8 @@ void AgentClientPage::refreshInteractions() {
         m_taskExpanded = true;
         m_expandedDetailKeys.clear();
     }
-    if (!hasQuestions &&
+    if (!m_mobile &&
+        !hasQuestions &&
         (m_store->task() ||
          (session && !session->todos.empty())) &&
         m_store->currentSessionID().size() > 0) {
