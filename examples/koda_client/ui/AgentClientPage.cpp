@@ -859,7 +859,9 @@ LFNode::Ptr AgentClientPage::createSessionRow(const Session& session) {
     auto row = LFLinear::createHorizontal();
     row->matchParentWidth();
     row->setHeight(34.0f);
-    row->setPadding(LFLayoutEdge::Left, 34.0f);
+    row->setPadding(
+            LFLayoutEdge::Left,
+            m_mobile ? 12.0f : 34.0f);
     row->setPadding(LFLayoutEdge::Right, 10.0f);
     row->setGravity(LFAlignment::Start, LFAlignment::Center);
     row->setSpacing(6.0f);
@@ -2654,7 +2656,7 @@ void AgentClientPage::showMobileNavigation() {
     panel->addChild(header);
 
     auto heading = makeText(
-            "工作区与会话",
+            "会话",
             18.0f,
             theme::kText,
             LFFontWeight::SemiBold);
@@ -2707,12 +2709,19 @@ void AgentClientPage::showMobileNavigation() {
             });
     actions->addChild(settings);
 
-    if (m_store->workspaces().empty()) {
+    const Workspace* workspace = m_store->activeWorkspace();
+    if (!workspace) {
         panel->addChild(makeBlockText(
-                "还没有工作区，请在设置中添加。",
+                "当前工作区不可用。",
                 13.0f,
                 theme::kTextFaint));
     } else {
+        panel->addChild(makeBlockText(
+                "当前工作区\n" + workspace->directory,
+                11.5f,
+                theme::kTextFaint));
+
+        bool hasSessions = false;
         auto scroll = LFScrollView::createVertical();
         scroll->matchParentWidth();
         scroll->wrapContentHeight();
@@ -2724,8 +2733,18 @@ void AgentClientPage::showMobileNavigation() {
         content->wrapContentHeight();
         content->setSpacing(6.0f);
         scroll->addChild(content);
-        for (const Workspace& workspace : m_store->workspaces()) {
-            content->addChild(createWorkspaceRow(workspace));
+        for (const Session& session : m_store->sessions()) {
+            if (session.directory != workspace->directory) continue;
+            content->addChild(createSessionRow(session));
+            hasSessions = true;
+        }
+        if (hasSessions) {
+            panel->addChild(scroll);
+        } else {
+            panel->addChild(makeBlockText(
+                    "还没有会话。",
+                    13.0f,
+                    theme::kTextFaint));
         }
     }
 
