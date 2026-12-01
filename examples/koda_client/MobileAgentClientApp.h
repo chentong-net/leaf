@@ -1,5 +1,5 @@
-#ifndef AGENT_CLIENT_ANDROID_APP_H
-#define AGENT_CLIENT_ANDROID_APP_H
+#ifndef AGENT_CLIENT_MOBILE_APP_H
+#define AGENT_CLIENT_MOBILE_APP_H
 
 #include "LFEngine.h"
 
@@ -10,10 +10,10 @@ namespace agent_client {
 
 class AgentClientApp;
 
-class AndroidAgentClientApp
-        : public std::enable_shared_from_this<AndroidAgentClientApp> {
+class MobileAgentClientApp
+        : public std::enable_shared_from_this<MobileAgentClientApp> {
 public:
-    using Ptr = std::shared_ptr<AndroidAgentClientApp>;
+    using Ptr = std::shared_ptr<MobileAgentClientApp>;
 
     static Ptr create();
     LFNode::Ptr start();
@@ -34,4 +34,4 @@ private:
 
 } // namespace agent_client
 
-#endif // AGENT_CLIENT_ANDROID_APP_H
+#endif // AGENT_CLIENT_MOBILE_APP_H

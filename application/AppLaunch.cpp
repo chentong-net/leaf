@@ -1,7 +1,7 @@
 #include "LFAppLaunch.h"
 
 #if defined(LEAF_PLATFORM_ANDROID)
-#include "AndroidAgentClientApp.h"
+#include "MobileAgentClientApp.h"
 #elif defined(LEAF_PLATFORM_MACOS)
 #include "MacOSAgentClientApp.h"
 #else
@@ -10,7 +10,7 @@
 
 LFNode::Ptr createAppRoot() {
 #if defined(LEAF_PLATFORM_ANDROID)
-    static auto app = agent_client::AndroidAgentClientApp::create();
+    static auto app = agent_client::MobileAgentClientApp::create();
 #elif defined(LEAF_PLATFORM_MACOS)
     static auto app = agent_client::MacOSAgentClientApp::create();
 #else

@@ -23,7 +23,7 @@ add_subdirectory(tools_plugin tools_plugin_build)
 
 add_library(agent-client STATIC
         AgentClient.cpp
-        AndroidAgentClientApp.cpp
+        MobileAgentClientApp.cpp
         model/AgentModels.cpp
         model/JsonUtils.cpp
         network/HttplibNetworkClient.cpp

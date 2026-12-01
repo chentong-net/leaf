@@ -1,4 +1,4 @@
-#include "AndroidAgentClientApp.h"
+#include "MobileAgentClientApp.h"
 
 #include "AgentClient.h"
 #include "AgentTheme.h"
@@ -15,13 +15,13 @@
 
 namespace agent_client {
 
-AndroidAgentClientApp::Ptr AndroidAgentClientApp::create() {
-    auto app = std::make_shared<AndroidAgentClientApp>();
+MobileAgentClientApp::Ptr MobileAgentClientApp::create() {
+    auto app = std::make_shared<MobileAgentClientApp>();
     app->m_app = AgentClientApp::create(true);
     return app;
 }
 
-LFNode::Ptr AndroidAgentClientApp::createStatusPage(
+LFNode::Ptr MobileAgentClientApp::createStatusPage(
         const std::string& title,
         const std::string& detail,
         uint32_t detailColor) {
@@ -56,7 +56,7 @@ LFNode::Ptr AndroidAgentClientApp::createStatusPage(
     return page;
 }
 
-void AndroidAgentClientApp::showFailure(
+void MobileAgentClientApp::showFailure(
         const std::string& title,
         const std::string& detail) {
     LFEngine::getInstance().setRoot(
@@ -66,7 +66,7 @@ void AndroidAgentClientApp::showFailure(
                     theme::kDanger));
 }
 
-LFNode::Ptr AndroidAgentClientApp::start() {
+LFNode::Ptr MobileAgentClientApp::start() {
     if (m_started && m_loadingPage) {
         return m_loadingPage;
     }
@@ -76,7 +76,7 @@ LFNode::Ptr AndroidAgentClientApp::start() {
             "正在准备应用目录…",
             theme::kTextFaint);
 
-    std::weak_ptr<AndroidAgentClientApp> weak = weak_from_this();
+    std::weak_ptr<MobileAgentClientApp> weak = weak_from_this();
     LFPathProvider::getApplicationSupportPath(
             [weak](const LFPathProviderResult& result) {
                 auto self = weak.lock();
