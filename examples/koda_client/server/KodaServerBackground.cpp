@@ -236,6 +236,14 @@ bool portAvailable(int port) {
     const int socketFD = ::socket(AF_INET, SOCK_STREAM, 0);
     if (socketFD < 0) return false;
 
+    int reuse = 1;
+    (void)::setsockopt(
+            socketFD,
+            SOL_SOCKET,
+            SO_REUSEADDR,
+            &reuse,
+            sizeof(reuse));
+
     sockaddr_in address{};
     address.sin_family = AF_INET;
     address.sin_port = htons(static_cast<uint16_t>(port));
