@@ -1400,7 +1400,7 @@ LFNode::Ptr AgentClientPage::createToolCard(
             12.5f,
             theme::kText,
             LFFontWeight::SemiBold);
-    name->setFlexShrink(1.0f);
+    name->setFlexShrink(0.0f);
     name->setMaxLines(1);
     header->addChild(name);
 
