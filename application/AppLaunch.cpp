@@ -8,7 +8,8 @@
 #include "AgentClient.h"
 #endif
 
-void initializeAppFromCommandLine(int argc, char** argv) {
+#if defined(LEAF_APP_IMPLEMENTS_CMD_ARGS)
+void cmdArgs(int argc, char** argv) {
 #if defined(LEAF_PLATFORM_MACOS)
     agent_client::MacOSAgentClientApp::initializeFromCommandLine(argc, argv);
 #else
@@ -16,6 +17,7 @@ void initializeAppFromCommandLine(int argc, char** argv) {
     (void)argv;
 #endif
 }
+#endif
 
 LFNode::Ptr createAppRoot() {
 #if defined(LEAF_PLATFORM_ANDROID)

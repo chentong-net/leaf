@@ -228,7 +228,7 @@ void charCallback(GLFWwindow* window, unsigned int codepoint) {
 } // namespace
 
 int main(int argc, char** argv) {
-    initializeAppFromCommandLine(argc, argv);
+    cmdArgs(argc, argv);
 
     g_assetsRootDir = getExecutableDir() / "assets";
     if (!std::filesystem::exists(g_assetsRootDir)) {
