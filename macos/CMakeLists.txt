@@ -35,9 +35,6 @@ include_directories(
 add_executable(leaf-macos
         main.cpp
 )
-target_include_directories(leaf-macos PRIVATE
-        ${APPLICATION_DIR}/../examples/koda_client/server
-)
 
 target_link_libraries(leaf-macos PRIVATE
         glfw

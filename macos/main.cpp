@@ -1,7 +1,6 @@
 #include "LFAppLaunch.h"
 #include "LFClipboard.h"
 #include "LFEngine.h"
-#include "KodaServerBackground.h"
 #include "render/nanovg/LFNanoVGRenderer.h"
 #include "text/LFFont.h"
 
@@ -32,13 +31,6 @@ constexpr double kIdlePollInterval = 0.05;
 
 void requestStop(int) {
     g_stopRequested = 1;
-}
-
-bool hasArgument(int argc, char** argv, const char* expected) {
-    for (int index = 1; index < argc; ++index) {
-        if (std::string(argv[index]) == expected) return true;
-    }
-    return false;
 }
 
 std::filesystem::path getExecutableDir() {
@@ -236,10 +228,7 @@ void charCallback(GLFWwindow* window, unsigned int codepoint) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (hasArgument(argc, argv, "--server")) {
-        std::string error;
-        (void)agent_client::startServerInBackground(error);
-    }
+    initializeAppFromCommandLine(argc, argv);
 
     g_assetsRootDir = getExecutableDir() / "assets";
     if (!std::filesystem::exists(g_assetsRootDir)) {

@@ -12,6 +12,7 @@ public:
     using Ptr = std::shared_ptr<AgentClientApp>;
 
     static Ptr create(bool mobile = false);
+    static void initializeFromCommandLine(int argc, char** argv);
     LFNode::Ptr start();
 
 private:

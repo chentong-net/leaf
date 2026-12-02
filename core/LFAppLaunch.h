@@ -7,6 +7,7 @@
 
 #include "view/base/LFNode.h"
 
+void initializeAppFromCommandLine(int argc, char** argv);
 LFNode::Ptr createAppRoot();
 
 #endif // LEAF_LFAPPLAUNCH_H
