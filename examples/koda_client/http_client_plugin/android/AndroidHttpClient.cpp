@@ -499,18 +499,21 @@ public:
             }
             received += chunk_size;
             if (!on_body) continue;
+            bool keep_reading = true;
             try {
-                if (!on_body(std::string_view(
+                keep_reading = on_body(std::string_view(
                         reinterpret_cast<const char*>(buffer.data()),
-                        chunk_size))) {
-                    call_java_cancel(handle);
-                    env->DeleteLocalRef(java_buffer);
-                    throw koda::HttpClientError(
-                            koda::HttpClientErrorKind::cancelled,
-                            "HTTP 请求已取消");
-                }
+                        chunk_size));
             } catch (...) {
                 callback_error = std::current_exception();
+                call_java_cancel(handle);
+                break;
+            }
+            if (!keep_reading) {
+                callback_error = std::make_exception_ptr(
+                        koda::HttpClientError(
+                                koda::HttpClientErrorKind::cancelled,
+                                "HTTP 请求已取消"));
                 call_java_cancel(handle);
                 break;
             }
