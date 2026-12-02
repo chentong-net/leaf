@@ -7,6 +7,9 @@
 
 #include "view/base/LFNode.h"
 
+#if defined(__APPLE__)
+__attribute__((weak, noinline))
+#endif
 inline void cmdArgs(int, char**) {
 }
 LFNode::Ptr createAppRoot();

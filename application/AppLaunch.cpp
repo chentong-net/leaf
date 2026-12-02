@@ -1,4 +1,4 @@
-#include "LFAppLaunch.h"
+#include "view/base/LFNode.h"
 
 #if defined(LEAF_PLATFORM_ANDROID)
 #include "MobileAgentClientApp.h"
@@ -6,6 +6,12 @@
 #include "MacOSAgentClientApp.h"
 #else
 #include "AgentClient.h"
+#endif
+
+#if defined(LEAF_PLATFORM_MACOS)
+void cmdArgs(int argc, char** argv) {
+    agent_client::MacOSAgentClientApp::initializeFromCommandLine(argc, argv);
+}
 #endif
 
 LFNode::Ptr createAppRoot() {

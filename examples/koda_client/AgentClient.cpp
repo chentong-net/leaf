@@ -5,6 +5,20 @@
 #include "KodaServerBackground.h"
 
 #include <string>
+#include <string_view>
+
+namespace {
+
+bool hasArgument(int argc, char** argv, const char* expected) {
+    for (int index = 1; index < argc; ++index) {
+        if (argv[index] && std::string_view(argv[index]) == expected) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
 
 namespace agent_client {
 
@@ -15,6 +29,12 @@ AgentClientApp::Ptr AgentClientApp::create(bool mobile) {
 
 AgentClientApp::AgentClientApp(bool mobile)
         : m_mobile(mobile) {
+}
+
+void AgentClientApp::initializeFromCommandLine(int argc, char** argv) {
+    if (!hasArgument(argc, argv, "--server")) return;
+    std::string error;
+    (void)startServerInBackground(error);
 }
 
 LFNode::Ptr AgentClientApp::start() {
