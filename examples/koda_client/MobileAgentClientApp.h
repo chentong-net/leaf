@@ -28,8 +28,7 @@ private:
             const std::string& detail);
 
     std::shared_ptr<AgentClientApp> m_app;
-    LFNode::Ptr m_loadingPage;
-    bool m_started = false;
+    LFNode::Ptr m_root;
 };
 
 } // namespace agent_client

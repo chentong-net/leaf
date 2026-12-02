@@ -59,19 +59,17 @@ LFNode::Ptr MobileAgentClientApp::createStatusPage(
 void MobileAgentClientApp::showFailure(
         const std::string& title,
         const std::string& detail) {
-    LFEngine::getInstance().setRoot(
-            createStatusPage(
-                    title,
-                    detail,
-                    theme::kDanger));
+    m_root = createStatusPage(
+            title,
+            detail,
+            theme::kDanger);
+    LFEngine::getInstance().setRoot(m_root);
 }
 
 LFNode::Ptr MobileAgentClientApp::start() {
-    if (m_started && m_loadingPage) {
-        return m_loadingPage;
-    }
-    m_started = true;
-    m_loadingPage = createStatusPage(
+    if (m_root) return m_root;
+
+    m_root = createStatusPage(
             "Koda",
             "正在准备应用目录…",
             theme::kTextFaint);
@@ -106,6 +104,7 @@ LFNode::Ptr MobileAgentClientApp::start() {
                             if (!app) return;
                             auto root = app->m_app->start();
                             if (root) {
+                                app->m_root = root;
                                 LFEngine::getInstance().setRoot(root);
                             }
                         });
@@ -116,7 +115,7 @@ LFNode::Ptr MobileAgentClientApp::start() {
                             exception.what());
                 }
             });
-    return m_loadingPage;
+    return m_root;
 }
 
 } // namespace agent_client
