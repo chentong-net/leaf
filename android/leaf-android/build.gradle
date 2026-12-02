@@ -43,5 +43,4 @@ android {
 
 dependencies {
     implementation project(':leaf-plugin')
-    implementation project(':http-client-plugin')
 }
