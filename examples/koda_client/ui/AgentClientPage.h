@@ -26,6 +26,21 @@ private:
             std::shared_ptr<AgentClientStore> store,
             bool mobile);
 
+    struct PartViewState {
+        std::string key;
+        std::string type;
+        LFNode::Ptr view;
+        std::weak_ptr<LFText> reasoningBody;
+    };
+
+    struct MessageViewState {
+        LFNode::Ptr root;
+        bool assistant = false;
+        std::vector<PartViewState> parts;
+        std::shared_ptr<LFText> errorView;
+        std::shared_ptr<LFText> generatingView;
+    };
+
     void build();
     void handleStoreChanged(ChangeFlags changes);
     void scheduleSidebarRefresh();
@@ -49,16 +64,24 @@ private:
 
     LFNode::Ptr createWorkspaceRow(const Workspace& workspace);
     LFNode::Ptr createSessionRow(const Session& session);
-    LFNode::Ptr createMessageView(const Message& message);
-    LFNode::Ptr createAssistantPart(
+    MessageViewState createMessageViewState(const Message& message);
+    void updateMessageViewState(
+            MessageViewState& state,
+            const Message& message);
+    PartViewState createAssistantPartState(
             const Part& part,
             const std::string& key);
+    LFNode::Ptr createAssistantPart(
+            const Part& part,
+            const std::string& key,
+            std::weak_ptr<LFText>* reasoningBody = nullptr);
     LFNode::Ptr createToolCard(
             const Part& part,
             const std::string& key);
     LFNode::Ptr createReasoningCard(
             const Part& part,
-            const std::string& key);
+            const std::string& key,
+            std::weak_ptr<LFText>* reasoningBody = nullptr);
     LFNode::Ptr createPermissionCard(const PermissionRequest& request);
     LFNode::Ptr createQuestionCard(const QuestionRequest& request);
     LFNode::Ptr createTaskCard();
@@ -86,7 +109,7 @@ private:
     std::shared_ptr<LFTextArea> m_input;
     std::shared_ptr<LFButton> m_sendButton;
     std::shared_ptr<LFButton> m_stopButton;
-    std::unordered_map<std::string, LFNode::Ptr> m_messageViews;
+    std::unordered_map<std::string, MessageViewState> m_messageViews;
     std::vector<std::string> m_renderedMessageIDs;
     std::string m_messageViewSessionID;
     double m_lastThreadRefreshTime = 0.0;

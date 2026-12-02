@@ -1087,17 +1087,16 @@ void AgentClientPage::refreshThread() {
 
     for (const Message& message : m_store->messages()) {
         auto existing = m_messageViews.find(message.id);
-        const bool changed =
-                rebuildAll ||
-                existing == m_messageViews.end() ||
-                dirtyMessageIDs.find(message.id) != dirtyMessageIDs.end();
-        if (changed) {
-            existing = m_messageViews.insert_or_assign(
+        if (existing == m_messageViews.end()) {
+            existing = m_messageViews.emplace(
                     message.id,
-                    createMessageView(message)).first;
+                    createMessageViewState(message)).first;
+        } else if (
+                dirtyMessageIDs.find(message.id) != dirtyMessageIDs.end()) {
+            updateMessageViewState(existing->second, message);
         }
         messageIDs.push_back(message.id);
-        messageViews.push_back(existing->second);
+        messageViews.push_back(existing->second.root);
     }
 
     const std::unordered_set<std::string> activeMessageIDs(
@@ -1145,7 +1144,9 @@ void AgentClientPage::clearMessageViews() {
     m_messageViewSessionID.clear();
 }
 
-LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {
+AgentClientPage::MessageViewState AgentClientPage::createMessageViewState(
+        const Message& message) {
+    MessageViewState state;
     if (message.role == "user") {
         auto row = LFLinear::createHorizontal();
         row->matchParentWidth();
@@ -1190,71 +1191,180 @@ LFNode::Ptr AgentClientPage::createMessageView(const Message& message) {
                         theme::kTextDim));
             }
         }
-        return row;
+        state.root = row;
+        return state;
     }
 
     if (message.role != "assistant") {
         auto hidden = LFBox::create();
         hidden->setDisplay(LFDisplay::None);
-        return hidden;
+        state.root = hidden;
+        return state;
     }
 
+    state.assistant = true;
     auto messageView = LFLinear::createVertical();
     messageView->matchParentWidth();
     messageView->wrapContentHeight();
     messageView->setSpacing(kAssistantPartSpacing);
     messageView->setMargin(LFLayoutEdge::Bottom, 18.0f);
+    state.root = messageView;
 
     for (size_t index = 0; index < message.parts.size(); ++index) {
         const Part& part = message.parts[index];
-        auto partView = createAssistantPart(
+        auto partState = createAssistantPartState(
                 message.parts[index],
                 message.id + ":" + std::to_string(index));
+        messageView->addChild(partState.view);
+        state.parts.push_back(std::move(partState));
         if (part.type == "text" && !part.text.empty()) {
             if (index > 0) {
-                partView->setMargin(
+                state.parts.back().view->setMargin(
                         LFLayoutEdge::Top,
                         -kMarkdownTopOpticalInset);
             }
             if (index + 1 < message.parts.size()) {
-                partView->setMargin(
+                state.parts.back().view->setMargin(
                         LFLayoutEdge::Bottom,
                         -kMarkdownBottomOpticalInset);
             }
         }
-        messageView->addChild(partView);
     }
-    if (message.parts.empty() && !message.error.empty()) {
-        messageView->addChild(makeBlockText(
+    if (!message.error.empty()) {
+        state.errorView = makeBlockText(
                 message.error,
                 13.0f,
-                theme::kDanger));
-    }
-    if (!message.error.empty() && !message.parts.empty()) {
-        messageView->addChild(makeBlockText(
-                message.error,
-                13.0f,
-                theme::kDanger));
+                theme::kDanger);
+        messageView->addChild(state.errorView);
     }
     if (!message.completedAt && m_store->running()) {
-        messageView->addChild(makeBlockText(
+        state.generatingView = makeBlockText(
                 "正在生成…",
                 11.5f,
-                theme::kTextFaint));
+                theme::kTextFaint);
+        messageView->addChild(state.generatingView);
     }
-    return messageView;
+    return state;
+}
+
+AgentClientPage::PartViewState AgentClientPage::createAssistantPartState(
+        const Part& part,
+        const std::string& key) {
+    PartViewState state;
+    state.key = key;
+    state.type = part.type;
+    state.view = createAssistantPart(part, key, &state.reasoningBody);
+    return state;
+}
+
+void AgentClientPage::updateMessageViewState(
+        MessageViewState& state,
+        const Message& message) {
+    if (!state.assistant || message.role != "assistant") {
+        state = createMessageViewState(message);
+        return;
+    }
+
+    auto messageView = std::static_pointer_cast<LFLinear>(state.root);
+    std::vector<PartViewState> previousParts = std::move(state.parts);
+    std::vector<PartViewState> nextParts;
+    nextParts.reserve(message.parts.size());
+
+    for (size_t index = 0; index < message.parts.size(); ++index) {
+        const Part& part = message.parts[index];
+        const std::string key =
+                message.id + ":" + std::to_string(index);
+        PartViewState existing;
+        bool reusable = index < previousParts.size() &&
+                previousParts[index].key == key &&
+                previousParts[index].type == part.type;
+
+        if (reusable && part.type == "reasoning") {
+            if (auto body = previousParts[index].reasoningBody.lock()) {
+                body->setText(part.text);
+                nextParts.push_back(previousParts[index]);
+                continue;
+            }
+            reusable = false;
+        }
+
+        if (index < previousParts.size()) {
+            messageView->removeChild(previousParts[index].view);
+        }
+        existing = createAssistantPartState(part, key);
+        messageView->insertChild(
+                existing.view,
+                static_cast<uint32_t>(index));
+        nextParts.push_back(std::move(existing));
+    }
+
+    for (size_t index = message.parts.size();
+         index < previousParts.size();
+         ++index) {
+        messageView->removeChild(previousParts[index].view);
+    }
+    state.parts = std::move(nextParts);
+
+    const bool needsError = !message.error.empty();
+    if (needsError) {
+        if (!state.errorView) {
+            state.errorView = makeBlockText(
+                    message.error,
+                    13.0f,
+                    theme::kDanger);
+            messageView->insertChild(
+                    state.errorView,
+                    static_cast<uint32_t>(state.parts.size()));
+        } else {
+            state.errorView->setText(message.error);
+        }
+    } else if (state.errorView) {
+        messageView->removeChild(state.errorView);
+        state.errorView.reset();
+    }
+
+    const bool needsGenerating =
+            !message.completedAt && m_store->running();
+    if (needsGenerating) {
+        if (!state.generatingView) {
+            state.generatingView = makeBlockText(
+                    "正在生成…",
+                    11.5f,
+                    theme::kTextFaint);
+            messageView->addChild(state.generatingView);
+        }
+    } else if (state.generatingView) {
+        messageView->removeChild(state.generatingView);
+        state.generatingView.reset();
+    }
+
+    for (size_t index = 0; index < state.parts.size(); ++index) {
+        const Part& part = message.parts[index];
+        auto& view = state.parts[index].view;
+        if (part.type == "text" && !part.text.empty()) {
+            view->setMargin(
+                    LFLayoutEdge::Top,
+                    index > 0 ? -kMarkdownTopOpticalInset : NAN);
+            view->setMargin(
+                    LFLayoutEdge::Bottom,
+                    index + 1 < message.parts.size()
+                            ? -kMarkdownBottomOpticalInset
+                            : NAN);
+        }
+    }
 }
 
 LFNode::Ptr AgentClientPage::createAssistantPart(
         const Part& part,
-        const std::string& key) {
+        const std::string& key,
+        std::weak_ptr<LFText>* reasoningBody) {
     if (part.type == "text") {
         return part.text.empty()
                 ? LFBox::create()
                 : createMarkdown(part.text);
     }
     if (part.type == "reasoning") {
-        return createReasoningCard(part, key);
+        return createReasoningCard(part, key, reasoningBody);
     }
     if (part.type == "tool") {
         return createToolCard(part, key);
@@ -1275,7 +1385,8 @@ LFNode::Ptr AgentClientPage::createAssistantPart(
 
 LFNode::Ptr AgentClientPage::createReasoningCard(
         const Part& part,
-        const std::string& key) {
+        const std::string& key,
+        std::weak_ptr<LFText>* reasoningBody) {
     auto card = LFLinear::createVertical();
     card->matchParentWidth();
     card->wrapContentHeight();
@@ -1320,6 +1431,7 @@ LFNode::Ptr AgentClientPage::createReasoningCard(
             part.text,
             12.5f,
             theme::kTextDim);
+    if (reasoningBody) *reasoningBody = body;
     body->setPadding(LFLayoutEdge::Horizontal, 10.0f);
     body->setPadding(
             LFLayoutEdge::Bottom,
