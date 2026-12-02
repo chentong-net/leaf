@@ -16,7 +16,6 @@ set(LEAF_CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../core)
 set(APPLICATION_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../application)
 set(DEPS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../third_party)
 set(GLFW_DIR ${DEPS_DIR}/glfw)
-set(KODA_SERVER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../examples/koda_server)
 
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -26,9 +25,6 @@ add_subdirectory(${GLFW_DIR} glfw_build)
 set(LEAF_PLATFORM_DEF "MACOS")
 set(LEAF_USE_GL3 ON)
 add_subdirectory(${LEAF_CORE_DIR} leaf_core_build)
-set(KODA_SERVER_ARTIFACT STATIC CACHE STRING
-        "Koda Server artifact type: EXECUTABLE, STATIC, or SHARED" FORCE)
-add_subdirectory(${KODA_SERVER_DIR} koda_server_build)
 add_subdirectory(${APPLICATION_DIR} application_build)
 
 include_directories(

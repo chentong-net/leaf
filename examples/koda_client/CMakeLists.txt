@@ -6,10 +6,6 @@ if (NOT TARGET markdown)
     message(FATAL_ERROR "agent-client requires markdown target")
 endif()
 
-if (NOT TARGET koda_server)
-    message(FATAL_ERROR "agent-client requires koda_server target")
-endif()
-
 set(AGENT_CLIENT_HTTPLIB_DIR
         ${CMAKE_CURRENT_SOURCE_DIR}/../koda_server/third_party/cpp-httplib)
 if (NOT EXISTS "${AGENT_CLIENT_HTTPLIB_DIR}/httplib.h")
@@ -19,6 +15,12 @@ endif()
 
 find_package(Threads REQUIRED)
 
+set(KODA_SERVER_ARTIFACT STATIC CACHE STRING
+        "Koda Server artifact type: EXECUTABLE, STATIC, or SHARED" FORCE)
+add_subdirectory(
+        ${CMAKE_CURRENT_SOURCE_DIR}/../koda_server
+        ${CMAKE_BINARY_DIR}/koda_server_build
+)
 add_subdirectory(tools_plugin tools_plugin_build)
 add_subdirectory(http_client_plugin http_client_plugin_build)
 
@@ -47,11 +49,11 @@ target_include_directories(agent-client
         ${CMAKE_CURRENT_SOURCE_DIR}/api
         ${CMAKE_CURRENT_SOURCE_DIR}/model
         ${CMAKE_CURRENT_SOURCE_DIR}/network
-        ${CMAKE_CURRENT_SOURCE_DIR}/server
         ${CMAKE_CURRENT_SOURCE_DIR}/transport
         ${CMAKE_CURRENT_SOURCE_DIR}/state
         ${CMAKE_CURRENT_SOURCE_DIR}/ui
         PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/server
         ${AGENT_CLIENT_HTTPLIB_DIR}
         ${CMAKE_BINARY_DIR}/third_party/openssl/install/include
 )
