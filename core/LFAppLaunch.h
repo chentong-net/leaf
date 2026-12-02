@@ -7,12 +7,8 @@
 
 #include "view/base/LFNode.h"
 
-#if defined(LEAF_APP_IMPLEMENTS_CMD_ARGS)
-void cmdArgs(int argc, char** argv);
-#else
 inline void cmdArgs(int, char**) {
 }
-#endif
 LFNode::Ptr createAppRoot();
 
 #endif // LEAF_LFAPPLAUNCH_H

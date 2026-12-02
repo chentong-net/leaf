@@ -49,12 +49,6 @@ target_link_libraries(leaf-application
         agent-client
 )
 
-if (LEAF_PLATFORM_DEF STREQUAL "MACOS")
-    target_compile_definitions(leaf-application PUBLIC
-            LEAF_APP_IMPLEMENTS_CMD_ARGS=1
-    )
-endif()
-
 if (LEAF_PLATFORM_DEF STREQUAL "ANDROID")
     target_compile_definitions(leaf-application PRIVATE
             LEAF_PLATFORM_ANDROID=1
