@@ -20,6 +20,7 @@ endif()
 find_package(Threads REQUIRED)
 
 add_subdirectory(tools_plugin tools_plugin_build)
+add_subdirectory(http_client_plugin http_client_plugin_build)
 
 add_library(agent-client STATIC
         AgentClient.cpp
@@ -63,5 +64,6 @@ target_link_libraries(agent-client
         koda_server
         path-provider
         tools-plugin
+        http-client-plugin
         Threads::Threads
 )

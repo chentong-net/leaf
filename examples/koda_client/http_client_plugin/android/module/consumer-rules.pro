@@ -1,0 +1,1 @@
+-keep class net.chentong.leaf.android.plugin.httpclient.AndroidHttpClientBridge { *; }

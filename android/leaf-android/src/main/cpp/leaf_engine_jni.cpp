@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "LFEngine.h"
+#include "AndroidHttpClientJni.h"
 #include "plugin/LFNativeSender.h"
 
 static float g_density = 1.0f;
@@ -607,6 +608,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* reserved) {
         return JNI_ERR;
     }
     initPluginBridge(env);
+    http_client_plugin::initialize_android_http_client(env);
     return JNI_VERSION_1_6;
 }
 
@@ -632,4 +634,5 @@ extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* vm, void* reserved) {
         }
         g_textInputCursorMethod = nullptr;
     }
+    http_client_plugin::shutdown_android_http_client(env);
 }

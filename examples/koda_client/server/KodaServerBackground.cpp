@@ -1,5 +1,6 @@
 #include "KodaServerBackground.h"
 
+#include "HttpClientPlugin.h"
 #include "ToolsPlugin.h"
 #include "app.h"
 #include "koda_server.h"
@@ -364,8 +365,13 @@ bool startServerInBackground(std::string& error) {
     auto worker = std::make_shared<WorkerState>();
     try {
         std::thread([worker] {
+            koda::CoreOptions options;
+            options.http_client_factory =
+                    http_client_plugin::support_http_client();
             worker->exitCode.store(
-                    koda_server::start(configure_server_tools),
+                    koda_server::start(
+                            configure_server_tools,
+                            std::move(options)),
                     std::memory_order_release);
             worker->finished.store(true, std::memory_order_release);
         }).detach();
