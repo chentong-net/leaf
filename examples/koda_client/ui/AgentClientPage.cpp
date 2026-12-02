@@ -1328,7 +1328,10 @@ LFNode::Ptr AgentClientPage::createReasoningCard(
     body->setDisplay(expanded ? LFDisplay::Flex : LFDisplay::None);
     card->addChild(body);
 
-    auto updateOpticalSpacing = [card](bool expandedValue) {
+    std::weak_ptr<LFLinear> weakCard = card;
+    auto updateOpticalSpacing = [weakCard](bool expandedValue) {
+        auto card = weakCard.lock();
+        if (!card) return;
         const float bottomInset = expandedValue
                 ? kReasoningExpandedBottomPadding
                 : (kReasoningHeaderHeight - kReasoningAccentHeight) * 0.5f;
@@ -1336,17 +1339,20 @@ LFNode::Ptr AgentClientPage::createReasoningCard(
     };
     updateOpticalSpacing(expanded);
 
+    std::weak_ptr<LFNode> weakBody = body;
     std::weak_ptr<LFButton> weakToggle = toggle;
     toggle->setOnClick(
             [weak = weak_from_this(),
              key,
-             body,
+             weakBody,
              weakToggle,
              updateOpticalSpacing](LFButton*) {
                 auto self = weak.lock();
                 if (!self) return;
                 auto toggle = weakToggle.lock();
                 if (!toggle) return;
+                auto body = weakBody.lock();
+                if (!body) return;
                 const bool next = self->m_expandedDetailKeys.find(key) ==
                         self->m_expandedDetailKeys.end();
                 if (next) {
