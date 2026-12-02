@@ -72,6 +72,12 @@ set(LEAF_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/LFEngine.cpp
 )
 
+if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "Android")
+    list(APPEND LEAF_CORE_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/plugin/LFJniLifecycle.cpp
+    )
+endif()
+
 if(LEAF_USE_GL3)
     list(APPEND LEAF_CORE_SOURCES
             ${GLAD_DIR}/glad.c

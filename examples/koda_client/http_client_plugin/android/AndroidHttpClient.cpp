@@ -1,5 +1,5 @@
-#include "AndroidHttpClientJni.h"
 #include "HttpClientPlugin.h"
+#include "plugin/LFJniLifecycle.h"
 
 #include <algorithm>
 #include <atomic>
@@ -532,21 +532,21 @@ private:
 
 namespace http_client_plugin {
 
-bool initialize_android_http_client(JNIEnv* env) {
-    if (!env) return false;
+void initializeAndroidHttpClient(JNIEnv* env) {
+    if (!env) return;
     std::lock_guard<std::mutex> lock(bridge_mutex());
     AndroidHttpBridge& state = bridge();
-    if (state.bridge_class) return true;
+    if (state.bridge_class) return;
 
     JavaVM* vm = nullptr;
-    if (env->GetJavaVM(&vm) != JNI_OK || !vm) return false;
+    if (env->GetJavaVM(&vm) != JNI_OK || !vm) return;
 
     jclass local_class = env->FindClass(
             "net/chentong/leaf/android/plugin/httpclient/"
             "AndroidHttpClientBridge");
     if (!local_class) {
         clear_java_exception(env);
-        return false;
+        return;
     }
 
     jmethodID open = env->GetStaticMethodID(
@@ -573,7 +573,7 @@ bool initialize_android_http_client(JNIEnv* env) {
         !error_kind || !error_message || !cancel || !close) {
         clear_java_exception(env);
         env->DeleteLocalRef(local_class);
-        return false;
+        return;
     }
 
     state.vm = vm;
@@ -588,10 +588,9 @@ bool initialize_android_http_client(JNIEnv* env) {
     state.cancel = cancel;
     state.close = close;
     env->DeleteLocalRef(local_class);
-    return state.bridge_class != nullptr;
 }
 
-void shutdown_android_http_client(JNIEnv* env) {
+void shutdownAndroidHttpClient(JNIEnv* env) {
     std::lock_guard<std::mutex> lock(bridge_mutex());
     AndroidHttpBridge& state = bridge();
     if (env && state.bridge_class) {
@@ -607,3 +606,17 @@ koda::HttpClientFactory support_http_client() {
 }
 
 }  // namespace http_client_plugin
+
+namespace {
+
+struct AndroidHttpClientLifecycleRegistration {
+    AndroidHttpClientLifecycleRegistration() {
+        LFJniLifecycle::registerHandlers(
+                http_client_plugin::initializeAndroidHttpClient,
+                http_client_plugin::shutdownAndroidHttpClient);
+    }
+};
+
+AndroidHttpClientLifecycleRegistration androidHttpClientLifecycleRegistration;
+
+} // namespace

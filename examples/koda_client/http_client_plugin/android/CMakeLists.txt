@@ -12,6 +12,7 @@ target_include_directories(http-client-plugin
 target_link_libraries(http-client-plugin
         PUBLIC
         koda_core
+        leaf-core
 )
 
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")

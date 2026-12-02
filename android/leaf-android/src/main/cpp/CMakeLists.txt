@@ -8,8 +8,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(LEAF_CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../core)
 set(APPLICATION_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../application)
-set(KODA_CLIENT_HTTP_CLIENT_PLUGIN_DIR
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../examples/koda_client/http_client_plugin)
 
 set(LEAF_PLATFORM_DEF "ANDROID")
 add_subdirectory(${LEAF_CORE_DIR} leaf_core_build)
@@ -17,7 +15,6 @@ add_subdirectory(${APPLICATION_DIR} application_build)
 
 include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${KODA_CLIENT_HTTP_CLIENT_PLUGIN_DIR}
 )
 
 add_library(${CMAKE_PROJECT_NAME} SHARED
