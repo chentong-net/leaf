@@ -10,7 +10,8 @@
 #include <fstream>
 #include <sstream>
 
-#if defined(__ANDROID__) || defined(__APPLE__) || defined(__linux__) || defined(__OHOS__)
+#if defined(LEAF_PLATFORM_ANDROID) || defined(LEAF_PLATFORM_MACOS) || \
+    defined(LEAF_PLATFORM_IOS) || defined(LEAF_PLATFORM_OHOS)
 #include <unistd.h>
 #endif
 
@@ -216,13 +217,14 @@ void LFFilePicker::readFile(const LFFileInfo& file, const LFFileReadOptions& opt
                 return;
             }
 
-#if defined(__ANDROID__) || defined(__APPLE__) || defined(__linux__) || defined(__OHOS__)
+#if defined(LEAF_PLATFORM_ANDROID) || defined(LEAF_PLATFORM_MACOS) || \
+    defined(LEAF_PLATFORM_IOS) || defined(LEAF_PLATFORM_OHOS)
             LFFileReadResult result;
             const size_t length = options.length == 0 ? (256 * 1024) : options.length;
             result.bytes.resize(length);
             const off_t offset = static_cast<off_t>(options.offset);
             const ssize_t bytesRead = pread(fd, result.bytes.data(), length, offset);
-#if !defined(__OHOS__)
+#if !defined(LEAF_PLATFORM_OHOS)
             close(fd);
 #else
             // HarmonyOS keeps ownership in the ArkTS File wrapper so its

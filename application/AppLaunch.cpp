@@ -1,6 +1,6 @@
 #include "view/base/LFNode.h"
 
-#if defined(LEAF_PLATFORM_ANDROID)
+#if defined(LEAF_PLATFORM_ANDROID) || defined(LEAF_PLATFORM_IOS)
 #include "MobileAgentClientApp.h"
 #elif defined(LEAF_PLATFORM_MACOS)
 #include "MacOSAgentClientApp.h"
@@ -15,7 +15,7 @@ void cmdArgs(int argc, char** argv) {
 #endif
 
 LFNode::Ptr createAppRoot() {
-#if defined(LEAF_PLATFORM_ANDROID)
+#if defined(LEAF_PLATFORM_ANDROID) || defined(LEAF_PLATFORM_IOS)
     static auto app = agent_client::MobileAgentClientApp::create();
 #elif defined(LEAF_PLATFORM_MACOS)
     static auto app = agent_client::MacOSAgentClientApp::create();

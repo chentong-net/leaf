@@ -13,7 +13,7 @@
 #include <limits>
 #include <sstream>
 
-#if defined(_WIN32)
+#if defined(LEAF_PLATFORM_WINDOWS)
 #include <windows.h>
 #endif
 
@@ -70,7 +70,7 @@ bool writeTextFile(const std::string& path, const std::string& content) {
         return false;
     }
 
-#if defined(_WIN32)
+#if defined(LEAF_PLATFORM_WINDOWS)
     const bool replaced = MoveFileExW(
             temporaryPath.wstring().c_str(),
             targetPath.wstring().c_str(),

@@ -15,7 +15,7 @@
 #include <limits>
 #include <sstream>
 
-#if defined(_WIN32)
+#if defined(LEAF_PLATFORM_WINDOWS)
 #include <windows.h>
 #endif
 
@@ -63,7 +63,7 @@ bool isValidUtf8(const std::string& text) {
     return true;
 }
 
-#if defined(_WIN32)
+#if defined(LEAF_PLATFORM_WINDOWS)
 std::string convertAcpToUtf8(const std::string& text) {
     if (text.empty()) return "";
 
@@ -127,7 +127,7 @@ std::string convertAcpToUtf8(const std::string& text) {
 std::string normalizeUtf8(const std::string& text) {
     if (text.empty()) return text;
     if (isValidUtf8(text)) return text;
-#if defined(_WIN32)
+#if defined(LEAF_PLATFORM_WINDOWS)
     return convertAcpToUtf8(text);
 #else
     return text;
@@ -204,7 +204,7 @@ bool writeTextFile(const std::string& path, const std::string& content) {
         return false;
     }
 
-#if defined(_WIN32)
+#if defined(LEAF_PLATFORM_WINDOWS)
     const bool replaced = MoveFileExW(
             temporaryPath.wstring().c_str(),
             targetPath.wstring().c_str(),

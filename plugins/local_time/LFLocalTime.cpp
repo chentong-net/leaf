@@ -18,7 +18,7 @@ bool toLocalTm(std::time_t epochSeconds, std::tm* outTm) {
         return false;
     }
 
-#if defined(_WIN32)
+#if defined(LEAF_PLATFORM_WINDOWS)
     return localtime_s(outTm, &epochSeconds) == 0;
 #else
     return localtime_r(&epochSeconds, outTm) != nullptr;
@@ -30,7 +30,7 @@ std::time_t timegmPortable(std::tm* timeInfo) {
         return static_cast<std::time_t>(-1);
     }
 
-#if defined(_WIN32)
+#if defined(LEAF_PLATFORM_WINDOWS)
     return _mkgmtime(timeInfo);
 #else
     return timegm(timeInfo);
@@ -48,8 +48,9 @@ int resolveUtcOffsetMinutes(std::time_t epochSeconds, const std::tm& localTm) {
 }
 
 std::string resolveHostTimezone() {
-#if defined(__ANDROID__) || defined(__APPLE__) || defined(__linux__) || \
-    defined(__OHOS__) || defined(__WEB__)
+#if defined(LEAF_PLATFORM_ANDROID) || defined(LEAF_PLATFORM_MACOS) || \
+    defined(LEAF_PLATFORM_IOS) || defined(LEAF_PLATFORM_OHOS) || \
+    defined(LEAF_PLATFORM_WEB)
     const char* timezoneEnvironment = std::getenv("TZ");
     if (timezoneEnvironment && timezoneEnvironment[0]) {
         return timezoneEnvironment[0] == ':'
@@ -124,7 +125,7 @@ std::string LFLocalTime::timezone() {
     }
 
     std::string resolvedTimezone = resolveHostTimezone();
-#if defined(_WIN32)
+#if defined(LEAF_PLATFORM_WINDOWS)
     if (resolvedTimezone.empty()) {
         LFLocalTimePlatformTimezoneResult platformResult;
         LFLocalTimePlatform::getTimezone(
