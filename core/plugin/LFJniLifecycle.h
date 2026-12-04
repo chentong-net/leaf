@@ -1,7 +1,7 @@
 #ifndef LEAF_LFJNILIFECYCLE_H
 #define LEAF_LFJNILIFECYCLE_H
 
-#if defined(__ANDROID__)
+#if defined(LEAF_PLATFORM_ANDROID)
 
 #include <jni.h>
 

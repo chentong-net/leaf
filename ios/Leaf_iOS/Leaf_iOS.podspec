@@ -30,7 +30,7 @@ Leaf iOS SDK module with LeafView/LeafRenderer, plugin dispatcher, and prebuilt 
     'CLANG_CXX_LANGUAGE_STANDARD' => 'gnu++17',
     'CLANG_CXX_LIBRARY' => 'libc++',
     'CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES' => 'YES',
-    'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) __APPLE__=1 LEAF_USE_METAL=1',
+    'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) LEAF_PLATFORM_IOS=1 LEAF_USE_METAL=1',
     'DEFINES_MODULE' => 'YES'
   }
 end

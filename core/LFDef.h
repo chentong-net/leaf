@@ -1,28 +1,25 @@
 #ifndef LEAF_LFDEF_H
 #define LEAF_LFDEF_H
 
-#ifdef __ANDROID__
+#ifdef LEAF_PLATFORM_ANDROID
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #define LF_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "Leaf", __VA_ARGS__)
 #endif
 
-#ifdef __WEB__
+#ifdef LEAF_PLATFORM_WEB
 #include <GLES3/gl3.h>
 #include <emscripten.h>
 #define LF_LOGI(...) emscripten_log(EM_LOG_CONSOLE, "[Leaf]: " __VA_ARGS__)
 #endif
 
-#if defined(__APPLE__)
-#include <TargetConditionals.h>
-#if TARGET_OS_IPHONE
+#if defined(LEAF_PLATFORM_IOS)
 #ifndef LEAF_USE_METAL
 #include <OpenGLES/ES3/gl.h>
 #include <OpenGLES/ES3/glext.h>
 #endif
 #include <cstdio>
 #define LF_LOGI(...) printf("[Leaf]: " __VA_ARGS__); printf("\n")
-#endif
 #endif
 
 #ifdef LEAF_USE_GL3
@@ -31,7 +28,7 @@
 #define LF_LOGI(...) printf("[Leaf]: " __VA_ARGS__); printf("\n")
 #endif
 
-#ifdef __OHOS__
+#ifdef LEAF_PLATFORM_OHOS
 #include <ace/xcomponent/native_interface_xcomponent.h>
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>

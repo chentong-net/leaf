@@ -66,7 +66,7 @@ int toNVGLineCap(LFStrokeCap cap) {
     }
 }
 
-#if defined(__WEB__)
+#if defined(LEAF_PLATFORM_WEB)
 constexpr const char* kWebCompositeVertexShader = R"(#version 300 es
 in vec2 aPosition;
 in vec2 aTextureCoordinate;
@@ -178,7 +178,7 @@ struct LFNanoVGRenderer::FrameState {
     unsigned int sceneFramebuffer = 0;
     unsigned int sceneTexture = 0;
     unsigned int sceneStencilBuffer = 0;
-#if defined(__WEB__)
+#if defined(LEAF_PLATFORM_WEB)
     unsigned int compositeProgram = 0;
     unsigned int compositeVertexArray = 0;
     unsigned int compositeVertexBuffer = 0;
@@ -233,7 +233,7 @@ LFNanoVGRenderer::~LFNanoVGRenderer() {
     nvgDeleteGL3(toContext(m_context));
 #else
     m_frameState->releaseGraphicsResources();
-#if defined(__WEB__)
+#if defined(LEAF_PLATFORM_WEB)
     if (m_frameState->compositeVertexBuffer != 0) {
         glDeleteBuffers(1, &m_frameState->compositeVertexBuffer);
     }
@@ -689,7 +689,7 @@ void LFNanoVGRenderer::compositeScene() {
     if (!m_frameState->sceneTargetReady) {
         return;
     }
-#if defined(__WEB__)
+#if defined(LEAF_PLATFORM_WEB)
     if (m_frameState->compositeProgram == 0) {
         m_frameState->compositeProgram = createWebCompositeProgram();
         if (m_frameState->compositeProgram == 0) {

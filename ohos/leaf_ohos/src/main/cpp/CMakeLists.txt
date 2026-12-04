@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.5.0)
 project("leaf-ohos")
 
-add_compile_definitions(__OHOS__)
+add_compile_definitions(LEAF_PLATFORM_OHOS=1)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_CXX_STANDARD 17)

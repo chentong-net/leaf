@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22.1)
 
 project("leaf-web")
 
-add_compile_definitions(__WEB__)
+add_compile_definitions(LEAF_PLATFORM_WEB=1)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_CXX_STANDARD 17)

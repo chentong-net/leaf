@@ -12,7 +12,8 @@ set(YOGA_DIR ${DEPS_DIR}/yoga)
 set(GLAD_DIR ${DEPS_DIR}/glad)
 set(METALNANOVG_DIR ${DEPS_DIR}/MetalNanoVG/src)
 
-if(LEAF_USE_METAL AND NOT APPLE)
+if(LEAF_USE_METAL AND
+   NOT LEAF_PLATFORM_DEF MATCHES "^(IOS|MACOS)$")
     message(FATAL_ERROR "LEAF_USE_METAL requires an Apple platform")
 endif()
 
@@ -72,7 +73,7 @@ set(LEAF_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/LFEngine.cpp
 )
 
-if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "Android")
+if(LEAF_PLATFORM_DEF STREQUAL "ANDROID")
     list(APPEND LEAF_CORE_SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/plugin/LFJniLifecycle.cpp
     )

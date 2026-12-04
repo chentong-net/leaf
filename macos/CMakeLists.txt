@@ -23,6 +23,7 @@ set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(${GLFW_DIR} glfw_build)
 
 set(LEAF_PLATFORM_DEF "MACOS")
+add_compile_definitions(LEAF_PLATFORM_MACOS=1)
 set(LEAF_USE_GL3 ON)
 add_subdirectory(${LEAF_CORE_DIR} leaf_core_build)
 add_subdirectory(${APPLICATION_DIR} application_build)

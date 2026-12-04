@@ -1,6 +1,6 @@
 #include "LFJniLifecycle.h"
 
-#if defined(__ANDROID__)
+#if defined(LEAF_PLATFORM_ANDROID)
 
 #include <mutex>
 #include <vector>

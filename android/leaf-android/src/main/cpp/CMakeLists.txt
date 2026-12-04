@@ -10,6 +10,7 @@ set(LEAF_CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../core)
 set(APPLICATION_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../application)
 
 set(LEAF_PLATFORM_DEF "ANDROID")
+add_compile_definitions(LEAF_PLATFORM_ANDROID=1)
 add_subdirectory(${LEAF_CORE_DIR} leaf_core_build)
 add_subdirectory(${APPLICATION_DIR} application_build)
 

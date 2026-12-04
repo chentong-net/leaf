@@ -7,7 +7,7 @@
 
 #include "view/base/LFNode.h"
 
-#if defined(__APPLE__)
+#if defined(LEAF_PLATFORM_MACOS) || defined(LEAF_PLATFORM_IOS)
 __attribute__((weak, noinline))
 #endif
 inline void cmdArgs(int, char**) {
