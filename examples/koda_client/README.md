@@ -1,6 +1,6 @@
 # Koda Client
 
-`koda_client` 是使用 Leaf C++ 组件实现的 macOS 和 Android 客户端，仅通过
+`koda_client` 是使用 Leaf C++ 组件实现的 macOS、Android 和 iOS 客户端，仅通过
 HTTP 和 SSE 访问本机 Koda Server。
 
 ## 当前能力
@@ -59,7 +59,7 @@ Server 工作目录为：
 - `api/KodaServerApi.*` 负责 Koda Server 路由、统一响应信封和 SSE 解码。
 - `server/KodaServerBackground.*` 负责 Server 配置、端口选择、后台启动和就绪探测。
 - `http_client_plugin/` 按平台提供 Server 出站 HTTP 实现；Android 使用
-  `HttpURLConnection` 和系统证书库，macOS 使用默认 `cpp-httplib`。
+  `HttpURLConnection`，iOS 使用 `NSURLSession`，macOS 使用默认 `cpp-httplib`。
 - `model/` 保存协议对象和 JSON 工具，不包含 UI 或图形 API。
 - `state/AgentClientStore.*` 负责后台回调编排、主线程切换、事件去重和重连。
 - `ui/AgentClientPage.*` 只组合 Leaf 组件，不直接调用图形绘制 API。

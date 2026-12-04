@@ -17,6 +17,10 @@ find_package(Threads REQUIRED)
 
 set(KODA_SERVER_ARTIFACT STATIC CACHE STRING
         "Koda Server artifact type: EXECUTABLE, STATIC, or SHARED" FORCE)
+if (LEAF_PLATFORM_DEF STREQUAL "ANDROID" OR
+    LEAF_PLATFORM_DEF STREQUAL "IOS")
+    set(KODA_ENABLE_OPENSSL OFF)
+endif()
 add_subdirectory(
         ${CMAKE_CURRENT_SOURCE_DIR}/../koda_server
         ${CMAKE_BINARY_DIR}/koda_server_build
@@ -38,7 +42,6 @@ add_library(agent-client STATIC
 )
 
 set_target_properties(agent-client PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_compile_definitions(agent-client PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(agent-client PRIVATE -Wno-deprecated-declarations)
 endif()
@@ -55,7 +58,6 @@ target_include_directories(agent-client
         PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server
         ${AGENT_CLIENT_HTTPLIB_DIR}
-        ${CMAKE_BINARY_DIR}/third_party/openssl/install/include
 )
 
 target_link_libraries(agent-client

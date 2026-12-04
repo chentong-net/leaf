@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22.1)
 
-project("leaf-native-ios")
+project("leaf-native-ios" LANGUAGES C CXX OBJC OBJCXX)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_CXX_STANDARD 17)
