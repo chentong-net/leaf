@@ -27,6 +27,7 @@ add_subdirectory(
 )
 add_subdirectory(tools_plugin tools_plugin_build)
 add_subdirectory(http_client_plugin http_client_plugin_build)
+add_subdirectory(clipboard_plugin clipboard_plugin_build)
 
 add_library(agent-client STATIC
         AgentClient.cpp
@@ -70,6 +71,7 @@ target_link_libraries(agent-client
         path-provider
         image-picker
         image-thumbnail
+        clipboard-plugin
         tools-plugin
         http-client-plugin
         Threads::Threads
