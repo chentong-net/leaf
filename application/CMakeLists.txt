@@ -10,6 +10,7 @@ add_subdirectory(${EXAMPLES_DIR}/component_lab component_lab_build)
 add_subdirectory(${EXAMPLES_DIR}/reader_app reader_app_build)
 add_subdirectory(${PLUGINS_DIR}/checkbox checkbox_build)
 add_subdirectory(${PLUGINS_DIR}/file_picker file_picker_build)
+add_subdirectory(${PLUGINS_DIR}/image_picker image_picker_build)
 add_subdirectory(${PLUGINS_DIR}/path_provider path_provider_build)
 add_subdirectory(${PLUGINS_DIR}/i18n i18n_build)
 add_subdirectory(${PLUGINS_DIR}/local_time local_time_build)
@@ -39,6 +40,7 @@ target_link_libraries(leaf-application
         my-profile
         checkbox
         file-picker
+        image-picker
         i18n
         local-time
         path-provider

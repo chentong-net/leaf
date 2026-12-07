@@ -9,6 +9,7 @@
 #import <Leaf_iOS/LeafView.h>
 #import <Leaf_iOS/LFPluginRegistry.h>
 #import <File_Picker/FilePickerPlugin.h>
+#import <Image_Picker/ImagePickerPlugin.h>
 #import <Path_Provider/PathProviderPlugin.h>
 #import <I18n/I18nPlugin.h>
 #import <Local_Time/LocalTimePlugin.h>
@@ -17,6 +18,7 @@
 @interface ViewController ()
 @property (nonatomic, strong) LeafView *leafView;
 @property (nonatomic, strong) FilePickerPlugin *filePickerPlugin;
+@property (nonatomic, strong) ImagePickerPlugin *imagePickerPlugin;
 @property (nonatomic, strong) PathProviderPlugin *pathProviderPlugin;
 @property (nonatomic, strong) I18nPlugin *i18nPlugin;
 @property (nonatomic, strong) LocalTimePlugin *localTimePlugin;
@@ -30,11 +32,13 @@
     [super viewDidLoad];
 
     self.filePickerPlugin = [[FilePickerPlugin alloc] initWithPresentingViewController:self];
+    self.imagePickerPlugin = [[ImagePickerPlugin alloc] initWithPresentingViewController:self];
     self.pathProviderPlugin = [[PathProviderPlugin alloc] init];
     self.i18nPlugin = [[I18nPlugin alloc] init];
     self.localTimePlugin = [[LocalTimePlugin alloc] init];
     self.audioPlayerPlugin = [[AudioPlayerPlugin alloc] init];
     [[LFPluginRegistry sharedInstance] registerPlugin:self.filePickerPlugin];
+    [[LFPluginRegistry sharedInstance] registerPlugin:self.imagePickerPlugin];
     [[LFPluginRegistry sharedInstance] registerPlugin:self.pathProviderPlugin];
     [[LFPluginRegistry sharedInstance] registerPlugin:self.i18nPlugin];
     [[LFPluginRegistry sharedInstance] registerPlugin:self.localTimePlugin];
@@ -59,6 +63,7 @@
 
 - (void)dealloc {
     [[LFPluginRegistry sharedInstance] unregisterPlugin:@"FilePickerPlugin"];
+    [[LFPluginRegistry sharedInstance] unregisterPlugin:@"ImagePickerPlugin"];
     [[LFPluginRegistry sharedInstance] unregisterPlugin:@"PathProviderPlugin"];
     [[LFPluginRegistry sharedInstance] unregisterPlugin:@"I18nPlugin"];
     [[LFPluginRegistry sharedInstance] unregisterPlugin:@"LocalTimePlugin"];

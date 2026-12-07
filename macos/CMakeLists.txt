@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22.1)
 
-project("leaf-macos")
+project("leaf-macos" LANGUAGES C CXX)
 
 if(NOT APPLE)
     message(FATAL_ERROR "leaf-macos can only be built on macOS")
@@ -20,7 +20,10 @@ set(GLFW_DIR ${DEPS_DIR}/glfw)
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+enable_language(OBJC)
 add_subdirectory(${GLFW_DIR} glfw_build)
+
+enable_language(OBJCXX)
 
 set(LEAF_PLATFORM_DEF "MACOS")
 add_compile_definitions(LEAF_PLATFORM_MACOS=1)
