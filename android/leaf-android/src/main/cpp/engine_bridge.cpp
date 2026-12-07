@@ -3,6 +3,9 @@
 #include "render/nanovg/LFNanoVGRenderer.h"
 #include "text/LFFont.h"
 
+#include <filesystem>
+#include <fstream>
+
 namespace {
 
 std::unique_ptr<LFRenderer> g_renderer;
@@ -55,7 +58,26 @@ void leaf_init(std::function<std::vector<unsigned char>(const char *path)> loade
     // 3. 配置资源加载器
     LFResourceProvider::getInstance().setAssetLoader(
             [loader](const std::string& path, std::function<void(std::shared_ptr<LFData>)> callback) {
-                std::vector<unsigned char> raw = loader(path.c_str());
+                std::vector<unsigned char> raw;
+                const std::filesystem::path localPath(path);
+                if (localPath.is_absolute() &&
+                    std::filesystem::is_regular_file(localPath)) {
+                    std::ifstream file(localPath, std::ios::binary | std::ios::ate);
+                    if (file.is_open()) {
+                        const std::streamsize size = file.tellg();
+                        if (size > 0) {
+                            file.seekg(0, std::ios::beg);
+                            raw.resize(static_cast<size_t>(size));
+                            file.read(
+                                    reinterpret_cast<char*>(raw.data()),
+                                    size);
+                            if (!file) raw.clear();
+                        }
+                    }
+                }
+                if (raw.empty()) {
+                    raw = loader(path.c_str());
+                }
                 if (raw.empty()) {
                     callback(nullptr);
                     return;

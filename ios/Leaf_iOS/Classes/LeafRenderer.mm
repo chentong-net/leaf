@@ -35,6 +35,10 @@ static NSString* leafNormalizeAssetPath(NSString* rawPath) {
 static NSString* leafResolveAssetPath(NSString* rawPath) {
     NSString* relativePath = leafNormalizeAssetPath(rawPath);
     if (!relativePath || relativePath.length == 0) return nil;
+    if ([relativePath isAbsolutePath] &&
+        [[NSFileManager defaultManager] fileExistsAtPath:relativePath]) {
+        return relativePath;
+    }
 
     NSString* mainPath = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:relativePath];
     if ([[NSFileManager defaultManager] fileExistsAtPath:mainPath]) {
