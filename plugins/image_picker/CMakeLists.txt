@@ -14,7 +14,6 @@ if (LEAF_PLATFORM_DEF STREQUAL "MACOS")
             "-framework AppKit"
             "-framework Foundation"
             "-framework ImageIO"
-            "-framework PhotosUI"
             "-framework UniformTypeIdentifiers"
     )
 else()

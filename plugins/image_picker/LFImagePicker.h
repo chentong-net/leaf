@@ -28,10 +28,11 @@ struct LFImagePickResult {
 using LFImagePickCallback = std::function<void(const LFImagePickResult&)>;
 
 /**
- * Generic system photo-library picker facade.
+ * Generic system image picker facade.
  *
- * The plugin returns local temporary files. It does not generate thumbnails,
- * calculate content hashes, or apply application-specific format policies.
+ * Mobile platforms use the system photo-library picker; macOS uses an
+ * image-only file chooser. The plugin returns local temporary files and does
+ * not generate thumbnails, calculate hashes, or apply application policies.
  */
 class LFImagePicker {
 public:
