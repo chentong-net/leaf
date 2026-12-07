@@ -109,6 +109,16 @@ struct ModelConfigs {
     std::vector<ModelConfigSummary> configs;
 };
 
+struct ImagePlatformInfo {
+    std::string platform;
+    std::string displayName;
+};
+
+struct ImagePlatforms {
+    std::string defaultPlatform;
+    std::vector<ImagePlatformInfo> platforms;
+};
+
 struct PromptProfileSummary {
     std::string id;
     std::string name;
@@ -199,6 +209,7 @@ std::vector<Workspace> parseWorkspaces(const LFJSONValue& value);
 Message parseMessage(const LFJSONValue& value);
 std::vector<Message> parseMessages(const LFJSONValue& value);
 ModelConfigs parseModelConfigs(const LFJSONValue& value);
+ImagePlatforms parseImagePlatforms(const LFJSONValue& value);
 std::vector<PromptProfileSummary> parsePromptProfiles(const LFJSONValue& value);
 std::vector<PermissionRequest> parsePermissions(const LFJSONValue& value);
 std::vector<QuestionRequest> parseQuestions(const LFJSONValue& value);

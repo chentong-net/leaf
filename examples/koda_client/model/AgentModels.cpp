@@ -88,8 +88,8 @@ std::vector<Todo> parseTodos(const LFJSONValue* value) {
 
 Content parseContent(const LFJSONValue& value) {
     Content content;
-    content.rawJson = compactJson(value, 8000);
     if (!value.isObject()) {
+        content.rawJson = compactJson(value, 8000);
         content.text = content.rawJson;
         return content;
     }
@@ -99,6 +99,8 @@ Content parseContent(const LFJSONValue& value) {
     content.text = stringValue(object, "text");
     content.mime = stringValue(object, "mime");
     content.name = stringValue(object, "name");
+    const bool imageContent = content.type == "image_url" || content.type == "file";
+    content.rawJson = compactJson(value, imageContent ? 0 : 8000);
     return content;
 }
 
@@ -311,6 +313,27 @@ ModelConfigs parseModelConfigs(const LFJSONValue& value) {
                 stringArray(configObject, "supportedReasoningEfforts");
         config.hasApiKey = boolValue(configObject, "hasApiKey");
         if (!config.id.empty()) result.configs.push_back(std::move(config));
+    }
+    return result;
+}
+
+ImagePlatforms parseImagePlatforms(const LFJSONValue& value) {
+    ImagePlatforms result;
+    if (!value.isObject()) return result;
+    LFJSONObject::Ptr object = value.asObject();
+    result.defaultPlatform = stringValue(object, "defaultPlatform");
+
+    const LFJSONValue* platforms = field(object, "platforms");
+    if (!platforms || !platforms->isArray()) return result;
+    for (const LFJSONValue& item : platforms->asArray()) {
+        if (!item.isObject()) continue;
+        LFJSONObject::Ptr platformObject = item.asObject();
+        ImagePlatformInfo info;
+        info.platform = stringValue(platformObject, "platform");
+        info.displayName = stringValue(platformObject, "displayName");
+        if (!info.platform.empty()) {
+            result.platforms.push_back(std::move(info));
+        }
     }
     return result;
 }

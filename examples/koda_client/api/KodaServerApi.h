@@ -46,6 +46,12 @@ public:
             const std::string& reasoningEffort,
             ApiCallback callback);
     void getModelConfigs(ApiCallback callback);
+    void getImagePlatforms(ApiCallback callback);
+    void prepareImage(
+            const std::string& path,
+            const std::string& platform,
+            const std::string& modelConfigID,
+            ApiCallback callback);
     void getPromptProfiles(ApiCallback callback);
     void getMessages(const std::string& sessionID, ApiCallback callback);
     void getTask(const std::string& sessionID, ApiCallback callback);
@@ -54,6 +60,7 @@ public:
     void sendPrompt(
             const std::string& sessionID,
             const std::string& text,
+            const std::vector<std::string>& contentJson,
             const std::string& delivery,
             ApiCallback callback);
     void interrupt(const std::string& sessionID, ApiCallback callback);
@@ -98,7 +105,8 @@ private:
             const std::string& path,
             const std::string& body,
             bool expectsJsonResponse,
-            ApiCallback callback);
+            ApiCallback callback,
+            int timeoutMs = 20000);
     std::string encodedSessionPath(const std::string& sessionID) const;
 
     std::shared_ptr<NetworkClient> m_network;

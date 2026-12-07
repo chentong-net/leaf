@@ -153,6 +153,33 @@ void KodaServerApi::getModelConfigs(ApiCallback callback) {
     request(HttpMethod::Get, "/api/model-configs", {}, true, std::move(callback));
 }
 
+void KodaServerApi::getImagePlatforms(ApiCallback callback) {
+    request(HttpMethod::Get, "/api/images/platforms", {}, true, std::move(callback));
+}
+
+void KodaServerApi::prepareImage(
+        const std::string& path,
+        const std::string& platform,
+        const std::string& modelConfigID,
+        ApiCallback callback) {
+    JsonWriter body;
+    body.beginObject().key("path").string(path);
+    if (!platform.empty()) {
+        body.key("platform").string(platform);
+    }
+    if (!modelConfigID.empty()) {
+        body.key("modelConfigID").string(modelConfigID);
+    }
+    body.endObject();
+    request(
+            HttpMethod::Post,
+            "/api/images",
+            body.str(),
+            true,
+            std::move(callback),
+            150000);
+}
+
 void KodaServerApi::getPromptProfiles(ApiCallback callback) {
     request(HttpMethod::Get, "/api/prompt-profiles", {}, true, std::move(callback));
 }
@@ -204,14 +231,19 @@ void KodaServerApi::getQuestions(
 void KodaServerApi::sendPrompt(
         const std::string& sessionID,
         const std::string& text,
+        const std::vector<std::string>& contentJson,
         const std::string& delivery,
         ApiCallback callback) {
     JsonWriter body;
     body.beginObject()
             .key("text").string(text)
-            .key("content").beginArray().endArray()
-            .key("delivery").string(delivery)
-            .endObject();
+            .key("content").beginArray();
+    for (const std::string& content : contentJson) {
+        if (!content.empty()) {
+            body.raw(content);
+        }
+    }
+    body.endArray().key("delivery").string(delivery).endObject();
     request(
             HttpMethod::Post,
             encodedSessionPath(sessionID) + "/prompts",
@@ -465,7 +497,8 @@ void KodaServerApi::request(
         const std::string& path,
         const std::string& body,
         bool expectsJsonResponse,
-        ApiCallback callback) {
+        ApiCallback callback,
+        int timeoutMs) {
     if (!m_network) {
         ApiResponse response;
         response.message = "网络客户端未初始化";
@@ -477,6 +510,7 @@ void KodaServerApi::request(
     request.method = method;
     request.path = path;
     request.body = body;
+    request.timeoutMs = timeoutMs;
     if (expectsJsonResponse) {
         request.headers.emplace_back("accept", "application/json");
     }
