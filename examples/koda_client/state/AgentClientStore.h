@@ -144,6 +144,7 @@ public:
     void selectSession(const std::string& sessionID);
     void startNewSession();
     void pickImages();
+    void pasteImages();
     void removeComposerImage(const std::string& imageID);
     std::string previewPathForContentJson(
             const std::string& contentJson) const;
@@ -210,6 +211,10 @@ private:
     void createSessionAndSubmit(
             const std::string& text,
             ActionResult callback);
+    void appendComposerImages(
+            const std::string& selectionID,
+            std::vector<std::string> imagePaths,
+            std::function<void()> release);
     void processComposerImage(
             const std::string& imageID,
             const std::string& selectionID);
@@ -268,7 +273,12 @@ private:
     std::unordered_set<std::string> m_changedMessageIDs;
     std::string m_imagePreviewRoot;
     std::uint64_t m_composerImageCounter = 0;
-    std::unordered_map<std::string, int> m_imageSelectionRemaining;
+    struct ImageSelectionState {
+        int remaining = 0;
+        std::function<void()> release;
+    };
+    std::unordered_map<std::string, ImageSelectionState>
+            m_imageSelectionStates;
 
 };
 

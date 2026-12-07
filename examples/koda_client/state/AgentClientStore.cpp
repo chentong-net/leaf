@@ -1,5 +1,6 @@
 #include "AgentClientStore.h"
 
+#include "ClipboardPlugin.h"
 #include "JsonUtils.h"
 #include "HashUtils.h"
 #include "LFEngine.h"
@@ -828,34 +829,112 @@ void AgentClientStore::pickImages() {
                         return;
                     }
 
-                    std::vector<std::string> imageIDs;
-                    imageIDs.reserve(result.images.size());
+                    std::vector<std::string> imagePaths;
+                    imagePaths.reserve(result.images.size());
                     for (const LFImageInfo& selected : result.images) {
                         if (selected.path.empty()) continue;
-                        ComposerImage image;
-                        image.id = "ci_" +
-                                std::to_string(++self->m_composerImageCounter);
-                        image.sourcePath = selected.path;
-                        image.phase = ComposerImage::Phase::Preparing;
-                        self->m_composerImages.push_back(std::move(image));
-                        imageIDs.push_back(
-                                self->m_composerImages.back().id);
+                        imagePaths.push_back(selected.path);
                     }
-                    if (imageIDs.empty()) {
+                    if (imagePaths.empty()) {
                         LFImagePicker::release(result.selectionID);
                         self->notify(Change::Composer);
                         return;
                     }
-                    self->m_imageSelectionRemaining[result.selectionID] =
-                            static_cast<int>(imageIDs.size());
-                    self->notify(Change::Composer);
-                    for (const std::string& imageID : imageIDs) {
-                        self->processComposerImage(
-                                imageID,
-                                result.selectionID);
-                    }
+                    const std::string selectionID = result.selectionID;
+                    self->appendComposerImages(
+                            selectionID,
+                            std::move(imagePaths),
+                            [selectionID]() {
+                                LFImagePicker::release(selectionID);
+                            });
                 });
             });
+}
+
+void AgentClientStore::pasteImages() {
+    if (m_promptSubmitting) return;
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    clipboard_plugin::ClipboardPlugin::readImages(
+            [weak](const clipboard_plugin::ClipboardImageReadResult& result) {
+                postToMain([weak, result]() mutable {
+                    auto self = weak.lock();
+                    if (!self) return;
+                    if (!result.ok) {
+                        self->setError(
+                                result.error.empty()
+                                        ? "无法读取剪贴板图片"
+                                        : result.error,
+                                Change::Composer);
+                        return;
+                    }
+                    if (!result.hasImage) return;
+
+                    std::vector<std::string> imagePaths;
+                    imagePaths.reserve(result.images.size());
+                    for (const clipboard_plugin::ClipboardImageInfo& image :
+                         result.images) {
+                        if (!image.path.empty()) {
+                            imagePaths.push_back(image.path);
+                        }
+                    }
+                    if (imagePaths.empty()) {
+                        clipboard_plugin::ClipboardPlugin::release(
+                                result.selectionID);
+                        self->setError(
+                                "无法读取剪贴板中的图片",
+                                Change::Composer);
+                        return;
+                    }
+
+                    const std::string selectionID = result.selectionID;
+                    self->appendComposerImages(
+                            selectionID,
+                            std::move(imagePaths),
+                            [selectionID]() {
+                                clipboard_plugin::ClipboardPlugin::release(
+                                        selectionID);
+                            });
+                });
+            });
+}
+
+void AgentClientStore::appendComposerImages(
+        const std::string& selectionID,
+        std::vector<std::string> imagePaths,
+        std::function<void()> release) {
+    if (selectionID.empty() || imagePaths.empty()) {
+        if (release) release();
+        notify(Change::Composer);
+        return;
+    }
+
+    std::vector<std::string> imageIDs;
+    imageIDs.reserve(imagePaths.size());
+    for (std::string& imagePath : imagePaths) {
+        if (imagePath.empty()) continue;
+        ComposerImage image;
+        image.id = "ci_" +
+                std::to_string(++m_composerImageCounter);
+        image.sourcePath = std::move(imagePath);
+        image.phase = ComposerImage::Phase::Preparing;
+        m_composerImages.push_back(std::move(image));
+        imageIDs.push_back(m_composerImages.back().id);
+    }
+    if (imageIDs.empty()) {
+        if (release) release();
+        notify(Change::Composer);
+        return;
+    }
+
+    m_imageSelectionStates[selectionID] =
+            ImageSelectionState{
+                static_cast<int>(imageIDs.size()),
+                std::move(release),
+            };
+    notify(Change::Composer);
+    for (const std::string& imageID : imageIDs) {
+        processComposerImage(imageID, selectionID);
+    }
 }
 
 void AgentClientStore::processComposerImage(
@@ -1032,11 +1111,13 @@ void AgentClientStore::finishComposerSelection(
         const std::string& imageID,
         const std::string& selectionID) {
     (void)imageID;
-    auto iterator = m_imageSelectionRemaining.find(selectionID);
-    if (iterator == m_imageSelectionRemaining.end()) return;
-    if (--iterator->second <= 0) {
-        m_imageSelectionRemaining.erase(iterator);
-        LFImagePicker::release(selectionID);
+    auto iterator = m_imageSelectionStates.find(selectionID);
+    if (iterator == m_imageSelectionStates.end()) return;
+    if (--iterator->second.remaining <= 0) {
+        std::function<void()> release =
+                std::move(iterator->second.release);
+        m_imageSelectionStates.erase(iterator);
+        if (release) release();
     }
 }
 

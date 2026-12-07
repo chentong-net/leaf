@@ -1,6 +1,7 @@
 #include "AgentClientPage.h"
 
 #include "AgentTheme.h"
+#include "ClipboardPlugin.h"
 #include "LFMarkdownParser.h"
 #include "LFMarkdownRenderer.h"
 #include "text/LFTextLayout.h"
@@ -460,6 +461,11 @@ void AgentClientPage::build() {
                 if (!self) return false;
                 const bool command =
                         (modifiers & LFKeyModSuper) != 0;
+                if (command && key == LFKeyCode::KeyV &&
+                    clipboard_plugin::ClipboardPlugin::hasImage()) {
+                    self->m_store->pasteImages();
+                    return true;
+                }
                 if (command && key == LFKeyCode::KeyN) {
                     self->m_store->startNewSession();
                     return true;
