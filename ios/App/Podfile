@@ -11,6 +11,7 @@ target 'App' do
 
   pod 'File_Picker', :path => '../../plugins/file_picker/ios/module'
   pod 'Image_Picker', :path => '../../plugins/image_picker/ios/module'
+  pod 'Image_Thumbnail', :path => '../../plugins/image_thumbnail/ios/module'
   pod 'Path_Provider', :path => '../../plugins/path_provider/ios/module'
   pod 'I18n', :path => '../../plugins/i18n/ios/module'
   pod 'Local_Time', :path => '../../plugins/local_time/ios/module'

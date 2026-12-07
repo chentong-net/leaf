@@ -1,0 +1,14 @@
+#ifndef IMAGE_THUMBNAIL_LEAF_PLUGIN_IMAGETHUMBNAILPLUGIN_H
+#define IMAGE_THUMBNAIL_LEAF_PLUGIN_IMAGETHUMBNAILPLUGIN_H
+
+#import <Foundation/Foundation.h>
+#import <Leaf_Plugin/LeafPlugin.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+@interface ImageThumbnailPlugin : NSObject <LeafPlugin>
+@end
+
+NS_ASSUME_NONNULL_END
+
+#endif // IMAGE_THUMBNAIL_LEAF_PLUGIN_IMAGETHUMBNAILPLUGIN_H

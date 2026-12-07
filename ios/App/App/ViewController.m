@@ -10,6 +10,7 @@
 #import <Leaf_iOS/LFPluginRegistry.h>
 #import <File_Picker/FilePickerPlugin.h>
 #import <Image_Picker/ImagePickerPlugin.h>
+#import <Image_Thumbnail/ImageThumbnailPlugin.h>
 #import <Path_Provider/PathProviderPlugin.h>
 #import <I18n/I18nPlugin.h>
 #import <Local_Time/LocalTimePlugin.h>
@@ -19,6 +20,7 @@
 @property (nonatomic, strong) LeafView *leafView;
 @property (nonatomic, strong) FilePickerPlugin *filePickerPlugin;
 @property (nonatomic, strong) ImagePickerPlugin *imagePickerPlugin;
+@property (nonatomic, strong) ImageThumbnailPlugin *imageThumbnailPlugin;
 @property (nonatomic, strong) PathProviderPlugin *pathProviderPlugin;
 @property (nonatomic, strong) I18nPlugin *i18nPlugin;
 @property (nonatomic, strong) LocalTimePlugin *localTimePlugin;
@@ -33,12 +35,14 @@
 
     self.filePickerPlugin = [[FilePickerPlugin alloc] initWithPresentingViewController:self];
     self.imagePickerPlugin = [[ImagePickerPlugin alloc] initWithPresentingViewController:self];
+    self.imageThumbnailPlugin = [[ImageThumbnailPlugin alloc] init];
     self.pathProviderPlugin = [[PathProviderPlugin alloc] init];
     self.i18nPlugin = [[I18nPlugin alloc] init];
     self.localTimePlugin = [[LocalTimePlugin alloc] init];
     self.audioPlayerPlugin = [[AudioPlayerPlugin alloc] init];
     [[LFPluginRegistry sharedInstance] registerPlugin:self.filePickerPlugin];
     [[LFPluginRegistry sharedInstance] registerPlugin:self.imagePickerPlugin];
+    [[LFPluginRegistry sharedInstance] registerPlugin:self.imageThumbnailPlugin];
     [[LFPluginRegistry sharedInstance] registerPlugin:self.pathProviderPlugin];
     [[LFPluginRegistry sharedInstance] registerPlugin:self.i18nPlugin];
     [[LFPluginRegistry sharedInstance] registerPlugin:self.localTimePlugin];
@@ -64,6 +68,7 @@
 - (void)dealloc {
     [[LFPluginRegistry sharedInstance] unregisterPlugin:@"FilePickerPlugin"];
     [[LFPluginRegistry sharedInstance] unregisterPlugin:@"ImagePickerPlugin"];
+    [[LFPluginRegistry sharedInstance] unregisterPlugin:@"ImageThumbnailPlugin"];
     [[LFPluginRegistry sharedInstance] unregisterPlugin:@"PathProviderPlugin"];
     [[LFPluginRegistry sharedInstance] unregisterPlugin:@"I18nPlugin"];
     [[LFPluginRegistry sharedInstance] unregisterPlugin:@"LocalTimePlugin"];

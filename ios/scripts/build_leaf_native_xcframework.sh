@@ -104,6 +104,7 @@ prepare_headers() {
   # Plugin C++ facade headers
   cp "${ROOT_DIR}/plugins/file_picker/LFFilePicker.h" "${HEADERS_DIR}/"
   cp "${ROOT_DIR}/plugins/image_picker/LFImagePicker.h" "${HEADERS_DIR}/"
+  cp "${ROOT_DIR}/plugins/image_thumbnail/LFImageThumbnail.h" "${HEADERS_DIR}/"
   cp "${ROOT_DIR}/plugins/path_provider/LFPathProvider.h" "${HEADERS_DIR}/"
 
   cat > "${HEADERS_DIR}/leaf_native.h" <<'EOF'
