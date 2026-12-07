@@ -53,6 +53,7 @@ private:
     void clearMessageViews();
     void refreshInteractions();
     void refreshComposer();
+    void refreshComposerImages();
     void refreshStatus();
     void updateInputHeight();
     void updateSendEnabled();
@@ -101,6 +102,7 @@ private:
     std::shared_ptr<LFScrollView> m_interactionScroll;
     std::shared_ptr<LFLinear> m_interactionHost;
     std::shared_ptr<LFLinear> m_composerHost;
+    std::shared_ptr<LFLinear> m_attachmentHost;
     std::shared_ptr<LFBox> m_bottomFiller;
     std::shared_ptr<LFLinear> m_statusHost;
 
@@ -109,6 +111,7 @@ private:
     std::shared_ptr<LFTextArea> m_input;
     std::shared_ptr<LFButton> m_sendButton;
     std::shared_ptr<LFButton> m_stopButton;
+    std::shared_ptr<LFButton> m_addImageButton;
     std::unordered_map<std::string, MessageViewState> m_messageViews;
     std::vector<std::string> m_renderedMessageIDs;
     std::string m_messageViewSessionID;

@@ -412,6 +412,17 @@ void AgentClientPage::build() {
             0x0D09090B);
     m_composerHost->addChild(composer);
 
+    m_attachmentHost = LFLinear::createHorizontal();
+    m_attachmentHost->matchParentWidth();
+    m_attachmentHost->wrapContentHeight();
+    m_attachmentHost->setGravity(LFAlignment::Start, LFAlignment::Center);
+    m_attachmentHost->setSpacing(8.0f);
+    m_attachmentHost->setRowSpacing(8.0f);
+    m_attachmentHost->setFlexWrap(LFWrap::Wrap);
+    m_attachmentHost->setDisplay(LFDisplay::None);
+    m_attachmentHost->setVisible(false);
+    composer->addChild(m_attachmentHost);
+
     m_input = LFTextArea::create();
     m_input->matchParentWidth();
     m_input->setHeight(54.0f);
@@ -459,6 +470,12 @@ void AgentClientPage::build() {
                 }
                 if (command &&
                     (modifiers & LFKeyModShift) != 0 &&
+                    key == LFKeyCode::KeyI) {
+                    self->m_store->pickImages();
+                    return true;
+                }
+                if (command &&
+                    (modifiers & LFKeyModShift) != 0 &&
                     key == LFKeyCode::KeyM) {
                     self->showSessionActions();
                     return true;
@@ -480,6 +497,21 @@ void AgentClientPage::build() {
     toolbar->setRowSpacing(6.0f);
     toolbar->setFlexWrap(LFWrap::Wrap);
     composer->addChild(toolbar);
+
+    m_addImageButton = makeButton(
+            "+",
+            36.0f,
+            theme::kPanel,
+            theme::kText);
+    m_addImageButton->setWidth(36.0f);
+    m_addImageButton->setPadding(LFLayoutEdge::Horizontal, 0.0f);
+    m_addImageButton->setClickEffect(LFClickEffect::None);
+    m_addImageButton->setBorderRadius(9.0f);
+    m_addImageButton->setFontSize(19.0f);
+    m_addImageButton->setOnClick([store = m_store](LFButton*) {
+        store->pickImages();
+    });
+    toolbar->addChild(m_addImageButton);
 
     auto toolbarSpacer = LFBox::create();
     toolbarSpacer->setMinWidth(1.0f);
@@ -1148,16 +1180,20 @@ AgentClientPage::MessageViewState AgentClientPage::createMessageViewState(
         const Message& message) {
     MessageViewState state;
     if (message.role == "user") {
-        auto row = LFLinear::createHorizontal();
-        row->matchParentWidth();
-        row->wrapContentHeight();
-        row->setGravity(LFAlignment::Start, LFAlignment::Start);
-        row->setMargin(LFLayoutEdge::Bottom, 16.0f);
+        auto group = LFLinear::createVertical();
+        group->matchParentWidth();
+        group->wrapContentHeight();
+        group->setGravity(LFAlignment::Start, LFAlignment::End);
+        group->setSpacing(8.0f);
+        group->setMargin(LFLayoutEdge::Bottom, 16.0f);
 
-        auto spacer = LFBox::create();
-        spacer->setFlexGrow(1.0f);
-        spacer->setMinWidth(1.0f);
-        row->addChild(spacer);
+        auto imageRow = LFLinear::createHorizontal();
+        imageRow->matchParentWidth();
+        imageRow->wrapContentHeight();
+        imageRow->setGravity(LFAlignment::End, LFAlignment::Start);
+        imageRow->setSpacing(8.0f);
+        imageRow->setRowSpacing(8.0f);
+        imageRow->setFlexWrap(LFWrap::Wrap);
 
         auto bubble = LFLinear::createVertical();
         bubble->wrapContentWidth();
@@ -1169,8 +1205,9 @@ AgentClientPage::MessageViewState AgentClientPage::createMessageViewState(
         bubble->setBackgroundColor(kUserBubble);
         bubble->setBorder(1.0f, theme::kBorder);
         bubble->setBorderRadius(18.0f);
-        row->addChild(bubble);
 
+        bool hasImages = false;
+        bool hasText = false;
         for (const Content& content : message.content) {
             if (content.type == "text" && !content.text.empty()) {
                 auto text = makeText(
@@ -1179,19 +1216,45 @@ AgentClientPage::MessageViewState AgentClientPage::createMessageViewState(
                         theme::kText);
                 text->setMaxWidth(480.0f);
                 bubble->addChild(text);
+                hasText = true;
             } else {
-                const std::string label = !content.name.empty()
-                        ? content.name
-                        : (!content.mime.empty()
-                                  ? content.mime
-                                  : std::string("附件"));
-                bubble->addChild(makeBlockText(
-                        "附件：" + label,
-                        12.5f,
-                        theme::kTextDim));
+                hasImages = true;
+                const float imageSize = m_mobile ? 80.0f : 96.0f;
+                auto imageBox = LFBox::create();
+                imageBox->setWidth(imageSize);
+                imageBox->setHeight(imageSize);
+                imageBox->setBackgroundColor(theme::kHover);
+                imageBox->setBorder(1.0f, theme::kBorder);
+                imageBox->setBorderRadius(12.0f);
+                imageBox->setMasksToBounds(true);
+
+                const std::string previewPath =
+                        m_store->previewPathForContentJson(content.rawJson);
+                if (!previewPath.empty()) {
+                    auto image = std::make_shared<LFImage>();
+                    image->setSrc(previewPath);
+                    image->setFit(LFImageFit::Cover);
+                    image->matchParentWidth();
+                    image->matchParentHeight();
+                    imageBox->addChild(image, LFBoxAlign::MatchParent);
+                } else {
+                    auto placeholder = makeBlockText(
+                            "图片",
+                            12.0f,
+                            theme::kTextFaint);
+                    placeholder->setTextHAlign(LFTextHAlign::Center);
+                    imageBox->addChild(placeholder, LFBoxAlign::Center);
+                }
+                imageRow->addChild(imageBox);
             }
         }
-        state.root = row;
+        if (hasImages) {
+            group->addChild(imageRow);
+        }
+        if (hasText) {
+            group->addChild(bubble);
+        }
+        state.root = group;
         return state;
     }
 
@@ -2200,6 +2263,7 @@ void AgentClientPage::refreshComposer() {
     if (!m_modelDropdown || !m_profileDropdown || !m_reasoningDropdown) {
         return;
     }
+    refreshComposerImages();
     m_updatingDropdowns = true;
 
     const bool enabled =
@@ -2348,6 +2412,12 @@ void AgentClientPage::refreshComposer() {
     }
 
     m_updatingDropdowns = false;
+    if (m_addImageButton) {
+        const bool canPick =
+                !m_store->pickingImages() &&
+                !m_store->submitting();
+        m_addImageButton->setEnabled(canPick);
+    }
     m_stopButton->setDisplay(
             m_store->running() ? LFDisplay::Flex : LFDisplay::None);
     m_stopButton->setVisible(m_store->running());
@@ -2379,11 +2449,105 @@ void AgentClientPage::refreshComposer() {
     }
 }
 
+void AgentClientPage::refreshComposerImages() {
+    if (!m_attachmentHost) return;
+    clearChildren(m_attachmentHost);
+    const auto& images = m_store->composerImages();
+    m_attachmentHost->setDisplay(
+            images.empty() ? LFDisplay::None : LFDisplay::Flex);
+    m_attachmentHost->setVisible(!images.empty());
+    if (images.empty()) return;
+
+    std::weak_ptr<AgentClientPage> weak = weak_from_this();
+    for (const ComposerImage& image : images) {
+        auto chip = LFBox::create();
+        chip->setWidth(64.0f);
+        chip->setHeight(64.0f);
+        chip->setBackgroundColor(theme::kHover);
+        chip->setBorder(
+                1.0f,
+                image.phase == ComposerImage::Phase::Failed
+                        ? theme::kDanger
+                        : theme::kBorder);
+        chip->setBorderRadius(10.0f);
+        chip->setMasksToBounds(false);
+
+        if (!image.previewPath.empty()) {
+            auto preview = std::make_shared<LFImage>();
+            preview->setSrc(image.previewPath);
+            preview->setFit(LFImageFit::Cover);
+            preview->matchParentWidth();
+            preview->matchParentHeight();
+            preview->setBorderRadius(10.0f);
+            chip->addChild(preview, LFBoxAlign::MatchParent);
+        } else {
+            auto placeholder = makeBlockText(
+                    "图片",
+                    11.5f,
+                    theme::kTextFaint);
+            placeholder->setTextHAlign(LFTextHAlign::Center);
+            chip->addChild(placeholder, LFBoxAlign::Center);
+        }
+
+        if (image.phase == ComposerImage::Phase::Preparing) {
+            auto overlay = LFBox::create();
+            overlay->matchParentWidth();
+            overlay->matchParentHeight();
+            overlay->setBackgroundColor(0xB3FFFFFF);
+            overlay->setBorderRadius(10.0f);
+            auto label = makeBlockText(
+                    "处理中",
+                    11.0f,
+                    theme::kTextDim);
+            label->setTextHAlign(LFTextHAlign::Center);
+            overlay->addChild(label, LFBoxAlign::Center);
+            chip->addChild(overlay, LFBoxAlign::MatchParent);
+        } else if (image.phase == ComposerImage::Phase::Failed) {
+            auto overlay = LFBox::create();
+            overlay->matchParentWidth();
+            overlay->matchParentHeight();
+            overlay->setBackgroundColor(0xB3FFFFFF);
+            overlay->setBorderRadius(10.0f);
+            auto label = makeBlockText(
+                    "失败",
+                    11.0f,
+                    theme::kDanger,
+                    LFFontWeight::SemiBold);
+            label->setTextHAlign(LFTextHAlign::Center);
+            overlay->addChild(label, LFBoxAlign::Center);
+            chip->addChild(overlay, LFBoxAlign::MatchParent);
+        }
+
+        auto remove = makeButton(
+                "×",
+                18.0f,
+                0xA309090B,
+                0xFFFFFFFF);
+        remove->setWidth(18.0f);
+        remove->setPadding(LFLayoutEdge::Horizontal, 0.0f);
+        remove->setBorder(0.0f, 0x00000000);
+        remove->setBorderRadius(9.0f);
+        remove->setFontSize(12.0f);
+        remove->setClickEffect(LFClickEffect::None);
+        remove->setOnClick(
+                [weak, imageID = image.id](LFButton*) {
+                    if (auto self = weak.lock()) {
+                        self->m_store->removeComposerImage(imageID);
+                    }
+                });
+        chip->addChild(remove, LFBoxAlign::TopRight, 3.0f, 3.0f);
+        m_attachmentHost->addChild(chip);
+    }
+}
+
 void AgentClientPage::updateSendEnabled() {
     if (!m_sendButton || !m_input) return;
     const bool hasText = !trimmed(m_input->getText()).empty();
+    const bool hasImages = m_store->hasReadyComposerImages();
+    const bool imagesReady = m_store->composerImagesReady();
     const bool canSend =
-            hasText &&
+            (hasText || hasImages) &&
+            imagesReady &&
             !m_store->submitting() &&
             !m_store->loading() &&
             !m_store->loadingConversation() &&
@@ -2416,7 +2580,7 @@ void AgentClientPage::submitCurrentInput() {
         return;
     }
     const std::string text = m_input->getText();
-    if (trimmed(text).empty()) return;
+    if (trimmed(text).empty() && !m_store->hasReadyComposerImages()) return;
     m_threadPinnedToBottom = true;
 
     std::weak_ptr<AgentClientPage> weak = weak_from_this();
