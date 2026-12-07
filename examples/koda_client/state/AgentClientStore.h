@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -32,6 +33,22 @@ using ActionResult = std::function<void(bool)>;
 struct ConversationInvalidation {
     bool full = false;
     std::vector<std::string> messageIDs;
+};
+
+struct ComposerImage {
+    std::string id;
+    std::string sourcePath;
+    std::string previewPath;
+
+    enum class Phase {
+        Preparing,
+        Ready,
+        Failed
+    };
+
+    Phase phase = Phase::Preparing;
+    std::string contentJson;
+    std::string error;
 };
 
 inline ChangeFlags operator|(Change lhs, Change rhs) {
@@ -75,6 +92,12 @@ public:
     const std::vector<PromptProfileSummary>& promptProfiles() const {
         return m_promptProfiles;
     }
+    const std::vector<ComposerImage>& composerImages() const {
+        return m_composerImages;
+    }
+    const std::vector<ImagePlatformInfo>& imagePlatforms() const {
+        return m_imagePlatforms.platforms;
+    }
     const ModelConfigSummary* selectedModelConfig() const;
     const Workspace* activeWorkspace() const;
     const Session* currentSession() const;
@@ -105,6 +128,9 @@ public:
     bool serverConnected() const { return m_serverConnected; }
     bool running() const { return m_running; }
     bool submitting() const { return m_promptSubmitting; }
+    bool pickingImages() const { return m_pickingImages; }
+    bool hasReadyComposerImages() const;
+    bool composerImagesReady() const;
     bool configurationLocked() const {
         return m_running || m_promptSubmitting ||
                 m_configurationSubmitting;
@@ -117,6 +143,10 @@ public:
     void selectWorkspace(const std::string& workspaceID);
     void selectSession(const std::string& sessionID);
     void startNewSession();
+    void pickImages();
+    void removeComposerImage(const std::string& imageID);
+    std::string previewPathForContentJson(
+            const std::string& contentJson) const;
     void submitPrompt(const std::string& text, ActionResult callback = nullptr);
     void interrupt();
     void replyPermission(
@@ -160,6 +190,7 @@ private:
     void invalidateMessage(const std::string& messageID);
     void loadWorkspaces(std::uint64_t generation);
     void loadCollections(std::uint64_t generation);
+    void initializeImagePreviewCache();
     void finishBootstrap(std::uint64_t generation);
     void syncComposerFromCurrentSession();
     void loadSessionConversation();
@@ -176,10 +207,24 @@ private:
             const std::string& promptProfileID,
             const std::string& reasoningEffort,
             bool clearReasoning);
-    void createSessionAndSubmit(const std::string& text, ActionResult callback);
+    void createSessionAndSubmit(
+            const std::string& text,
+            ActionResult callback);
+    void processComposerImage(
+            const std::string& imageID,
+            const std::string& selectionID);
+    void prepareComposerImageContent(
+            const std::string& imageID,
+            const std::string& selectionID);
+    void finishComposerSelection(
+            const std::string& imageID,
+            const std::string& selectionID);
+    void clearComposerImages(bool keepPreviews);
+    std::string imagePlatformForSelection() const;
 
     Session* mutableCurrentSession();
     Session* findSession(const std::string& sessionID);
+    ComposerImage* findComposerImage(const std::string& imageID);
     Message* findMessage(const std::string& messageID);
     Part* ensurePart(Message& message, long long index, const std::string& type);
     std::shared_ptr<KodaServerApi> m_api;
@@ -189,6 +234,7 @@ private:
     std::vector<Workspace> m_workspaces;
     std::vector<Session> m_sessions;
     ModelConfigs m_modelConfigs;
+    ImagePlatforms m_imagePlatforms;
     std::vector<PromptProfileSummary> m_promptProfiles;
 
     std::string m_activeWorkspaceID;
@@ -197,6 +243,7 @@ private:
     std::vector<PermissionRequest> m_permissions;
     std::vector<QuestionRequest> m_questions;
     std::optional<TaskState> m_task;
+    std::vector<ComposerImage> m_composerImages;
 
     std::string m_modelConfigID;
     std::string m_promptProfileID = "coding";
@@ -211,6 +258,7 @@ private:
     bool m_running = false;
     bool m_promptSubmitting = false;
     bool m_configurationSubmitting = false;
+    bool m_pickingImages = false;
     bool m_reconnectScheduled = false;
     bool m_conversationInvalidated = true;
     std::uint64_t m_bootstrapGeneration = 0;
@@ -218,6 +266,9 @@ private:
     long long m_lastSeq = 0;
     std::shared_ptr<NetworkTask> m_eventTask;
     std::unordered_set<std::string> m_changedMessageIDs;
+    std::string m_imagePreviewRoot;
+    std::uint64_t m_composerImageCounter = 0;
+    std::unordered_map<std::string, int> m_imageSelectionRemaining;
 
 };
 

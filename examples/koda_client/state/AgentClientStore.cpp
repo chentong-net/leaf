@@ -1,13 +1,18 @@
 #include "AgentClientStore.h"
 
 #include "JsonUtils.h"
+#include "HashUtils.h"
 #include "LFEngine.h"
+#include "LFImagePicker.h"
+#include "LFImageThumbnail.h"
+#include "LFPathProvider.h"
 #include "HttplibNetworkClient.h"
 #include "plugin/LFPlugin.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <utility>
 
 namespace agent_client {
@@ -192,11 +197,13 @@ void AgentClientStore::connect() {
     m_running = false;
     m_promptSubmitting = false;
     m_configurationSubmitting = false;
+    m_pickingImages = false;
     m_compactionNote = "暂无上下文压缩记录";
     m_error.clear();
     m_workspaces.clear();
     m_sessions.clear();
     m_modelConfigs = {};
+    m_imagePlatforms = {};
     m_promptProfiles.clear();
     m_modelConfigID.clear();
     m_promptProfileID = "coding";
@@ -207,9 +214,11 @@ void AgentClientStore::connect() {
     m_permissions.clear();
     m_questions.clear();
     m_task.reset();
+    clearComposerImages(false);
     m_lastSeq = 0;
     invalidateConversation();
     m_api->setEndpoint(m_baseUrl);
+    initializeImagePreviewCache();
     notify(Change::Connection | Change::Sidebar | Change::Conversation |
            Change::Composer | Change::Status | Change::Permissions | Change::Task);
 
@@ -339,7 +348,25 @@ void AgentClientStore::loadCollections(std::uint64_t generation) {
                                                             } else if (self->m_error.empty()) {
                                                                 self->m_error = response.message;
                                                             }
-                                                            self->finishBootstrap(generation);
+                                                            self->m_api->getImagePlatforms(
+                                                                    [weak, generation](
+                                                                            ApiResponse imageResponse) mutable {
+                                                                        postToMain(
+                                                                                [weak,
+                                                                                 generation,
+                                                                                 response = std::move(imageResponse)]() mutable {
+                                                                                    auto self = weak.lock();
+                                                                                    if (!self ||
+                                                                                        generation != self->m_bootstrapGeneration) {
+                                                                                        return;
+                                                                                    }
+                                                                                    if (response.ok) {
+                                                                                        self->m_imagePlatforms =
+                                                                                                parseImagePlatforms(response.data);
+                                                                                    }
+                                                                                    self->finishBootstrap(generation);
+                                                                                });
+                                                                    });
                                                         });
                                             });
                                 });
@@ -428,6 +455,98 @@ Session* AgentClientStore::findSession(const std::string& sessionID) {
                 return session.id == sessionID;
             });
     return it == m_sessions.end() ? nullptr : &*it;
+}
+
+ComposerImage* AgentClientStore::findComposerImage(
+        const std::string& imageID) {
+    auto iterator = std::find_if(
+            m_composerImages.begin(),
+            m_composerImages.end(),
+            [&imageID](const ComposerImage& image) {
+                return image.id == imageID;
+            });
+    return iterator == m_composerImages.end() ? nullptr : &*iterator;
+}
+
+void AgentClientStore::initializeImagePreviewCache() {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    LFPathProvider::getApplicationSupportPath(
+            [weak](const LFPathProviderResult& result) {
+                auto self = weak.lock();
+                if (!self || !result.ok || result.path.empty()) return;
+                const std::filesystem::path root =
+                        std::filesystem::u8path(result.path) /
+                        "koda_client" /
+                        "previews";
+                std::error_code error;
+                std::filesystem::create_directories(root, error);
+                if (!error) {
+                    self->m_imagePreviewRoot = root.u8string();
+                    if (!self->m_composerImages.empty()) {
+                        self->notify(Change::Composer);
+                    }
+                }
+            });
+}
+
+bool AgentClientStore::hasReadyComposerImages() const {
+    return std::any_of(
+            m_composerImages.begin(),
+            m_composerImages.end(),
+            [](const ComposerImage& image) {
+                return image.phase == ComposerImage::Phase::Ready &&
+                        !image.contentJson.empty();
+            });
+}
+
+bool AgentClientStore::composerImagesReady() const {
+    return std::all_of(
+            m_composerImages.begin(),
+            m_composerImages.end(),
+            [](const ComposerImage& image) {
+                return image.phase == ComposerImage::Phase::Ready &&
+                        !image.contentJson.empty();
+            });
+}
+
+std::string AgentClientStore::previewPathForContentJson(
+        const std::string& contentJson) const {
+    if (contentJson.empty() || m_imagePreviewRoot.empty()) return {};
+    const std::string hash = sha256Hex(contentJson);
+    const std::filesystem::path path =
+            std::filesystem::u8path(m_imagePreviewRoot) /
+            (hash + ".png");
+    std::error_code error;
+    return std::filesystem::is_regular_file(path, error) && !error
+            ? path.u8string()
+            : std::string();
+}
+
+std::string AgentClientStore::imagePlatformForSelection() const {
+    const ModelConfigSummary* model = selectedModelConfig();
+    if (model && model->model == "deepseek-flash") {
+        const auto deepseek = std::find_if(
+                m_imagePlatforms.platforms.begin(),
+                m_imagePlatforms.platforms.end(),
+                [](const ImagePlatformInfo& platform) {
+                    return platform.platform == "deepseek-files";
+                });
+        if (deepseek != m_imagePlatforms.platforms.end()) {
+            return deepseek->platform;
+        }
+    }
+    const auto fallback = std::find_if(
+            m_imagePlatforms.platforms.begin(),
+            m_imagePlatforms.platforms.end(),
+            [this](const ImagePlatformInfo& platform) {
+                return platform.platform == m_imagePlatforms.defaultPlatform;
+            });
+    if (fallback != m_imagePlatforms.platforms.end()) {
+        return fallback->platform;
+    }
+    return m_imagePlatforms.platforms.empty()
+            ? std::string()
+            : m_imagePlatforms.platforms.front().platform;
 }
 
 std::optional<Usage> AgentClientStore::contextUsage() const {
@@ -550,6 +669,7 @@ void AgentClientStore::selectSession(const std::string& sessionID) {
     m_permissions.clear();
     m_questions.clear();
     m_task.reset();
+    clearComposerImages(false);
     m_running = false;
     m_configurationSubmitting = false;
     m_compactionNote = "暂无上下文压缩记录";
@@ -662,6 +782,7 @@ void AgentClientStore::startNewSession() {
     m_permissions.clear();
     m_questions.clear();
     m_task.reset();
+    clearComposerImages(false);
     m_running = false;
     m_configurationSubmitting = false;
     m_loadingConversation = false;
@@ -677,6 +798,287 @@ void AgentClientStore::startNewSession() {
     syncComposerFromCurrentSession();
     notify(Change::Sidebar | Change::Conversation | Change::Composer |
            Change::Status | Change::Permissions | Change::Task);
+}
+
+void AgentClientStore::pickImages() {
+    if (m_pickingImages || m_promptSubmitting) return;
+    m_pickingImages = true;
+    notify(Change::Composer);
+
+    LFImagePickerOptions options;
+    options.maxSelection = 6;
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    LFImagePicker::pickImages(
+            options,
+            [weak](const LFImagePickResult& result) mutable {
+                postToMain([weak, result]() mutable {
+                    auto self = weak.lock();
+                    if (!self) return;
+                    self->m_pickingImages = false;
+                    if (result.canceled) {
+                        self->notify(Change::Composer);
+                        return;
+                    }
+                    if (!result.ok || result.images.empty()) {
+                        self->setError(
+                                result.error.empty()
+                                        ? "图片选择失败"
+                                        : result.error,
+                                Change::Composer);
+                        return;
+                    }
+
+                    std::vector<std::string> imageIDs;
+                    imageIDs.reserve(result.images.size());
+                    for (const LFImageInfo& selected : result.images) {
+                        if (selected.path.empty()) continue;
+                        ComposerImage image;
+                        image.id = "ci_" +
+                                std::to_string(++self->m_composerImageCounter);
+                        image.sourcePath = selected.path;
+                        image.phase = ComposerImage::Phase::Preparing;
+                        self->m_composerImages.push_back(std::move(image));
+                        imageIDs.push_back(
+                                self->m_composerImages.back().id);
+                    }
+                    if (imageIDs.empty()) {
+                        LFImagePicker::release(result.selectionID);
+                        self->notify(Change::Composer);
+                        return;
+                    }
+                    self->m_imageSelectionRemaining[result.selectionID] =
+                            static_cast<int>(imageIDs.size());
+                    self->notify(Change::Composer);
+                    for (const std::string& imageID : imageIDs) {
+                        self->processComposerImage(
+                                imageID,
+                                result.selectionID);
+                    }
+                });
+            });
+}
+
+void AgentClientStore::processComposerImage(
+        const std::string& imageID,
+        const std::string& selectionID) {
+    ComposerImage* image = findComposerImage(imageID);
+    if (!image) {
+        finishComposerSelection(imageID, selectionID);
+        return;
+    }
+
+    LFImageThumbnailOptions options;
+    options.maxWidth = 256;
+    options.maxHeight = 256;
+    options.format = LFImageThumbnailFormat::Png;
+    options.applyOrientation = true;
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    LFImageThumbnail::generate(
+            image->sourcePath,
+            options,
+            [weak, imageID, selectionID](
+                    const LFImageThumbnailResult& result) mutable {
+                postToMain(
+                        [weak,
+                         imageID,
+                         selectionID,
+                         result]() mutable {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            ComposerImage* target =
+                                    self->findComposerImage(imageID);
+                            if (!target) {
+                                self->finishComposerSelection(
+                                        imageID,
+                                        selectionID);
+                                return;
+                            }
+                            if (result.ok) {
+                                target->previewPath = result.path;
+                            }
+                            self->notify(Change::Composer);
+                            self->prepareComposerImageContent(
+                                    imageID,
+                                    selectionID);
+                        });
+            });
+}
+
+void AgentClientStore::prepareComposerImageContent(
+        const std::string& imageID,
+        const std::string& selectionID) {
+    ComposerImage* image = findComposerImage(imageID);
+    if (!image) {
+        finishComposerSelection(imageID, selectionID);
+        return;
+    }
+
+    const std::string sessionID = m_currentSessionID;
+    const std::uint64_t generation = m_sessionGeneration;
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    m_api->prepareImage(
+            image->sourcePath,
+            imagePlatformForSelection(),
+            m_modelConfigID,
+            [weak,
+             imageID,
+             selectionID,
+             sessionID,
+             generation](ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         imageID,
+                         selectionID,
+                         sessionID,
+                         generation,
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            if (generation != self->m_sessionGeneration ||
+                                sessionID != self->m_currentSessionID) {
+                                self->finishComposerSelection(
+                                        imageID,
+                                        selectionID);
+                                return;
+                            }
+                            ComposerImage* target =
+                                    self->findComposerImage(imageID);
+                            if (!target) {
+                                self->finishComposerSelection(
+                                        imageID,
+                                        selectionID);
+                                return;
+                            }
+                            if (!response.ok) {
+                                target->phase = ComposerImage::Phase::Failed;
+                                target->error = response.message;
+                                self->notify(Change::Composer | Change::Status);
+                                self->finishComposerSelection(
+                                        imageID,
+                                        selectionID);
+                                return;
+                            }
+
+                            const LFJSONValue* content = nullptr;
+                            if (response.data.isObject()) {
+                                LFJSONObject::Ptr data =
+                                        response.data.asObject();
+                                auto iterator = data->raw().find("content");
+                                if (iterator != data->raw().end()) {
+                                    content = &iterator->second;
+                                }
+                            }
+                            if (!content || !content->isObject()) {
+                                target->phase = ComposerImage::Phase::Failed;
+                                target->error = "图片服务未返回有效 content";
+                                self->notify(Change::Composer | Change::Status);
+                                self->finishComposerSelection(
+                                        imageID,
+                                        selectionID);
+                                return;
+                            }
+
+                            target->contentJson = compactJson(*content, 0);
+                            if (!target->previewPath.empty() &&
+                                !self->m_imagePreviewRoot.empty()) {
+                                const std::string hash =
+                                        sha256Hex(target->contentJson);
+                                const std::filesystem::path finalPath =
+                                        std::filesystem::u8path(
+                                                self->m_imagePreviewRoot) /
+                                        (hash + ".png");
+                                std::error_code error;
+                                if (!std::filesystem::is_regular_file(
+                                            finalPath,
+                                            error)) {
+                                    error.clear();
+                                    std::filesystem::rename(
+                                            std::filesystem::u8path(
+                                                    target->previewPath),
+                                            finalPath,
+                                            error);
+                                    if (error) {
+                                        error.clear();
+                                        std::filesystem::copy_file(
+                                                std::filesystem::u8path(
+                                                        target->previewPath),
+                                                finalPath,
+                                                std::filesystem::copy_options::overwrite_existing,
+                                                error);
+                                        LFImageThumbnail::release(
+                                                target->previewPath);
+                                    }
+                                } else {
+                                    LFImageThumbnail::release(
+                                            target->previewPath);
+                                }
+                                if (!error) {
+                                    target->previewPath =
+                                            finalPath.u8string();
+                                }
+                            }
+                            target->phase = ComposerImage::Phase::Ready;
+                            target->error.clear();
+                            self->m_error.clear();
+                            self->notify(Change::Composer | Change::Status);
+                            self->finishComposerSelection(
+                                    imageID,
+                                    selectionID);
+                        });
+            });
+}
+
+void AgentClientStore::finishComposerSelection(
+        const std::string& imageID,
+        const std::string& selectionID) {
+    (void)imageID;
+    auto iterator = m_imageSelectionRemaining.find(selectionID);
+    if (iterator == m_imageSelectionRemaining.end()) return;
+    if (--iterator->second <= 0) {
+        m_imageSelectionRemaining.erase(iterator);
+        LFImagePicker::release(selectionID);
+    }
+}
+
+void AgentClientStore::removeComposerImage(const std::string& imageID) {
+    auto iterator = std::find_if(
+            m_composerImages.begin(),
+            m_composerImages.end(),
+            [&imageID](const ComposerImage& image) {
+                return image.id == imageID;
+            });
+    if (iterator == m_composerImages.end()) return;
+    if (!iterator->previewPath.empty()) {
+        if (!m_imagePreviewRoot.empty() &&
+            iterator->previewPath.rfind(m_imagePreviewRoot, 0) == 0) {
+            std::error_code error;
+            std::filesystem::remove(
+                    std::filesystem::u8path(iterator->previewPath),
+                    error);
+        } else {
+            LFImageThumbnail::release(iterator->previewPath);
+        }
+    }
+    m_composerImages.erase(iterator);
+    notify(Change::Composer);
+}
+
+void AgentClientStore::clearComposerImages(bool keepPreviews) {
+    if (!keepPreviews) {
+        for (const ComposerImage& image : m_composerImages) {
+            if (image.previewPath.empty()) continue;
+            if (!m_imagePreviewRoot.empty() &&
+                image.previewPath.rfind(m_imagePreviewRoot, 0) == 0) {
+                std::error_code error;
+                std::filesystem::remove(
+                        std::filesystem::u8path(image.previewPath),
+                        error);
+            } else {
+                LFImageThumbnail::release(image.previewPath);
+            }
+        }
+    }
+    m_composerImages.clear();
 }
 
 void AgentClientStore::clearEventStream() {
@@ -1216,7 +1618,22 @@ void AgentClientStore::submitPrompt(
         const size_t end = text.find_last_not_of(" \t\r\n");
         return text.substr(begin, end - begin + 1);
     }();
-    if (trimmed.empty()) {
+    std::vector<std::string> contentJson;
+    contentJson.reserve(m_composerImages.size());
+    for (const ComposerImage& image : m_composerImages) {
+        if (image.phase != ComposerImage::Phase::Ready ||
+            image.contentJson.empty()) {
+            setError(
+                    image.phase == ComposerImage::Phase::Failed
+                            ? "请移除或重新选择失败的图片"
+                            : "请等待图片处理完成",
+                    Change::Composer);
+            if (callback) callback(false);
+            return;
+        }
+        contentJson.push_back(image.contentJson);
+    }
+    if (trimmed.empty() && contentJson.empty()) {
         if (callback) callback(false);
         return;
     }
@@ -1240,6 +1657,7 @@ void AgentClientStore::submitPrompt(
     m_api->sendPrompt(
             sessionID,
             trimmed,
+            contentJson,
             "steer",
             [weak, sessionID, generation, callback](ApiResponse response) mutable {
                 postToMain(
@@ -1267,6 +1685,7 @@ void AgentClientStore::submitPrompt(
                                 return;
                             }
                             self->m_error.clear();
+                            self->clearComposerImages(true);
                             self->notify(Change::Composer | Change::Status);
                             if (callback) callback(true);
                         });
@@ -1434,6 +1853,7 @@ void AgentClientStore::setModelConfigID(const std::string& configID) {
         return;
     }
     m_modelConfigID = configID;
+    clearComposerImages(false);
     if (configID.empty()) {
         m_reasoningEffort.clear();
         notify(Change::Composer);

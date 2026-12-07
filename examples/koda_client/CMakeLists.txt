@@ -32,6 +32,7 @@ add_library(agent-client STATIC
         AgentClient.cpp
         MobileAgentClientApp.cpp
         model/AgentModels.cpp
+        model/HashUtils.cpp
         model/JsonUtils.cpp
         network/HttplibNetworkClient.cpp
         transport/SseParser.cpp
@@ -67,6 +68,8 @@ target_link_libraries(agent-client
         PRIVATE
         koda_server
         path-provider
+        image-picker
+        image-thumbnail
         tools-plugin
         http-client-plugin
         Threads::Threads
