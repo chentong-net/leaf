@@ -6,6 +6,7 @@
 #include "plugin/LFPlugin.h"
 
 #include <algorithm>
+#include <cctype>
 #include <utility>
 
 namespace {
@@ -14,6 +15,19 @@ std::string toUtf8(NSString* value) {
     if (value.length == 0) return {};
     const char* text = value.UTF8String;
     return text ? std::string(text) : std::string();
+}
+
+bool validSelectionID(const std::string& selectionID) {
+    if (selectionID.size() < 4 || selectionID.size() > 80 ||
+        selectionID.compare(0, 3, "cp_") != 0) {
+        return false;
+    }
+    return std::all_of(
+            selectionID.begin() + 3,
+            selectionID.end(),
+            [](unsigned char character) {
+                return std::isalnum(character) || character == '-';
+            });
 }
 
 UTType* imageTypeForURL(NSURL* url) {
@@ -135,25 +149,29 @@ bool writeSnapshot(
         clipboard_plugin::ClipboardImageInfo* info) {
     id source = snapshot[@"source"];
     CGImageSourceRef imageSource = nil;
+    BOOL accessing = NO;
     if ([source isKindOfClass:[NSURL class]]) {
         NSURL* url = (NSURL*)source;
-        BOOL accessing = [url startAccessingSecurityScopedResource];
+        accessing = [url startAccessingSecurityScopedResource];
         imageSource = CGImageSourceCreateWithURL(
                 (__bridge CFURLRef)url,
                 nil);
-        if (accessing) [url stopAccessingSecurityScopedResource];
     } else if ([source isKindOfClass:[NSData class]]) {
         imageSource = CGImageSourceCreateWithData(
                 (__bridge CFDataRef)(NSData*)source,
                 nil);
     }
-    if (imageSource == nil) return false;
+    if (imageSource == nil) {
+        if (accessing) [(NSURL*)source stopAccessingSecurityScopedResource];
+        return false;
+    }
 
     int width = 0;
     int height = 0;
     const bool written =
             writePng(imageSource, destinationPath, &width, &height);
     CFRelease(imageSource);
+    if (accessing) [(NSURL*)source stopAccessingSecurityScopedResource];
     if (!written) return false;
 
     NSDictionary* attributes = [NSFileManager.defaultManager
@@ -275,7 +293,7 @@ void ClipboardPlugin::readImages(Callback callback) {
 }
 
 void ClipboardPlugin::release(const std::string& selectionID) {
-    if (selectionID.empty()) return;
+    if (!validSelectionID(selectionID)) return;
     LFPluginCenter::dispatchToMain([selectionID]() {
         NSString* identifier =
                 [NSString stringWithUTF8String:selectionID.c_str()];
