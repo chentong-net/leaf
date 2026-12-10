@@ -457,6 +457,12 @@ bool canBreakBetween(const std::vector<GraphemeUnit>& units,
     if (previous.breakableHyphen || previous.first == 0x200B) {
         return true;
     }
+    const bool followsCjkText =
+            previous.cjk ||
+            (previousIndex > 0 && units[previousIndex - 1].cjk);
+    if (previous.closingPunctuation && followsCjkText) {
+        return true;
+    }
     if (shortCjkRunLeadsIntoLatin(units, nextIndex)) {
         return false;
     }
