@@ -1,7 +1,9 @@
 #include "AgentClientPage.h"
 
+#include "AgentSettingsPanel.h"
 #include "AgentTheme.h"
 #include "ClipboardPlugin.h"
+#include "event/LFEventDispatcher.h"
 #include "LFMarkdownParser.h"
 #include "LFMarkdownRenderer.h"
 #include "text/LFTextLayout.h"
@@ -732,6 +734,21 @@ void AgentClientPage::refreshSidebar() {
             LFFontWeight::SemiBold);
     brandName->setFlexGrow(1.0f);
     brand->addChild(brandName);
+
+    auto promptProfiles = makeButton(
+            "智能体",
+            32.0f,
+            0x00000000,
+            theme::kTextDim);
+    promptProfiles->setBorder(0.0f, 0x00000000);
+    promptProfiles->setFontSize(12.0f);
+    promptProfiles->setOnClick(
+            [weak = weak_from_this()](LFButton*) {
+                if (auto self = weak.lock()) {
+                    self->showPromptProfiles();
+                }
+            });
+    brand->addChild(promptProfiles);
 
     auto settingsButton = makeButton(
             "设置",
@@ -2992,6 +3009,23 @@ void AgentClientPage::showMobileNavigation() {
     });
     actions->addChild(newSession);
 
+    auto promptProfiles = makeButton(
+            "智能体",
+            38.0f,
+            theme::kPanel,
+            theme::kText);
+    promptProfiles->setWidth(74.0f);
+    promptProfiles->setPadding(LFLayoutEdge::Horizontal, 6.0f);
+    promptProfiles->setFontSize(12.5f);
+    promptProfiles->setOnClick(
+            [weak = weak_from_this(), weakOverlay](LFButton*) {
+                auto self = weak.lock();
+                if (!self) return;
+                if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+                self->showPromptProfiles();
+            });
+    actions->addChild(promptProfiles);
+
     auto settings = makeButton(
             "设置",
             38.0f,
@@ -3195,201 +3229,37 @@ void AgentClientPage::showSessionRename() {
 }
 
 void AgentClientPage::showSettings() {
-    if (!m_settingsOverlay) {
-        m_settingsOverlay = LFOverlay::create();
-        m_settingsOverlay->setModal(true);
-        m_settingsOverlay->setDismissOnBarrierTap(true);
-        m_settingsOverlay->setBarrierColor(0x7309090B);
-        m_settingsOverlay->setOnDismiss([weak = weak_from_this()]() {
-            auto self = weak.lock();
-            if (self && !self->m_mobile && self->m_input &&
-                self->m_store->questions().empty()) {
-                self->m_input->requestFocus();
-            }
-        });
+    LFEventDispatcher::getInstance().clearFocus();
+    if (!m_settingsPanel) {
+        m_settingsPanel = AgentSettingsPanel::create(
+                m_store,
+                m_mobile,
+                [weak = weak_from_this()]() {
+                    auto self = weak.lock();
+                    if (self && !self->m_mobile && self->m_input &&
+                        self->m_store->questions().empty()) {
+                        self->m_input->requestFocus();
+                    }
+                });
     }
+    m_settingsPanel->show();
+}
 
-    auto panel = LFLinear::createVertical();
-    panel->setWidth(m_mobile ? 360.0f : 540.0f);
-    panel->wrapContentHeight();
-    panel->setPadding(LFLayoutEdge::All, 24.0f);
-    panel->setSpacing(12.0f);
-    panel->setBackgroundColor(theme::kBackground);
-    panel->setBorder(1.0f, theme::kBorderStrong);
-    panel->setBorderRadius(16.0f);
-    panel->setShadow(0.0f, 8.0f, 30.0f, 0.0f, 0x1F000000);
-
-    auto header = LFLinear::createHorizontal();
-    header->matchParentWidth();
-    header->wrapContentHeight();
-    header->setGravity(LFAlignment::Start, LFAlignment::Center);
-    header->setSpacing(8.0f);
-    panel->addChild(header);
-
-    auto heading = makeText(
-            "Koda Server 与工作区",
-            20.0f,
-            theme::kText,
-            LFFontWeight::SemiBold);
-    heading->setFlexGrow(1.0f);
-    header->addChild(heading);
-
-    auto close = makeButton(
-            "关闭",
-            34.0f,
-            0x00000000,
-            theme::kTextDim);
-    close->setBorder(0.0f, 0x00000000);
-    header->addChild(close);
-    panel->addChild(makeBlockText(
-            "Koda Client 会在启动时同步启动本机 Koda Server。",
-            12.5f,
-            theme::kTextDim));
-
-    panel->addChild(makeBlockText(
-            "当前服务：" + m_store->baseUrl(),
-            12.0f,
-            theme::kText));
-
-    panel->addChild(makeBlockText(
-            "端口被占用时，客户端会更新 koda_server_config.toml 并改用可用端口。",
-            11.5f,
-            theme::kTextFaint));
-
-    auto divider = LFBox::create();
-    divider->matchParentWidth();
-    divider->setHeight(1.0f);
-    divider->setBackgroundColor(theme::kBorder);
-    divider->setMargin(LFLayoutEdge::Vertical, 3.0f);
-    panel->addChild(divider);
-
-    if (m_mobile) {
-        panel->addChild(makeBlockText(
-                "移动端工作区固定为应用内部项目目录，不支持手动添加。",
-                12.0f,
-                theme::kTextDim));
-        std::weak_ptr<LFOverlay> mobileOverlay = m_settingsOverlay;
-        close->setOnClick([mobileOverlay](LFButton*) {
-            if (auto overlay = mobileOverlay.lock()) overlay->dismiss();
-        });
-        m_settingsOverlay->show(panel, LFBoxAlign::Center);
-        return;
+void AgentClientPage::showPromptProfiles() {
+    LFEventDispatcher::getInstance().clearFocus();
+    if (!m_promptProfilesPanel) {
+        m_promptProfilesPanel = AgentPromptProfilesPanel::create(
+                m_store,
+                m_mobile,
+                [weak = weak_from_this()]() {
+                    auto self = weak.lock();
+                    if (self && !self->m_mobile && self->m_input &&
+                        self->m_store->questions().empty()) {
+                        self->m_input->requestFocus();
+                    }
+                });
     }
-
-    panel->addChild(makeBlockText(
-            "添加工作区",
-            13.0f,
-            theme::kText,
-            LFFontWeight::SemiBold));
-    panel->addChild(makeBlockText(
-            "目录必须存在于本机。",
-            11.5f,
-            theme::kTextFaint));
-
-    auto workspaceRow = LFLinear::createHorizontal();
-    workspaceRow->matchParentWidth();
-    workspaceRow->wrapContentHeight();
-    workspaceRow->setGravity(LFAlignment::Start, LFAlignment::Center);
-    workspaceRow->setSpacing(8.0f);
-    panel->addChild(workspaceRow);
-
-    auto workspaceInput = LFInput::create();
-    workspaceInput->setFlexGrow(1.0f);
-    workspaceInput->setFlexShrink(1.0f);
-    workspaceInput->setHeight(42.0f);
-    workspaceInput->setFontSize(13.5f);
-    const char* home = std::getenv("HOME");
-    workspaceInput->setPlaceholder(
-            m_mobile && home
-                    ? std::string(home) + "/project"
-                    : "/Users/you/project");
-    workspaceRow->addChild(workspaceInput);
-
-    auto addWorkspaceButton = makeButton(
-            "添加",
-            42.0f,
-            theme::kPanel,
-            theme::kText);
-    addWorkspaceButton->setWidth(72.0f);
-    workspaceRow->addChild(addWorkspaceButton);
-
-    auto workspaceHint = makeBlockText(
-            "",
-            11.5f,
-            theme::kTextFaint);
-    workspaceHint->setVisible(false);
-    workspaceHint->setDisplay(LFDisplay::None);
-    panel->addChild(workspaceHint);
-
-    std::weak_ptr<AgentClientPage> weak = weak_from_this();
-    addWorkspaceButton->setOnClick(
-            [weak, workspaceInput, workspaceHint](LFButton*) {
-                auto self = weak.lock();
-                if (!self) return;
-                const std::string directory = trimmed(workspaceInput->getText());
-                if (directory.empty()) {
-                    workspaceHint->setText("请输入工作区目录");
-                    workspaceHint->setTextColor(theme::kDanger);
-                    workspaceHint->setVisible(true);
-                    workspaceHint->setDisplay(LFDisplay::Flex);
-                    return;
-                }
-                workspaceHint->setText("正在添加…");
-                workspaceHint->setTextColor(theme::kTextFaint);
-                workspaceHint->setVisible(true);
-                workspaceHint->setDisplay(LFDisplay::Flex);
-                std::weak_ptr<AgentClientStore> weakStore = self->m_store;
-                self->m_store->addWorkspace(
-                        directory,
-                        [weakStore, workspaceHint](bool ok) {
-                            std::string message = ok
-                                    ? "工作区已添加"
-                                    : "添加失败";
-                            if (!ok) {
-                                if (auto store = weakStore.lock()) {
-                                    if (!store->error().empty()) {
-                                        message = store->error();
-                                    }
-                                }
-                            }
-                            workspaceHint->setText(
-                                    message);
-                            workspaceHint->setTextColor(
-                                    ok ? theme::kSuccess : theme::kDanger);
-                            workspaceHint->setVisible(true);
-                            workspaceHint->setDisplay(LFDisplay::Flex);
-                        });
-            });
-
-    std::weak_ptr<LFOverlay> weakOverlay = m_settingsOverlay;
-    auto dismissOnShortcut =
-            [weakOverlay](LFKeyCode key, uint32_t modifiers) {
-                const bool command =
-                        (modifiers & LFKeyModSuper) != 0;
-                if (key != LFKeyCode::Escape &&
-                    !(command && key == LFKeyCode::Comma)) {
-                    return false;
-                }
-                if (auto overlay = weakOverlay.lock()) {
-                    overlay->dismiss();
-                }
-                return true;
-            };
-    workspaceInput->setOnShortcut(dismissOnShortcut);
-    close->setOnClick([weakOverlay](LFButton*) {
-        if (auto overlay = weakOverlay.lock()) overlay->dismiss();
-    });
-
-    m_settingsOverlay->show(panel, LFBoxAlign::Center);
-    if (!m_mobile) {
-        std::weak_ptr<LFInput> weakWorkspaceInput = workspaceInput;
-        LFEngine::getInstance().addFrameTask([weakWorkspaceInput]() {
-            if (auto input = weakWorkspaceInput.lock()) {
-                input->requestFocus();
-            }
-            return false;
-        });
-    }
+    m_promptProfilesPanel->show();
 }
 
 } // namespace agent_client

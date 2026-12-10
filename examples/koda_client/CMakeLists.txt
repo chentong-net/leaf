@@ -44,6 +44,7 @@ add_library(agent-client STATIC
         server/KodaServerBackground.cpp
         state/AgentClientStore.cpp
         ui/AgentClientPage.cpp
+        ui/AgentSettingsPanel.cpp
 )
 
 set_target_properties(agent-client PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -71,6 +72,7 @@ target_link_libraries(agent-client
         markdown
         PRIVATE
         koda_server
+        checkbox
         path-provider
         image-picker
         image-thumbnail

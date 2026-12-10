@@ -12,6 +12,9 @@
 
 namespace agent_client {
 
+class AgentPromptProfilesPanel;
+class AgentSettingsPanel;
+
 class AgentClientPage final
         : public std::enable_shared_from_this<AgentClientPage> {
 public:
@@ -59,6 +62,7 @@ private:
     void updateSendEnabled();
     void submitCurrentInput();
     void showSettings();
+    void showPromptProfiles();
     void showMobileNavigation();
     void showSessionActions();
     void showSessionRename();
@@ -119,7 +123,8 @@ private:
     std::shared_ptr<LFDropdown> m_modelDropdown;
     std::shared_ptr<LFDropdown> m_profileDropdown;
     std::shared_ptr<LFDropdown> m_reasoningDropdown;
-    std::shared_ptr<LFOverlay> m_settingsOverlay;
+    std::shared_ptr<AgentSettingsPanel> m_settingsPanel;
+    std::shared_ptr<AgentPromptProfilesPanel> m_promptProfilesPanel;
     std::shared_ptr<LFOverlay> m_mobileNavigationOverlay;
     std::shared_ptr<LFOverlay> m_sessionOverlay;
     std::vector<std::string> m_modelOptionIDs;
