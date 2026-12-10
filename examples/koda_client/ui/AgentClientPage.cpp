@@ -1243,12 +1243,14 @@ AgentClientPage::MessageViewState AgentClientPage::createMessageViewState(
             } else {
                 hasImages = true;
                 const float imageSize = m_mobile ? 80.0f : 96.0f;
+                constexpr float imageRadius = 12.0f;
+                constexpr float imageBorderWidth = 1.0f;
                 auto imageBox = LFBox::create();
                 imageBox->setWidth(imageSize);
                 imageBox->setHeight(imageSize);
                 imageBox->setBackgroundColor(theme::kHover);
-                imageBox->setBorder(1.0f, theme::kBorder);
-                imageBox->setBorderRadius(12.0f);
+                imageBox->setBorder(imageBorderWidth, theme::kBorder);
+                imageBox->setBorderRadius(imageRadius);
                 imageBox->setMasksToBounds(true);
 
                 const std::string previewPath =
@@ -1259,6 +1261,8 @@ AgentClientPage::MessageViewState AgentClientPage::createMessageViewState(
                     image->setFit(LFImageFit::Cover);
                     image->matchParentWidth();
                     image->matchParentHeight();
+                    image->setBorderRadius(
+                            std::max(0.0f, imageRadius - imageBorderWidth));
                     imageBox->addChild(image, LFBoxAlign::MatchParent);
                 } else {
                     auto placeholder = makeBlockText(
