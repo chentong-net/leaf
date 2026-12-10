@@ -4,6 +4,7 @@ import { AudioPlayerPlugin } from 'audio_player'
 import { I18nPlugin } from 'i18n'
 import { Context } from '@kit.AbilityKit'
 import { LeafView, PluginRegistry } from 'leaf_ohos'
+import { KodaHttpClientPlugin } from '../plugin/KodaHttpClientPlugin'
 
 @Entry
 @Component
@@ -22,6 +23,7 @@ struct Index {
     PluginRegistry.getInstance().register(new PathProviderPlugin(context));
     PluginRegistry.getInstance().register(new AudioPlayerPlugin());
     PluginRegistry.getInstance().register(new I18nPlugin());
+    PluginRegistry.getInstance().register(new KodaHttpClientPlugin());
     this.pluginRegistered = true;
   }
 
