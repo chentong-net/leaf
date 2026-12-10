@@ -10,3 +10,15 @@ export const notifyPluginResult: (
   data: string,
   error: string
 ) => void;
+export const getTextInputFocusRevision: () => number;
+export const clearTextInputFocus: () => void;
+export const dispatchTextInputDelta: (
+  previousText: string,
+  nextText: string
+) => void;
+export const dispatchTextInputKey: (
+  type: number,
+  keyCode: number,
+  modifiers: number,
+  repeat: boolean
+) => void;

@@ -1,6 +1,7 @@
 import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { clearTextInputFocus } from 'libleaf_ohos.so';
 
 const DOMAIN = 0x0000;
 
@@ -42,6 +43,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onBackground(): void {
+    clearTextInputFocus();
     // Ability has back to background
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onBackground');
   }

@@ -1,12 +1,17 @@
 #include "napi/native_api.h"
 #include <rawfile/raw_file_manager.h>
 #include "LFEngine.h"
+#include "event/LFEventDispatcher.h"
 #include "plugin/LFNativeSender.h"
+#include "text/LFTextLayout.h"
+#include <algorithm>
+#include <cstdint>
 #include <thread>
 #include <atomic>
 #include <deque>
 #include <mutex>
 #include <memory>
+#include <string_view>
 
 extern "C" {
 void leaf_init(std::function<std::vector<unsigned char>(const char *path)> loader);
@@ -32,7 +37,8 @@ std::atomic<float> g_density = 1.0f;
 std::mutex g_pluginBridgeMutex;
 napi_threadsafe_function g_pluginDispatchTsfn = nullptr;
 std::atomic<uint64_t> g_pluginDispatchGeneration{0};
-std::mutex g_touchQueueMutex;
+std::mutex g_inputQueueMutex;
+std::atomic<bool> g_clearTextInputFocusRequested{false};
 
 namespace {
 
@@ -42,13 +48,29 @@ struct PendingMethodCall {
     std::string args;
 };
 
-struct PendingTouchEvent {
-    LFTouchEventType type;
-    std::vector<LFTouchPoint> touches;
-    std::vector<LFTouchID> changedIds;
+enum class PendingInputType {
+    Touch,
+    TextDelta,
+    Key
 };
 
-std::deque<PendingTouchEvent> g_pendingTouchEvents;
+struct PendingInputEvent {
+    PendingInputType inputType = PendingInputType::Touch;
+
+    LFTouchEventType touchType = LFTouchEventType::Down;
+    std::vector<LFTouchPoint> touches;
+    std::vector<LFTouchID> changedIds;
+
+    std::string previousText;
+    std::string nextText;
+
+    LFKeyEventType keyType = LFKeyEventType::Down;
+    LFKeyCode keyCode = LFKeyCode::Unknown;
+    uint32_t modifiers = LFKeyModNone;
+    bool repeat = false;
+};
+
+std::deque<PendingInputEvent> g_pendingInputEvents;
 
 std::string ToStdString(napi_env env, napi_value value) {
     if (!env || !value) {
@@ -128,8 +150,8 @@ void TsfnFinalize(napi_env env, void* finalize_data, void* finalize_hint) {
     LFNativeSender::getInstance().bindTarget(nullptr);
     LFNativeSender::getInstance().clearPending();
     {
-        std::lock_guard<std::mutex> lock(g_touchQueueMutex);
-        g_pendingTouchEvents.clear();
+        std::lock_guard<std::mutex> lock(g_inputQueueMutex);
+        g_pendingInputEvents.clear();
     }
     LFEngine::getInstance().discardContext();
 }
@@ -154,6 +176,90 @@ void DispatchMethodCallToArkTS(const LFMethodCall& call) {
         delete pending;
         ResolveBridgeError(call.requestId, -13, "ohos_dispatch_enqueue_failed");
     }
+}
+
+void ApplyTextInputDelta(std::string_view previousText, std::string_view nextText) {
+    size_t prefix = 0;
+    const size_t commonLimit = std::min(previousText.size(), nextText.size());
+    while (prefix < commonLimit && previousText[prefix] == nextText[prefix]) {
+        ++prefix;
+    }
+    while (prefix > 0 &&
+           prefix < previousText.size() &&
+           (static_cast<unsigned char>(previousText[prefix]) & 0xC0U) == 0x80U) {
+        --prefix;
+    }
+
+    size_t suffix = 0;
+    while (suffix + prefix < previousText.size() &&
+           suffix + prefix < nextText.size() &&
+           previousText[previousText.size() - 1 - suffix] ==
+                   nextText[nextText.size() - 1 - suffix]) {
+        ++suffix;
+    }
+    while (suffix > 0 &&
+           (static_cast<unsigned char>(
+                    previousText[previousText.size() - suffix]) &
+                    0xC0U) == 0x80U) {
+        --suffix;
+    }
+
+    const std::string_view deleted = previousText.substr(
+            prefix,
+            previousText.size() - prefix - suffix);
+    const size_t backspaceCount = LFGraphemeCount(deleted);
+    for (size_t index = 0; index < backspaceCount; ++index) {
+        LFEventDispatcher::getInstance().dispatchKeyEvent(
+                LFKeyEventType::Down,
+                LFKeyCode::Backspace);
+        LFEventDispatcher::getInstance().dispatchKeyEvent(
+                LFKeyEventType::Up,
+                LFKeyCode::Backspace);
+    }
+
+    const std::string_view inserted = nextText.substr(
+            prefix,
+            nextText.size() - prefix - suffix);
+    for (size_t offset = 0; offset < inserted.size();) {
+        const unsigned char lead = static_cast<unsigned char>(inserted[offset]);
+        uint32_t codepoint = lead;
+        size_t length = 1;
+        if ((lead & 0xE0U) == 0xC0U) {
+            codepoint = lead & 0x1FU;
+            length = 2;
+        } else if ((lead & 0xF0U) == 0xE0U) {
+            codepoint = lead & 0x0FU;
+            length = 3;
+        } else if ((lead & 0xF8U) == 0xF0U) {
+            codepoint = lead & 0x07U;
+            length = 4;
+        }
+        if (offset + length > inserted.size()) break;
+        for (size_t index = 1; index < length; ++index) {
+            codepoint = (codepoint << 6U) |
+                    (static_cast<unsigned char>(inserted[offset + index]) &
+                            0x3FU);
+        }
+        if (codepoint == '\r' || codepoint == '\n') {
+            LFEventDispatcher::getInstance().dispatchKeyEvent(
+                    LFKeyEventType::Down,
+                    LFKeyCode::Enter);
+            LFEventDispatcher::getInstance().dispatchKeyEvent(
+                    LFKeyEventType::Up,
+                    LFKeyCode::Enter);
+        } else if (codepoint >= 32) {
+            LFEventDispatcher::getInstance().dispatchCharInput(codepoint);
+        }
+        offset += length;
+    }
+}
+
+void EnqueueInputEvent(PendingInputEvent event) {
+    std::lock_guard<std::mutex> lock(g_inputQueueMutex);
+    if (g_pendingInputEvents.size() >= 256) {
+        g_pendingInputEvents.pop_front();
+    }
+    g_pendingInputEvents.push_back(std::move(event));
 }
 
 } // namespace
@@ -374,23 +480,23 @@ void DispatchTouchEvent(OH_NativeXComponent* component, void* window) {
         return;
     }
 
-    PendingTouchEvent pending;
-    pending.type = leafType;
+    PendingInputEvent pending;
+    pending.inputType = PendingInputType::Touch;
+    pending.touchType = leafType;
     pending.touches = std::move(touches);
     pending.changedIds = std::move(changedIDs);
-
-    std::lock_guard<std::mutex> lock(g_touchQueueMutex);
-    if (g_pendingTouchEvents.size() >= 256) {
-        g_pendingTouchEvents.pop_front();
-    }
-    g_pendingTouchEvents.push_back(std::move(pending));
+    EnqueueInputEvent(std::move(pending));
 }
 
 extern "C" void leaf_process_pending_input() {
-    std::deque<PendingTouchEvent> pendingEvents;
+    if (g_clearTextInputFocusRequested.exchange(false)) {
+        LFEventDispatcher::getInstance().clearFocus();
+    }
+
+    std::deque<PendingInputEvent> pendingEvents;
     {
-        std::lock_guard<std::mutex> lock(g_touchQueueMutex);
-        pendingEvents.swap(g_pendingTouchEvents);
+        std::lock_guard<std::mutex> lock(g_inputQueueMutex);
+        pendingEvents.swap(g_pendingInputEvents);
     }
 
     auto root = LFEngine::getInstance().getRoot();
@@ -399,12 +505,27 @@ extern "C" void leaf_process_pending_input() {
     }
 
     for (const auto& event : pendingEvents) {
-        LFEventDispatcher::getInstance().dispatchTouchEvent(
-                event.type,
-                event.touches,
-                event.changedIds,
-                root
-        );
+        switch (event.inputType) {
+            case PendingInputType::Touch:
+                LFEventDispatcher::getInstance().dispatchTouchEvent(
+                        event.touchType,
+                        event.touches,
+                        event.changedIds,
+                        root
+                );
+                break;
+            case PendingInputType::TextDelta:
+                ApplyTextInputDelta(event.previousText, event.nextText);
+                break;
+            case PendingInputType::Key:
+                LFEventDispatcher::getInstance().dispatchKeyEvent(
+                        event.keyType,
+                        event.keyCode,
+                        event.modifiers,
+                        event.repeat
+                );
+                break;
+        }
     }
 }
 
@@ -519,13 +640,79 @@ static napi_value NotifyPluginResult(napi_env env, napi_callback_info info) {
     return nullptr;
 }
 
+static napi_value GetTextInputFocusRevision(
+        napi_env env, napi_callback_info info) {
+    const uint64_t revision =
+            LFEventDispatcher::getInstance().getTextInputFocusRevision();
+    napi_value result = nullptr;
+    napi_create_double(env, static_cast<double>(revision), &result);
+    return result;
+}
+
+static napi_value ClearTextInputFocus(
+        napi_env env, napi_callback_info info) {
+    (void)env;
+    (void)info;
+    g_clearTextInputFocusRequested.store(true);
+    return nullptr;
+}
+
+static napi_value DispatchTextInputDelta(
+        napi_env env, napi_callback_info info) {
+    size_t argc = 2;
+    napi_value args[2] = {nullptr, nullptr};
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        return nullptr;
+    }
+
+    PendingInputEvent event;
+    event.inputType = PendingInputType::TextDelta;
+    event.previousText = ToStdString(env, args[0]);
+    event.nextText = ToStdString(env, args[1]);
+    EnqueueInputEvent(std::move(event));
+    return nullptr;
+}
+
+static napi_value DispatchTextInputKey(
+        napi_env env, napi_callback_info info) {
+    size_t argc = 4;
+    napi_value args[4] = {nullptr, nullptr, nullptr, nullptr};
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 4) {
+        return nullptr;
+    }
+
+    int32_t type = 0;
+    int32_t keyCode = 0;
+    uint32_t modifiers = 0;
+    bool repeat = false;
+    napi_get_value_int32(env, args[0], &type);
+    napi_get_value_int32(env, args[1], &keyCode);
+    napi_get_value_uint32(env, args[2], &modifiers);
+    napi_get_value_bool(env, args[3], &repeat);
+
+    PendingInputEvent event;
+    event.inputType = PendingInputType::Key;
+    event.keyType = type == 1 ? LFKeyEventType::Up : LFKeyEventType::Down;
+    event.keyCode = static_cast<LFKeyCode>(keyCode);
+    event.modifiers = modifiers;
+    event.repeat = repeat;
+    EnqueueInputEvent(std::move(event));
+    return nullptr;
+}
+
 static napi_value Export(napi_env env, napi_value exports) {
     napi_property_descriptor desc[] = {
         {"initEngine", nullptr, InitEngine, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"registerPluginDispatcher", nullptr, RegisterPluginDispatcher, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"notifyPluginResult", nullptr, NotifyPluginResult, nullptr, nullptr, nullptr, napi_default, nullptr}
+        {"notifyPluginResult", nullptr, NotifyPluginResult, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"getTextInputFocusRevision", nullptr, GetTextInputFocusRevision, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"clearTextInputFocus", nullptr, ClearTextInputFocus, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"dispatchTextInputDelta", nullptr, DispatchTextInputDelta, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"dispatchTextInputKey", nullptr, DispatchTextInputKey, nullptr, nullptr, nullptr, napi_default, nullptr}
     };
-    napi_define_properties(env, exports, 3, desc);
+    napi_define_properties(env, exports, 7, desc);
 
     napi_value exportInstance = nullptr;
     if (napi_get_named_property(env, exports, OH_NATIVE_XCOMPONENT_OBJ, &exportInstance) == napi_ok) {
