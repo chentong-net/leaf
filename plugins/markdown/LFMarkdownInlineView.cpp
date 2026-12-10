@@ -490,14 +490,27 @@ void LFMarkdownInlineView::onDrawContent(LFPaint& paint) {
             const float fragmentWidth = std::max(0.0f, bounds.advance);
 
             if (run.style.code) {
+                const LFFontMetrics metrics = renderer->measureFontMetrics(
+                    font,
+                    fontSize,
+                    m_lineHeight
+                );
+                const float ascender =
+                    std::isfinite(metrics.ascender) && metrics.ascender > 0.0f
+                        ? metrics.ascender
+                        : fontSize;
+                const float descender =
+                    std::isfinite(metrics.descender) && metrics.descender <= 0.0f
+                        ? metrics.descender
+                        : 0.0f;
                 paint.drawRoundedRect(
                     {
                         cursorX,
-                        lineTop + kInlineCodeVerticalPadding,
+                        baseline - ascender - kInlineCodeVerticalPadding,
                         fragmentWidth + kInlineCodeHorizontalPadding,
                         std::max(
                             0.0f,
-                            layout->lineAdvance -
+                            ascender - descender +
                                 kInlineCodeVerticalPadding * 2.0f
                         )
                     },
