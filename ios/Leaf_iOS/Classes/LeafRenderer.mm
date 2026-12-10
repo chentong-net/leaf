@@ -146,7 +146,7 @@ struct NativeKeyEvent {
     std::mutex _inputQueueMutex;
     std::deque<NativeKeyEvent> _keyEventQueue;
     std::deque<uint32_t> _charInputQueue;
-    BOOL _lastTextInputFocused;
+    uint64_t _lastTextInputFocusRevision;
 }
 
 - (instancetype)initWithView:(UIView *)view {
@@ -170,7 +170,7 @@ struct NativeKeyEvent {
     _engineInitialized = NO;
     _lastFrameTimestamp = 0;
     _nextTouchId = 1;
-    _lastTextInputFocused = NO;
+    _lastTextInputFocusRevision = 0;
 
 #ifndef LEAF_USE_METAL
     [self setupOpenGLESContext];
@@ -436,20 +436,34 @@ struct NativeKeyEvent {
 }
 
 - (void)syncTextInputFocusState {
-    BOOL focused = (LFEventDispatcher::getInstance().getFocusedNode() != nullptr) ? YES : NO;
-    if (focused == _lastTextInputFocused) {
+    const uint64_t revision =
+            LFEventDispatcher::getInstance().getTextInputFocusRevision();
+    if (revision == _lastTextInputFocusRevision) {
         return;
     }
-    _lastTextInputFocused = focused;
+    _lastTextInputFocusRevision = revision;
 
-    LeafTextInputFocusChangedHandler callback = self.onTextInputFocusChanged;
+    LeafTextInputFocusRevisionChangedHandler callback =
+            self.onTextInputFocusRevisionChanged;
     if (!callback) {
         return;
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
-        callback(focused);
+        callback(revision);
     });
+}
+
+- (void)clearTextInputFocus {
+    auto clearFocus = ^{
+        LFEventDispatcher::getInstance().clearFocus();
+        [self syncTextInputFocusState];
+    };
+    if ([NSThread isMainThread]) {
+        clearFocus();
+    } else {
+        dispatch_async(dispatch_get_main_queue(), clearFocus);
+    }
 }
 
 - (void)handleTouchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {

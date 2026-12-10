@@ -56,12 +56,14 @@
 
 @interface LeafView ()
 @property (nonatomic, strong) LeafRenderer *renderer;
-@property (nonatomic, assign) BOOL textInputFocused;
+@property (nonatomic, assign) uint64_t textInputFocusRevision;
 @property (nonatomic, strong) NSMutableString *textBuffer;
 @property (nonatomic, strong) NSMutableString *lastCommittedBuffer;
 @property (nonatomic, assign) NSRange selectedRangeValue;
 @property (nonatomic, assign) NSRange markedRangeValue;
 @property (nonatomic, strong) UITextInputStringTokenizer *textTokenizer;
+- (void)handleTextInputFocusRevisionChanged:(uint64_t)revision;
+- (void)applicationWillResignActive:(NSNotification *)notification;
 @end
 
 @implementation LeafView {
@@ -104,7 +106,7 @@
     self.contentScaleFactor = UIScreen.mainScreen.scale;
     self.multipleTouchEnabled = YES;
     self.opaque = YES;
-    self.textInputFocused = NO;
+    self.textInputFocusRevision = 0;
     self.textBuffer = [NSMutableString string];
     self.lastCommittedBuffer = [NSMutableString string];
     self.selectedRangeValue = NSMakeRange(0, 0);
@@ -123,13 +125,22 @@
     self.renderer = [[LeafRenderer alloc] initWithView:self];
 
     __weak typeof(self) weakSelf = self;
-    self.renderer.onTextInputFocusChanged = ^(BOOL focused) {
+    self.renderer.onTextInputFocusRevisionChanged = ^(uint64_t revision) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
             return;
         }
-        [strongSelf handleTextInputFocusChanged:focused];
+        [strongSelf handleTextInputFocusRevisionChanged:revision];
     };
+    [[NSNotificationCenter defaultCenter]
+            addObserver:self
+               selector:@selector(applicationWillResignActive:)
+                   name:UIApplicationWillResignActiveNotification
+                 object:nil];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)setOnEngineReady:(dispatch_block_t)onEngineReady {
@@ -146,12 +157,13 @@
     [super didMoveToWindow];
     if (self.window) {
         [self startRendering];
-        if (self.textInputFocused) {
+        if (self.textInputFocusRevision != 0) {
             [self becomeFirstResponder];
         }
     } else {
         [self stopRendering];
         [self resignFirstResponder];
+        [self.renderer clearTextInputFocus];
     }
 }
 
@@ -684,15 +696,24 @@
 
 #pragma mark - Focus sync
 
-- (void)handleTextInputFocusChanged:(BOOL)focused {
-    if (self.textInputFocused == focused) {
+- (void)applicationWillResignActive:(NSNotification *)notification {
+    (void)notification;
+    [self.renderer clearTextInputFocus];
+}
+
+- (void)handleTextInputFocusRevisionChanged:(uint64_t)revision {
+    if (self.textInputFocusRevision == revision) {
         return;
     }
-    self.textInputFocused = focused;
+    self.textInputFocusRevision = revision;
 
-    if (focused) {
+    if (revision != 0) {
         if (self.window) {
-            [self becomeFirstResponder];
+            if (![self isFirstResponder]) {
+                [self becomeFirstResponder];
+            } else {
+                [self reloadInputViews];
+            }
         }
     } else {
         [self resignFirstResponder];

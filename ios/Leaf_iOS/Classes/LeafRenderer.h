@@ -6,12 +6,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef void (^LeafTextInputFocusChangedHandler)(BOOL focused);
+typedef void (^LeafTextInputFocusRevisionChangedHandler)(uint64_t revision);
 
 @interface LeafRenderer : NSObject
 
 @property (nonatomic, copy, nullable) dispatch_block_t onEngineReady;
-@property (nonatomic, copy, nullable) LeafTextInputFocusChangedHandler onTextInputFocusChanged;
+@property (nonatomic, copy, nullable)
+        LeafTextInputFocusRevisionChangedHandler onTextInputFocusRevisionChanged;
 
 - (instancetype)initWithView:(UIView *)view NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
@@ -19,6 +20,7 @@ typedef void (^LeafTextInputFocusChangedHandler)(BOOL focused);
 - (void)start;
 - (void)stop;
 - (void)resizeIfNeeded;
+- (void)clearTextInputFocus;
 
 - (void)handleTouchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *_Nullable)event;
 - (void)handleTouchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *_Nullable)event;
