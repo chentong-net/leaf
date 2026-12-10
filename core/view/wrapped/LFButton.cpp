@@ -99,7 +99,7 @@ void LFButton::initEvents() {
     });
 
     // 3. 抬起 (TouchUp)
-    setOnTouchUp([this](const LFTouchEvent& e) {
+    setOnTouchUp([this](LFTouchEvent& e) {
         if (!m_isEnabled || !m_isTouching) return;
 
         const auto* touch = e.getPrimaryTouch();
@@ -116,6 +116,10 @@ void LFButton::initEvents() {
 
         // 恢复状态
         updateState(LFButtonState::Normal);
+
+        if (m_isInside && !m_clickCanceled) {
+            e.preventDefault();
+        }
 
         // 触发回调
         if (m_isInside && !m_clickCanceled && m_onClick) {
