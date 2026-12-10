@@ -21,7 +21,7 @@
 
 static const char* CANVAS_ID = "#canvas";
 double dpr = 1.0f;
-bool g_lastTextInputFocused = false;
+uint32_t g_lastTextInputFocusRevision = 0;
 
 namespace {
 
@@ -178,6 +178,7 @@ EM_JS(void, leaf_web_install_text_input_bridge, (), {
 
     const state = {
         input,
+        revision: 0,
         focused: false,
         composing: false,
         compositionCommitted: "",
@@ -262,7 +263,7 @@ EM_JS(void, leaf_web_install_text_input_bridge, (), {
         }
     };
 
-    const ensureFocus = () => {
+    const ensureFocus = (force) => {
         if (!state.focused) {
             return;
         }
@@ -271,14 +272,21 @@ EM_JS(void, leaf_web_install_text_input_bridge, (), {
         } else {
             applyInputRect(state.lastPointerClientX, state.lastPointerClientY, 16);
         }
+        const focusInput = () => {
+            try {
+                input.focus({ preventScroll: true });
+            } catch (e) {
+                input.focus();
+            }
+        };
         if (document.activeElement === input) {
+            if (force) {
+                input.blur();
+                setTimeout(focusInput, 0);
+            }
             return;
         }
-        try {
-            input.focus({ preventScroll: true });
-        } catch (e) {
-            input.focus();
-        }
+        focusInput();
     };
 
     const resetInputBuffer = () => {
@@ -358,21 +366,21 @@ EM_JS(void, leaf_web_install_text_input_bridge, (), {
             return;
         }
         setTimeout(() => {
-            ensureFocus();
+            ensureFocus(false);
         }, 0);
     });
 
     canvas.addEventListener('mousedown', (event) => {
         state.lastPointerClientX = event.clientX || 0;
         state.lastPointerClientY = event.clientY || 0;
-        ensureFocus();
+        ensureFocus(false);
     }, true);
     canvas.addEventListener('touchstart', (event) => {
         if (event.touches && event.touches.length > 0) {
             state.lastPointerClientX = event.touches[0].clientX || 0;
             state.lastPointerClientY = event.touches[0].clientY || 0;
         }
-        ensureFocus();
+        ensureFocus(false);
     }, true);
 
     Module.__leafTextInputBridge = {
@@ -382,15 +390,18 @@ EM_JS(void, leaf_web_install_text_input_bridge, (), {
     };
 });
 
-EM_JS(void, leaf_web_sync_text_input_focus, (int focused), {
+EM_JS(void, leaf_web_sync_text_input_focus, (unsigned int revision), {
     const bridge = Module.__leafTextInputBridge;
     if (!bridge) return;
 
     const state = bridge.state;
-    state.focused = !!focused;
-    if (state.focused) {
+    if (state.revision === revision) return;
+
+    state.revision = revision;
+    state.focused = revision !== 0;
+    if (revision !== 0) {
         bridge.resetInputBuffer();
-        bridge.ensureFocus();
+        bridge.ensureFocus(true);
     } else {
         state.composing = false;
         bridge.resetInputBuffer();
@@ -424,12 +435,13 @@ EM_JS(void, leaf_web_set_text_input_cursor, (float x, float y, float lineHeight)
 });
 
 void sync_text_input_focus() {
-    const bool focused = (LFEventDispatcher::getInstance().getFocusedNode() != nullptr);
-    if (focused == g_lastTextInputFocused) {
+    const uint32_t revision = static_cast<uint32_t>(
+            LFEventDispatcher::getInstance().getTextInputFocusRevision());
+    if (revision == g_lastTextInputFocusRevision) {
         return;
     }
-    g_lastTextInputFocused = focused;
-    leaf_web_sync_text_input_focus(focused ? 1 : 0);
+    g_lastTextInputFocusRevision = revision;
+    leaf_web_sync_text_input_focus(revision);
 }
 
 } // namespace
