@@ -7,12 +7,13 @@
 
 #include "event/LFEvent.h"
 #include "view/base/LFNode.h"
+#include "view/base/LFTextInputTarget.h"
 #include <utility>
 
 /**
  * 单行输入框组件
  */
-class LFInput : public LFNode {
+class LFInput : public LFNode, public LFTextInputTarget {
 public:
     using Ptr = std::shared_ptr<LFInput>;
     using TextChangeCallback = std::function<void(const std::string&)>;

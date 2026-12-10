@@ -6,6 +6,7 @@
 #include "LFEventDispatcher.h"
 #include "LFGestureArena.h"
 #include "../gesture/LFGestureRecognizer.h"
+#include "../view/base/LFTextInputTarget.h"
 #include <algorithm>
 
 namespace {
@@ -20,6 +21,15 @@ bool isSameOrDescendant(const std::shared_ptr<LFNode>& node, const std::shared_p
         current = current->getParent();
     }
     return false;
+}
+
+bool isTextInput(const std::shared_ptr<LFNode>& node) {
+    return node && dynamic_cast<LFTextInputTarget*>(node.get()) != nullptr;
+}
+
+uint64_t nextTextInputFocusRevision(uint64_t revision) {
+    ++revision;
+    return revision == 0 ? 1 : revision;
 }
 
 }
@@ -117,17 +127,11 @@ void LFEventDispatcher::dispatchTouchEvent(
         dispatchTargets.emplace_back(id, std::move(target));
     }
 
-    if (type == LFTouchEventType::Down) {
-        auto focused = getFocusedNode();
-        if (focused) {
-            for (const auto& entry : dispatchTargets) {
-                if (!isSameOrDescendant(entry.second, focused)) {
-                    clearFocus();
-                    break;
-                }
-            }
-        }
-    }
+    const auto focusedBefore = type == LFTouchEventType::Down
+            ? getFocusedNode()
+            : nullptr;
+    bool preventFocusClear = false;
+    bool targetInsideFocus = false;
 
     // 5. Dispatch each changed pointer using its own capture/target/bubble path.
     for (const auto& entry : dispatchTargets) {
@@ -148,6 +152,9 @@ void LFEventDispatcher::dispatchTouchEvent(
         }
 
         performDispatch(pointerEvent, root);
+        preventFocusClear = preventFocusClear || pointerEvent.defaultPrevented;
+        targetInsideFocus = targetInsideFocus ||
+                isSameOrDescendant(entry.second, focusedBefore);
 
         // Interception may retarget the Down event. Keep subsequent Move/Up/Cancel
         // events on the same effective target.
@@ -158,6 +165,13 @@ void LFEventDispatcher::dispatchTouchEvent(
                 m_touchTargets.erase(entry.first);
             }
         }
+    }
+    if (type == LFTouchEventType::Down &&
+        focusedBefore &&
+        !preventFocusClear &&
+        !targetInsideFocus &&
+        getFocusedNode() == focusedBefore) {
+        clearFocus();
     }
 
     // 6. Close arena and cleanup (Up/Cancel events)
@@ -231,7 +245,16 @@ void LFEventDispatcher::setFocusedNode(const std::shared_ptr<LFNode>& node) {
     if (node && !node->isFocusable()) return;
 
     auto oldFocused = m_focusedNode.lock();
-    if (oldFocused == node) return;
+    const bool oldIsTextInput = isTextInput(oldFocused);
+    const bool newIsTextInput = isTextInput(node);
+    if (oldFocused == node) {
+        if (newIsTextInput) {
+            m_textInputFocusRevision =
+                    nextTextInputFocusRevision(m_textInputFocusRevision);
+            node->markDirty();
+        }
+        return;
+    }
 
     if (oldFocused) {
         oldFocused->setFocusState(false);
@@ -243,6 +266,13 @@ void LFEventDispatcher::setFocusedNode(const std::shared_ptr<LFNode>& node) {
     } else {
         m_focusedNode.reset();
     }
+
+    if (newIsTextInput) {
+        m_textInputFocusRevision =
+                nextTextInputFocusRevision(m_textInputFocusRevision);
+    } else if (oldIsTextInput) {
+        m_textInputFocusRevision = 0;
+    }
 }
 
 void LFEventDispatcher::clearFocus(const std::shared_ptr<LFNode>& expectedNode) {
@@ -250,6 +280,9 @@ void LFEventDispatcher::clearFocus(const std::shared_ptr<LFNode>& expectedNode) 
     if (!focused) return;
     if (expectedNode && expectedNode != focused) return;
 
+    if (isTextInput(focused)) {
+        m_textInputFocusRevision = 0;
+    }
     focused->setFocusState(false);
     m_focusedNode.reset();
 }
@@ -258,8 +291,15 @@ std::shared_ptr<LFNode> LFEventDispatcher::getFocusedNode() const {
     return m_focusedNode.lock();
 }
 
+uint64_t LFEventDispatcher::getTextInputFocusRevision() const {
+    return isTextInput(m_focusedNode.lock())
+            ? m_textInputFocusRevision
+            : 0;
+}
+
 void LFEventDispatcher::reset() {
     clearFocus();
+    m_textInputFocusRevision = 0;
     updateHoverTarget(nullptr);
     m_touchTargets.clear();
     m_activeTouches.clear();

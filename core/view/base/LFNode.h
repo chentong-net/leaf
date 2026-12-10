@@ -43,7 +43,7 @@ public:
     using Ptr = std::shared_ptr<LFNode>;
 
     // Event listener types
-    using TouchEventListener = std::function<void(const LFTouchEvent&)>;
+    using TouchEventListener = std::function<void(LFTouchEvent&)>;
     using ScrollEventListener = std::function<void(LFScrollEvent&)>;
     using InterceptEventListener = std::function<bool(const LFTouchEvent&)>;
     using KeyEventListener = std::function<void(LFKeyEvent&)>;

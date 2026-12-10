@@ -7,6 +7,7 @@
 
 #include "event/LFEvent.h"
 #include "view/base/LFNode.h"
+#include "view/base/LFTextInputTarget.h"
 
 #include <string>
 
@@ -16,7 +17,7 @@ struct LFTextLine;
 /**
  * Multi-line text editor with word wrapping and keyboard navigation.
  */
-class LFTextArea : public LFNode {
+class LFTextArea : public LFNode, public LFTextInputTarget {
 public:
     using Ptr = std::shared_ptr<LFTextArea>;
     using TextChangeCallback = std::function<void(const std::string&)>;

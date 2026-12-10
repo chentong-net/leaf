@@ -48,6 +48,7 @@ public:
     void setFocusedNode(const std::shared_ptr<LFNode>& node);
     void clearFocus(const std::shared_ptr<LFNode>& expectedNode = nullptr);
     std::shared_ptr<LFNode> getFocusedNode() const;
+    uint64_t getTextInputFocusRevision() const;
     void reset();
 
     // Update gesture recognizers (for LongPress timing)
@@ -100,6 +101,7 @@ private:
     std::map<LFTouchID, LFTouchPoint> m_activeTouches;          // Active touch points
     std::weak_ptr<LFNode> m_focusedNode;
     std::weak_ptr<LFNode> m_hoverTarget;
+    uint64_t m_textInputFocusRevision = 0;
 };
 
 #endif // LEAF_LFEVENTDISPATCHER_H
