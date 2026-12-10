@@ -10,6 +10,8 @@ elseif (LEAF_PLATFORM_DEF STREQUAL "IOS")
     add_subdirectory(ios)
 elseif (LEAF_PLATFORM_DEF STREQUAL "OHOS")
     add_subdirectory(ohos)
+elseif (LEAF_PLATFORM_DEF STREQUAL "WEB")
+    add_subdirectory(web)
 else()
     message(FATAL_ERROR
             "http-client-plugin has no ${LEAF_PLATFORM_DEF} implementation")
