@@ -104,9 +104,60 @@ struct ModelConfigSummary {
     bool hasApiKey = false;
 };
 
+struct ModelConfigDetail {
+    std::string id;
+    long long revision = 0;
+    std::string name;
+    std::string model;
+    long long contextWindow = 128000;
+    long long maxOutputTokens = 8192;
+    std::vector<std::string> supportedReasoningEfforts;
+    bool hasApiKey = false;
+    bool hasExtraHeaders = false;
+    long long createdAt = 0;
+    long long updatedAt = 0;
+    std::string baseUrl;
+    std::optional<double> temperature;
+    std::string webSearchProvider;
+    bool hasWebSearchApiKey = false;
+    std::string webFetchProvider;
+    bool hasWebFetchApiKey = false;
+    long long webTimeoutMs = 30000;
+    long long webMaxResponseBytes = 8 * 1024 * 1024;
+};
+
+struct ModelConfigDraft {
+    std::string name;
+    std::string baseUrl;
+    std::string model;
+    long long contextWindow = 128000;
+    long long maxOutputTokens = 8192;
+    std::optional<double> temperature;
+    std::vector<std::string> supportedReasoningEfforts;
+    std::string apiKey;
+    bool clearApiKey = false;
+    std::string extraHeaders;
+    bool clearExtraHeaders = false;
+    std::string webSearchProvider;
+    std::string webSearchApiKey;
+    bool clearWebSearchApiKey = false;
+    std::string webFetchProvider;
+    std::string webFetchApiKey;
+    bool clearWebFetchApiKey = false;
+    long long webTimeoutMs = 30000;
+    long long webMaxResponseBytes = 8 * 1024 * 1024;
+};
+
 struct ModelConfigs {
     std::vector<std::string> availableReasoningEfforts;
     std::vector<ModelConfigSummary> configs;
+};
+
+struct ModelConnectionTestResult {
+    bool ok = false;
+    long long latencyMs = 0;
+    std::string model;
+    std::string message;
 };
 
 struct ImagePlatformInfo {
@@ -123,6 +174,25 @@ struct PromptProfileSummary {
     std::string id;
     std::string name;
     std::string description;
+};
+
+struct PromptProfileDetail {
+    std::string id;
+    std::string name;
+    std::string description;
+    std::string systemPrompt;
+    std::string compactionSystemPrompt;
+    std::vector<std::string> compactionHeadings;
+    long long createdAt = 0;
+    long long updatedAt = 0;
+};
+
+struct PromptProfileDraft {
+    std::string name;
+    std::string description;
+    std::string systemPrompt;
+    std::string compactionSystemPrompt;
+    std::vector<std::string> compactionHeadings;
 };
 
 struct PermissionRequest {
@@ -209,8 +279,12 @@ std::vector<Workspace> parseWorkspaces(const LFJSONValue& value);
 Message parseMessage(const LFJSONValue& value);
 std::vector<Message> parseMessages(const LFJSONValue& value);
 ModelConfigs parseModelConfigs(const LFJSONValue& value);
+ModelConfigDetail parseModelConfigDetail(const LFJSONValue& value);
+ModelConnectionTestResult parseModelConnectionTestResult(
+        const LFJSONValue& value);
 ImagePlatforms parseImagePlatforms(const LFJSONValue& value);
 std::vector<PromptProfileSummary> parsePromptProfiles(const LFJSONValue& value);
+PromptProfileDetail parsePromptProfileDetail(const LFJSONValue& value);
 std::vector<PermissionRequest> parsePermissions(const LFJSONValue& value);
 std::vector<QuestionRequest> parseQuestions(const LFJSONValue& value);
 std::optional<TaskState> parseTask(const LFJSONValue& value);

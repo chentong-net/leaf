@@ -46,6 +46,25 @@ public:
             const std::string& reasoningEffort,
             ApiCallback callback);
     void getModelConfigs(ApiCallback callback);
+    void getModelConfig(
+            const std::string& configID,
+            ApiCallback callback);
+    void createModelConfig(
+            const ModelConfigDraft& draft,
+            ApiCallback callback);
+    void updateModelConfig(
+            const std::string& configID,
+            const ModelConfigDraft& draft,
+            ApiCallback callback);
+    void deleteModelConfig(
+            const std::string& configID,
+            ApiCallback callback);
+    void testModelConfig(
+            const std::string& configID,
+            ApiCallback callback);
+    void testModelConfigDraft(
+            const ModelConfigDraft& draft,
+            ApiCallback callback);
     void getImagePlatforms(ApiCallback callback);
     void prepareImage(
             const std::string& path,
@@ -53,6 +72,19 @@ public:
             const std::string& modelConfigID,
             ApiCallback callback);
     void getPromptProfiles(ApiCallback callback);
+    void getPromptProfile(
+            const std::string& profileID,
+            ApiCallback callback);
+    void createPromptProfile(
+            const PromptProfileDraft& draft,
+            ApiCallback callback);
+    void updatePromptProfile(
+            const std::string& profileID,
+            const PromptProfileDraft& draft,
+            ApiCallback callback);
+    void deletePromptProfile(
+            const std::string& profileID,
+            ApiCallback callback);
     void getMessages(const std::string& sessionID, ApiCallback callback);
     void getTask(const std::string& sessionID, ApiCallback callback);
     void getPermissions(const std::string& sessionID, ApiCallback callback);

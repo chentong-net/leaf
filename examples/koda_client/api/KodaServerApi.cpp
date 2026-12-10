@@ -77,6 +77,86 @@ std::string stringField(const LFJSONObject::Ptr& object, const char* name) {
     return value && value->isString() ? value->asString() : std::string();
 }
 
+void appendStringArray(
+        JsonWriter& writer,
+        const std::vector<std::string>& values) {
+    writer.beginArray();
+    for (const std::string& value : values) {
+        writer.string(value);
+    }
+    writer.endArray();
+}
+
+void appendSecret(
+        JsonWriter& writer,
+        const char* name,
+        const std::string& value,
+        bool clear) {
+    if (clear) {
+        writer.key(name).nullValue();
+    } else if (!value.empty()) {
+        writer.key(name).string(value);
+    }
+}
+
+std::string modelConfigBody(const ModelConfigDraft& draft) {
+    JsonWriter writer;
+    writer.beginObject()
+            .key("name").string(draft.name)
+            .key("baseUrl").string(draft.baseUrl)
+            .key("model").string(draft.model)
+            .key("contextWindow").number(
+                    static_cast<double>(draft.contextWindow))
+            .key("maxOutputTokens").number(
+                    static_cast<double>(draft.maxOutputTokens));
+    if (draft.temperature) {
+        writer.key("temperature").number(*draft.temperature);
+    } else {
+        writer.key("temperature").nullValue();
+    }
+    writer.key("supportedReasoningEfforts");
+    appendStringArray(writer, draft.supportedReasoningEfforts);
+    appendSecret(writer, "apiKey", draft.apiKey, draft.clearApiKey);
+    appendSecret(
+            writer,
+            "extraHeaders",
+            draft.extraHeaders,
+            draft.clearExtraHeaders);
+    writer.key("webSearchProvider").string(draft.webSearchProvider);
+    appendSecret(
+            writer,
+            "webSearchApiKey",
+            draft.webSearchApiKey,
+            draft.clearWebSearchApiKey);
+    writer.key("webFetchProvider").string(draft.webFetchProvider);
+    appendSecret(
+            writer,
+            "webFetchApiKey",
+            draft.webFetchApiKey,
+            draft.clearWebFetchApiKey);
+    writer.key("webTimeoutMs").number(
+                    static_cast<double>(draft.webTimeoutMs))
+            .key("webMaxResponseBytes").number(
+                    static_cast<double>(draft.webMaxResponseBytes))
+            .endObject();
+    return writer.take();
+}
+
+std::string promptProfileBody(const PromptProfileDraft& draft) {
+    JsonWriter writer;
+    writer.beginObject().key("name").string(draft.name);
+    if (!draft.description.empty()) {
+        writer.key("description").string(draft.description);
+    }
+    writer.key("systemPrompt").string(draft.systemPrompt)
+            .key("compactionSystemPrompt")
+            .string(draft.compactionSystemPrompt)
+            .key("compactionHeadings");
+    appendStringArray(writer, draft.compactionHeadings);
+    writer.endObject();
+    return writer.take();
+}
+
 void setErrorFromBody(ApiResponse& response) {
     try {
         LFJSONObject::Ptr root = LFJSONParser::parse(response.message);
@@ -153,6 +233,77 @@ void KodaServerApi::getModelConfigs(ApiCallback callback) {
     request(HttpMethod::Get, "/api/model-configs", {}, true, std::move(callback));
 }
 
+void KodaServerApi::getModelConfig(
+        const std::string& configID,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Get,
+            "/api/model-configs/" + encodePathComponent(configID),
+            {},
+            true,
+            std::move(callback));
+}
+
+void KodaServerApi::createModelConfig(
+        const ModelConfigDraft& draft,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Post,
+            "/api/model-configs",
+            modelConfigBody(draft),
+            true,
+            std::move(callback));
+}
+
+void KodaServerApi::updateModelConfig(
+        const std::string& configID,
+        const ModelConfigDraft& draft,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Put,
+            "/api/model-configs/" + encodePathComponent(configID),
+            modelConfigBody(draft),
+            true,
+            std::move(callback));
+}
+
+void KodaServerApi::deleteModelConfig(
+        const std::string& configID,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Delete,
+            "/api/model-configs/" + encodePathComponent(configID),
+            {},
+            true,
+            std::move(callback));
+}
+
+void KodaServerApi::testModelConfig(
+        const std::string& configID,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Post,
+            "/api/model-configs/" +
+                    encodePathComponent(configID) +
+                    "/tests",
+            {},
+            true,
+            std::move(callback),
+            20000);
+}
+
+void KodaServerApi::testModelConfigDraft(
+        const ModelConfigDraft& draft,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Post,
+            "/api/model-config-tests",
+            modelConfigBody(draft),
+            true,
+            std::move(callback),
+            20000);
+}
+
 void KodaServerApi::getImagePlatforms(ApiCallback callback) {
     request(HttpMethod::Get, "/api/images/platforms", {}, true, std::move(callback));
 }
@@ -182,6 +333,51 @@ void KodaServerApi::prepareImage(
 
 void KodaServerApi::getPromptProfiles(ApiCallback callback) {
     request(HttpMethod::Get, "/api/prompt-profiles", {}, true, std::move(callback));
+}
+
+void KodaServerApi::getPromptProfile(
+        const std::string& profileID,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Get,
+            "/api/prompt-profiles/" + encodePathComponent(profileID),
+            {},
+            true,
+            std::move(callback));
+}
+
+void KodaServerApi::createPromptProfile(
+        const PromptProfileDraft& draft,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Post,
+            "/api/prompt-profiles",
+            promptProfileBody(draft),
+            true,
+            std::move(callback));
+}
+
+void KodaServerApi::updatePromptProfile(
+        const std::string& profileID,
+        const PromptProfileDraft& draft,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Put,
+            "/api/prompt-profiles/" + encodePathComponent(profileID),
+            promptProfileBody(draft),
+            true,
+            std::move(callback));
+}
+
+void KodaServerApi::deletePromptProfile(
+        const std::string& profileID,
+        ApiCallback callback) {
+    request(
+            HttpMethod::Delete,
+            "/api/prompt-profiles/" + encodePathComponent(profileID),
+            {},
+            true,
+            std::move(callback));
 }
 
 void KodaServerApi::getMessages(

@@ -56,6 +56,14 @@ std::optional<long long> optionalNumber(
     return static_cast<long long>(std::llround(value->asDouble()));
 }
 
+std::optional<double> optionalDouble(
+        const LFJSONObject::Ptr& object,
+        const char* name) {
+    const LFJSONValue* value = field(object, name);
+    if (!value || !value->isNumber()) return std::nullopt;
+    return value->asDouble();
+}
+
 std::vector<std::string> stringArray(
         const LFJSONValue* value) {
     std::vector<std::string> result;
@@ -317,6 +325,48 @@ ModelConfigs parseModelConfigs(const LFJSONValue& value) {
     return result;
 }
 
+ModelConfigDetail parseModelConfigDetail(const LFJSONValue& value) {
+    ModelConfigDetail config;
+    if (!value.isObject()) return config;
+    LFJSONObject::Ptr object = value.asObject();
+    config.id = stringValue(object, "id");
+    config.revision = numberValue(object, "revision");
+    config.name = stringValue(object, "name");
+    config.model = stringValue(object, "model");
+    config.contextWindow = numberValue(object, "contextWindow", 128000);
+    config.maxOutputTokens = numberValue(object, "maxOutputTokens", 8192);
+    config.supportedReasoningEfforts =
+            stringArray(object, "supportedReasoningEfforts");
+    config.hasApiKey = boolValue(object, "hasApiKey");
+    config.hasExtraHeaders = boolValue(object, "hasExtraHeaders");
+    config.createdAt = numberValue(object, "createdAt");
+    config.updatedAt = numberValue(object, "updatedAt");
+    config.baseUrl = stringValue(object, "baseUrl");
+    config.temperature = optionalDouble(object, "temperature");
+    config.webSearchProvider = stringValue(object, "webSearchProvider");
+    config.hasWebSearchApiKey = boolValue(object, "hasWebSearchApiKey");
+    config.webFetchProvider = stringValue(object, "webFetchProvider");
+    config.hasWebFetchApiKey = boolValue(object, "hasWebFetchApiKey");
+    config.webTimeoutMs = numberValue(object, "webTimeoutMs", 30000);
+    config.webMaxResponseBytes = numberValue(
+            object,
+            "webMaxResponseBytes",
+            8 * 1024 * 1024);
+    return config;
+}
+
+ModelConnectionTestResult parseModelConnectionTestResult(
+        const LFJSONValue& value) {
+    ModelConnectionTestResult result;
+    if (!value.isObject()) return result;
+    LFJSONObject::Ptr object = value.asObject();
+    result.ok = boolValue(object, "ok");
+    result.latencyMs = numberValue(object, "latencyMs");
+    result.model = stringValue(object, "model");
+    result.message = stringValue(object, "message");
+    return result;
+}
+
 ImagePlatforms parseImagePlatforms(const LFJSONValue& value) {
     ImagePlatforms result;
     if (!value.isObject()) return result;
@@ -351,6 +401,23 @@ std::vector<PromptProfileSummary> parsePromptProfiles(const LFJSONValue& value) 
         if (!profile.id.empty()) profiles.push_back(std::move(profile));
     }
     return profiles;
+}
+
+PromptProfileDetail parsePromptProfileDetail(const LFJSONValue& value) {
+    PromptProfileDetail profile;
+    if (!value.isObject()) return profile;
+    LFJSONObject::Ptr object = value.asObject();
+    profile.id = stringValue(object, "id");
+    profile.name = stringValue(object, "name");
+    profile.description = stringValue(object, "description");
+    profile.systemPrompt = stringValue(object, "systemPrompt");
+    profile.compactionSystemPrompt =
+            stringValue(object, "compactionSystemPrompt");
+    profile.compactionHeadings =
+            stringArray(object, "compactionHeadings");
+    profile.createdAt = numberValue(object, "createdAt");
+    profile.updatedAt = numberValue(object, "updatedAt");
+    return profile;
 }
 
 std::vector<PermissionRequest> parsePermissions(const LFJSONValue& value) {
