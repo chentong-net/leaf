@@ -127,7 +127,8 @@ void LFEventDispatcher::dispatchTouchEvent(
         dispatchTargets.emplace_back(id, std::move(target));
     }
 
-    const auto focusedBefore = type == LFTouchEventType::Down
+    const auto focusedBefore =
+            (type == LFTouchEventType::Down || type == LFTouchEventType::Up)
             ? getFocusedNode()
             : nullptr;
     bool preventFocusClear = false;
@@ -166,7 +167,7 @@ void LFEventDispatcher::dispatchTouchEvent(
             }
         }
     }
-    if (type == LFTouchEventType::Down &&
+    if (type == LFTouchEventType::Up &&
         focusedBefore &&
         !preventFocusClear &&
         !targetInsideFocus &&
