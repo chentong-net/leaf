@@ -6,6 +6,7 @@
 
 #include "LFClipboard.h"
 #include "LFEngine.h"
+#include "gesture/LFGestureRecognizer.h"
 #include "text/LFTextLayout.h"
 
 #include <algorithm>
@@ -247,19 +248,20 @@ void LFTextArea::setOnShortcut(ShortcutCallback callback) {
 }
 
 void LFTextArea::setupEvents() {
-    setOnTouchDown([this](const LFTouchEvent& event) {
+    auto focusTap = std::make_shared<LFTapGestureRecognizer>();
+    // Focus is resolved by tap arbitration; duration must not exclude stationary presses.
+    focusTap->setMaxTapDuration(std::numeric_limits<float>::max());
+    focusTap->setOnTap([this](const LFPoint& point) {
         requestFocus();
         clearSelection();
-        const LFTouchPoint* touch = event.getPrimaryTouch();
-        if (touch) {
-            float localX = touch->x;
-            float localY = touch->y;
-            if (convertWindowPointToLocal(touch->x, touch->y, localX, localY)) {
-                moveCursorToPoint(localX, localY);
-            }
+        float localX = point.x;
+        float localY = point.y;
+        if (convertWindowPointToLocal(point.x, point.y, localX, localY)) {
+            moveCursorToPoint(localX, localY);
         }
         markDirty();
     });
+    addGestureRecognizer(focusTap);
 
     setOnCharInput([this](LFKeyEvent& event) {
         if (!hasFocus() || event.codepoint == 0 || event.codepoint < 32) return;

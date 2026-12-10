@@ -5,10 +5,12 @@
 #include "view/base/LFInput.h"
 #include "LFClipboard.h"
 #include "LFEngine.h"
+#include "gesture/LFGestureRecognizer.h"
 #include "text/LFTextLayout.h"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace {
 
@@ -137,12 +139,16 @@ void LFInput::setOnShortcut(ShortcutCallback callback) {
 }
 
 void LFInput::setupEvents() {
-    setOnTouchDown([this](const LFTouchEvent&) {
+    auto focusTap = std::make_shared<LFTapGestureRecognizer>();
+    // Focus is resolved by tap arbitration; duration must not exclude stationary presses.
+    focusTap->setMaxTapDuration(std::numeric_limits<float>::max());
+    focusTap->setOnTap([this](const LFPoint&) {
         requestFocus();
         clearSelection();
         moveCursorToEnd();
         markDirty();
     });
+    addGestureRecognizer(focusTap);
 
     setOnCharInput([this](LFKeyEvent& event) {
         if (!hasFocus()) return;
