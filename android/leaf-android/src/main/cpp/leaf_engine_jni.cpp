@@ -477,9 +477,17 @@ Java_net_chentong_leaf_android_LeafRenderer_nativeNeedsNextFrame(JNIEnv* env, jo
     return LFEngine::getInstance().hasPendingFrame() ? JNI_TRUE : JNI_FALSE;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_net_chentong_leaf_android_LeafRenderer_nativeIsTextInputFocused(JNIEnv* env, jobject thiz) {
-    return LFEventDispatcher::getInstance().getFocusedNode() ? JNI_TRUE : JNI_FALSE;
+extern "C" JNIEXPORT jlong JNICALL
+Java_net_chentong_leaf_android_LeafRenderer_nativeGetTextInputFocusRevision(
+        JNIEnv* env, jobject thiz) {
+    return static_cast<jlong>(
+            LFEventDispatcher::getInstance().getTextInputFocusRevision());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_net_chentong_leaf_android_LeafRenderer_nativeClearTextInputFocus(
+        JNIEnv* env, jobject thiz) {
+    LFEventDispatcher::getInstance().clearFocus();
 }
 
 extern "C" JNIEXPORT void JNICALL

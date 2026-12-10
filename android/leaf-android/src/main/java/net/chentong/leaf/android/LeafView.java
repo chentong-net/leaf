@@ -76,6 +76,20 @@ public class LeafView extends GLSurfaceView implements LeafRenderer.TextInputFoc
     }
 
     @Override
+    public void onPause() {
+        releaseTextInputForBackground();
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (!hasWindowFocus) {
+            releaseTextInputForBackground();
+        }
+    }
+
+    @Override
     public boolean onCheckIsTextEditor() {
         return true;
     }
@@ -227,21 +241,32 @@ public class LeafView extends GLSurfaceView implements LeafRenderer.TextInputFoc
     }
 
     @Override
-    public void onTextInputFocusChanged(boolean focused) {
+    public void onTextInputFocusRevisionChanged(long revision) {
         post(() -> {
             if (inputMethodManager == null) return;
 
-            if (focused) {
+            if (revision != 0) {
                 requestFocus();
                 inputMethodManager.restartInput(this);
                 inputMethodManager.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
             } else {
                 inputMethodManager.hideSoftInputFromWindow(getWindowToken(), 0);
+                clearFocus();
                 lastCursorLeft = Float.NaN;
                 lastCursorTop = Float.NaN;
                 lastCursorRight = Float.NaN;
                 lastCursorBottom = Float.NaN;
             }
         });
+    }
+
+    private void releaseTextInputForBackground() {
+        if (inputMethodManager != null) {
+            inputMethodManager.hideSoftInputFromWindow(getWindowToken(), 0);
+        }
+        clearFocus();
+        if (renderer != null) {
+            renderer.requestClearTextInputFocus();
+        }
     }
 }

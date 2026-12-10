@@ -12,11 +12,12 @@ import javax.microedition.khronos.opengles.GL10;
 
 import java.util.LinkedList;
 import java.util.Queue;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class LeafRenderer implements GLSurfaceView.Renderer {
 
     public interface TextInputFocusListener {
-        void onTextInputFocusChanged(boolean focused);
+        void onTextInputFocusRevisionChanged(long revision);
 
         default void onTextInputCursorChanged(float left, float top, float right, float bottom) {
         }
@@ -26,7 +27,8 @@ public class LeafRenderer implements GLSurfaceView.Renderer {
     private final TextInputFocusListener textInputFocusListener;
     private final GLSurfaceView hostView;
     private final Handler idleHandler = new Handler(Looper.getMainLooper());
-    private boolean lastTextInputFocused = false;
+    private long lastTextInputFocusRevision = 0;
+    private final AtomicBoolean clearTextInputFocusRequested = new AtomicBoolean(false);
     private boolean released = false;
     private static final long IDLE_POLL_DELAY_MS = 100L;
     private final Runnable idlePoll = new Runnable() {
@@ -93,7 +95,8 @@ public class LeafRenderer implements GLSurfaceView.Renderer {
     private native void nativeOnSurfaceChanged(int width, int height, float density);
     private native void nativeOnDrawFrame();
     private native boolean nativeNeedsNextFrame();
-    private native boolean nativeIsTextInputFocused();
+    private native long nativeGetTextInputFocusRevision();
+    private native void nativeClearTextInputFocus();
     private native void nativeRelease();
 
     // New: Touch event dispatch to native
@@ -122,6 +125,8 @@ public class LeafRenderer implements GLSurfaceView.Renderer {
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         released = false;
+        lastTextInputFocusRevision = 0;
+        clearTextInputFocusRequested.set(false);
         // 传递 AssetManager 供 C++ 读取 main.js
         nativeOnSurfaceCreated(assetManager);
     }
@@ -140,16 +145,19 @@ public class LeafRenderer implements GLSurfaceView.Renderer {
         processTouchEvents();
         processKeyEvents();
         processCharInput();
+        if (clearTextInputFocusRequested.getAndSet(false)) {
+            nativeClearTextInputFocus();
+        }
 
         // 2. Render frame
         nativeOnDrawFrame();
 
         // 3. Sync text input focus state from native
-        boolean focused = nativeIsTextInputFocused();
-        if (focused != lastTextInputFocused) {
-            lastTextInputFocused = focused;
+        long revision = nativeGetTextInputFocusRevision();
+        if (revision != lastTextInputFocusRevision) {
+            lastTextInputFocusRevision = revision;
             if (textInputFocusListener != null) {
-                textInputFocusListener.onTextInputFocusChanged(focused);
+                textInputFocusListener.onTextInputFocusRevisionChanged(revision);
             }
         }
 
@@ -190,6 +198,11 @@ public class LeafRenderer implements GLSurfaceView.Renderer {
         synchronized (queueLock) {
             charInputQueue.offer(codepoint);
         }
+        hostView.requestRender();
+    }
+
+    public void requestClearTextInputFocus() {
+        clearTextInputFocusRequested.set(true);
         hostView.requestRender();
     }
 
