@@ -12,6 +12,7 @@
 #include <map>
 #include <vector>
 #include <memory>
+#include <atomic>
 
 // Event dispatcher (singleton)
 // Phase 1: Basic touch event dispatching with capture/target/bubble phases
@@ -101,7 +102,7 @@ private:
     std::map<LFTouchID, LFTouchPoint> m_activeTouches;          // Active touch points
     std::weak_ptr<LFNode> m_focusedNode;
     std::weak_ptr<LFNode> m_hoverTarget;
-    uint64_t m_textInputFocusRevision = 0;
+    std::atomic<uint64_t> m_textInputFocusRevision{0};
 };
 
 #endif // LEAF_LFEVENTDISPATCHER_H

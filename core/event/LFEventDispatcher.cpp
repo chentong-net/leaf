@@ -249,8 +249,11 @@ void LFEventDispatcher::setFocusedNode(const std::shared_ptr<LFNode>& node) {
     const bool newIsTextInput = isTextInput(node);
     if (oldFocused == node) {
         if (newIsTextInput) {
-            m_textInputFocusRevision =
-                    nextTextInputFocusRevision(m_textInputFocusRevision);
+            m_textInputFocusRevision.store(
+                    nextTextInputFocusRevision(
+                            m_textInputFocusRevision.load(
+                                    std::memory_order_relaxed)),
+                    std::memory_order_relaxed);
             node->markDirty();
         }
         return;
@@ -268,10 +271,13 @@ void LFEventDispatcher::setFocusedNode(const std::shared_ptr<LFNode>& node) {
     }
 
     if (newIsTextInput) {
-        m_textInputFocusRevision =
-                nextTextInputFocusRevision(m_textInputFocusRevision);
+        m_textInputFocusRevision.store(
+                nextTextInputFocusRevision(
+                        m_textInputFocusRevision.load(
+                                std::memory_order_relaxed)),
+                std::memory_order_relaxed);
     } else if (oldIsTextInput) {
-        m_textInputFocusRevision = 0;
+        m_textInputFocusRevision.store(0, std::memory_order_relaxed);
     }
 }
 
@@ -281,7 +287,7 @@ void LFEventDispatcher::clearFocus(const std::shared_ptr<LFNode>& expectedNode) 
     if (expectedNode && expectedNode != focused) return;
 
     if (isTextInput(focused)) {
-        m_textInputFocusRevision = 0;
+        m_textInputFocusRevision.store(0, std::memory_order_relaxed);
     }
     focused->setFocusState(false);
     m_focusedNode.reset();
@@ -293,13 +299,13 @@ std::shared_ptr<LFNode> LFEventDispatcher::getFocusedNode() const {
 
 uint64_t LFEventDispatcher::getTextInputFocusRevision() const {
     return isTextInput(m_focusedNode.lock())
-            ? m_textInputFocusRevision
+            ? m_textInputFocusRevision.load(std::memory_order_relaxed)
             : 0;
 }
 
 void LFEventDispatcher::reset() {
     clearFocus();
-    m_textInputFocusRevision = 0;
+    m_textInputFocusRevision.store(0, std::memory_order_relaxed);
     updateHoverTarget(nullptr);
     m_touchTargets.clear();
     m_activeTouches.clear();
