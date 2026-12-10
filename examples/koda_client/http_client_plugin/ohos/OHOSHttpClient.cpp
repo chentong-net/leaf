@@ -125,6 +125,13 @@ public:
             }
         }
 
+        if (result.canceled) {
+            throw koda::HttpClientError(
+                    koda::HttpClientErrorKind::cancelled,
+                    result.error.empty()
+                            ? "HTTP 请求已取消"
+                            : result.error);
+        }
         if (!result.ok) {
             throw koda::HttpClientError(
                     error_kind(result.code),
