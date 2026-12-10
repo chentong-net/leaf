@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <utility>
 
 namespace agent_client {
@@ -122,6 +123,43 @@ void sortSessions(std::vector<Session>& sessions) {
                     return *left.pinnedAt > *right.pinnedAt;
                 }
                 return left.updatedAt > right.updatedAt;
+            });
+}
+
+ModelConfigSummary modelConfigSummary(const ModelConfigDetail& config) {
+    ModelConfigSummary summary;
+    summary.id = config.id;
+    summary.revision = config.revision;
+    summary.name = config.name;
+    summary.model = config.model;
+    summary.contextWindow = config.contextWindow;
+    summary.maxOutputTokens = config.maxOutputTokens;
+    summary.supportedReasoningEfforts = config.supportedReasoningEfforts;
+    summary.hasApiKey = config.hasApiKey;
+    return summary;
+}
+
+PromptProfileSummary promptProfileSummary(
+        const PromptProfileDetail& profile) {
+    PromptProfileSummary summary;
+    summary.id = profile.id;
+    summary.name = profile.name;
+    summary.description = profile.description;
+    return summary;
+}
+
+void sortPromptProfiles(std::vector<PromptProfileSummary>& profiles) {
+    std::stable_sort(
+            profiles.begin(),
+            profiles.end(),
+            [](const PromptProfileSummary& left,
+               const PromptProfileSummary& right) {
+                if (left.id == "coding" && right.id == "coding") {
+                    return false;
+                }
+                if (left.id == "coding") return true;
+                if (right.id == "coding") return false;
+                return left.name < right.name;
             });
 }
 
@@ -475,14 +513,34 @@ void AgentClientStore::initializeImagePreviewCache() {
             [weak](const LFPathProviderResult& result) {
                 auto self = weak.lock();
                 if (!self || !result.ok || result.path.empty()) return;
-                const std::filesystem::path root =
+                const std::filesystem::path clientRoot =
                         std::filesystem::u8path(result.path) /
-                        "koda_client" /
-                        "previews";
+                        "koda_client";
+                const std::filesystem::path root =
+                        clientRoot / "previews";
                 std::error_code error;
                 std::filesystem::create_directories(root, error);
                 if (!error) {
                     self->m_imagePreviewRoot = root.u8string();
+                    self->m_clientSettingsRoot = clientRoot.u8string();
+                    const std::filesystem::path preferenceFile =
+                            clientRoot / "image-platform.txt";
+                    std::ifstream input(preferenceFile);
+                    if (input.is_open() && self->m_imagePlatformPreference.empty()) {
+                        std::string preference;
+                        std::getline(input, preference);
+                        if (!preference.empty()) {
+                            self->m_imagePlatformPreference =
+                                    std::move(preference);
+                        }
+                    } else if (!self->m_imagePlatformPreference.empty()) {
+                        std::ofstream output(
+                                preferenceFile,
+                                std::ios::binary | std::ios::trunc);
+                        if (output.is_open()) {
+                            output << self->m_imagePlatformPreference;
+                        }
+                    }
                     if (!self->m_composerImages.empty()) {
                         self->notify(Change::Composer);
                     }
@@ -524,6 +582,17 @@ std::string AgentClientStore::previewPathForContentJson(
 }
 
 std::string AgentClientStore::imagePlatformForSelection() const {
+    if (!m_imagePlatformPreference.empty()) {
+        const auto preferred = std::find_if(
+                m_imagePlatforms.platforms.begin(),
+                m_imagePlatforms.platforms.end(),
+                [this](const ImagePlatformInfo& platform) {
+                    return platform.platform == m_imagePlatformPreference;
+                });
+        if (preferred != m_imagePlatforms.platforms.end()) {
+            return preferred->platform;
+        }
+    }
     const ModelConfigSummary* model = selectedModelConfig();
     if (model && model->model == "deepseek-flash") {
         const auto deepseek = std::find_if(
@@ -1994,6 +2063,454 @@ void AgentClientStore::setReasoningEffort(const std::string& effort) {
                 effort,
                 effort.empty());
     }
+}
+
+void AgentClientStore::setImagePlatformPreference(const std::string& platform) {
+    const bool available = std::any_of(
+            m_imagePlatforms.platforms.begin(),
+            m_imagePlatforms.platforms.end(),
+            [&platform](const ImagePlatformInfo& item) {
+                return item.platform == platform;
+            });
+    if (!available || platform == m_imagePlatformPreference) return;
+    m_imagePlatformPreference = platform;
+    if (!m_clientSettingsRoot.empty()) {
+        const std::filesystem::path root =
+                std::filesystem::u8path(m_clientSettingsRoot);
+        std::error_code error;
+        std::filesystem::create_directories(root, error);
+        if (!error) {
+            std::ofstream output(
+                    root / "image-platform.txt",
+                    std::ios::binary | std::ios::trunc);
+            if (output.is_open()) output << m_imagePlatformPreference;
+        }
+    }
+}
+
+void AgentClientStore::refreshModelConfigs(
+        ConfigurationListCallback callback) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    m_api->getModelConfigs(
+            [weak, callback = std::move(callback)](
+                    ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) {
+                                if (callback) callback(false, "客户端已关闭");
+                                return;
+                            }
+                            if (!response.ok) {
+                                if (callback) {
+                                    callback(false, response.message);
+                                }
+                                return;
+                            }
+                            self->m_modelConfigs =
+                                    parseModelConfigs(response.data);
+                            const bool selectedExists = std::any_of(
+                                    self->m_modelConfigs.configs.begin(),
+                                    self->m_modelConfigs.configs.end(),
+                                    [&self](const ModelConfigSummary& config) {
+                                        return config.id ==
+                                                self->m_modelConfigID;
+                                    });
+                            if (self->m_modelConfigID.empty() ||
+                                (!selectedExists &&
+                                 self->m_currentSessionID.empty())) {
+                                self->m_modelConfigID =
+                                        self->m_modelConfigs.configs.empty()
+                                                ? std::string()
+                                                : self->m_modelConfigs
+                                                          .configs.front()
+                                                          .id;
+                            }
+                            self->notify(
+                                    Change::Composer |
+                                    Change::Status);
+                            if (callback) callback(true, {});
+                        });
+            });
+}
+
+void AgentClientStore::loadModelConfig(
+        const std::string& configID,
+        ModelConfigCallback callback) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    m_api->getModelConfig(
+            configID,
+            [weak, callback = std::move(callback)](
+                    ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            if (!response.ok) {
+                                if (callback) {
+                                    callback(
+                                            false,
+                                            {},
+                                            response.message);
+                                }
+                                return;
+                            }
+                            if (callback) {
+                                callback(
+                                        true,
+                                        parseModelConfigDetail(response.data),
+                                        {});
+                            }
+                        });
+            });
+}
+
+void AgentClientStore::saveModelConfig(
+        const std::string& configID,
+        const ModelConfigDraft& draft,
+        ModelConfigCallback callback) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    auto finish =
+            [weak, callback = std::move(callback)](
+                    ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            if (!response.ok) {
+                                if (callback) {
+                                    callback(
+                                            false,
+                                            {},
+                                            response.message);
+                                }
+                                return;
+                            }
+                            const ModelConfigDetail config =
+                                    parseModelConfigDetail(response.data);
+                            if (config.id.empty()) {
+                                if (callback) {
+                                    callback(
+                                            false,
+                                            {},
+                                            "服务端返回的模型配置无效");
+                                }
+                                return;
+                            }
+
+                            auto existing = std::find_if(
+                                    self->m_modelConfigs.configs.begin(),
+                                    self->m_modelConfigs.configs.end(),
+                                    [&config](
+                                            const ModelConfigSummary& item) {
+                                        return item.id == config.id;
+                                    });
+                            if (existing ==
+                                self->m_modelConfigs.configs.end()) {
+                                self->m_modelConfigs.configs.push_back(
+                                        modelConfigSummary(config));
+                            } else {
+                                *existing = modelConfigSummary(config);
+                            }
+                            if (self->m_modelConfigID.empty() &&
+                                self->m_currentSessionID.empty()) {
+                                self->m_modelConfigID = config.id;
+                            }
+                            self->notify(
+                                    Change::Composer |
+                                    Change::Status);
+                            if (callback) {
+                                callback(true, config, {});
+                            }
+                        });
+            };
+    if (configID.empty()) {
+        m_api->createModelConfig(draft, std::move(finish));
+    } else {
+        m_api->updateModelConfig(configID, draft, std::move(finish));
+    }
+}
+
+void AgentClientStore::deleteModelConfig(
+        const std::string& configID,
+        ActionResult callback) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    m_api->deleteModelConfig(
+            configID,
+            [weak, configID, callback = std::move(callback)](
+                    ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         configID,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) {
+                                if (callback) callback(false);
+                                return;
+                            }
+                            if (!response.ok) {
+                                if (callback) callback(false);
+                                return;
+                            }
+                            auto& configs = self->m_modelConfigs.configs;
+                            configs.erase(
+                                    std::remove_if(
+                                            configs.begin(),
+                                            configs.end(),
+                                            [&configID](
+                                                    const ModelConfigSummary&
+                                                            config) {
+                                                return config.id == configID;
+                                            }),
+                                    configs.end());
+                            if (self->m_currentSessionID.empty()) {
+                                self->m_modelConfigID =
+                                        configs.empty()
+                                                ? std::string()
+                                                : configs.front().id;
+                            }
+                            self->notify(
+                                    Change::Composer |
+                                    Change::Status);
+                            if (callback) callback(true);
+                        });
+            });
+}
+
+void AgentClientStore::testModelConfig(
+        const std::string& configID,
+        const ModelConfigDraft& draft,
+        ModelConnectionTestCallback callback) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    auto finish =
+            [weak, callback = std::move(callback)](
+                    ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            if (!response.ok) {
+                                if (callback) {
+                                    callback(
+                                            false,
+                                            {},
+                                            response.message);
+                                }
+                                return;
+                            }
+                            if (callback) {
+                                callback(
+                                        true,
+                                        parseModelConnectionTestResult(
+                                                response.data),
+                                        {});
+                            }
+                        });
+            };
+    if (configID.empty()) {
+        m_api->testModelConfigDraft(draft, std::move(finish));
+    } else {
+        m_api->testModelConfig(configID, std::move(finish));
+    }
+}
+
+void AgentClientStore::refreshPromptProfiles(
+        ConfigurationListCallback callback) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    m_api->getPromptProfiles(
+            [weak, callback = std::move(callback)](
+                    ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            if (!response.ok) {
+                                if (callback) {
+                                    callback(false, response.message);
+                                }
+                                return;
+                            }
+                            self->m_promptProfiles =
+                                    parsePromptProfiles(response.data);
+                            const bool selectedExists = std::any_of(
+                                    self->m_promptProfiles.begin(),
+                                    self->m_promptProfiles.end(),
+                                    [&self](
+                                            const PromptProfileSummary&
+                                                    profile) {
+                                        return profile.id ==
+                                                self->m_promptProfileID;
+                                    });
+                            if (self->m_promptProfileID.empty() ||
+                                (!selectedExists &&
+                                 self->m_currentSessionID.empty())) {
+                                self->m_promptProfileID =
+                                        self->m_promptProfiles.empty()
+                                                ? "coding"
+                                                : self->m_promptProfiles
+                                                          .front()
+                                                          .id;
+                            }
+                            self->notify(Change::Composer);
+                            if (callback) callback(true, {});
+                        });
+            });
+}
+
+void AgentClientStore::loadPromptProfile(
+        const std::string& profileID,
+        PromptProfileCallback callback) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    m_api->getPromptProfile(
+            profileID,
+            [weak, callback = std::move(callback)](
+                    ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            if (!response.ok) {
+                                if (callback) {
+                                    callback(
+                                            false,
+                                            {},
+                                            response.message);
+                                }
+                                return;
+                            }
+                            if (callback) {
+                                callback(
+                                        true,
+                                        parsePromptProfileDetail(
+                                                response.data),
+                                        {});
+                            }
+                        });
+            });
+}
+
+void AgentClientStore::savePromptProfile(
+        const std::string& profileID,
+        const PromptProfileDraft& draft,
+        PromptProfileCallback callback) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    auto finish =
+            [weak, callback = std::move(callback)](
+                    ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            if (!response.ok) {
+                                if (callback) {
+                                    callback(
+                                            false,
+                                            {},
+                                            response.message);
+                                }
+                                return;
+                            }
+                            const PromptProfileDetail profile =
+                                    parsePromptProfileDetail(response.data);
+                            if (profile.id.empty()) {
+                                if (callback) {
+                                    callback(
+                                            false,
+                                            {},
+                                            "服务端返回的提示配置无效");
+                                }
+                                return;
+                            }
+                            auto existing = std::find_if(
+                                    self->m_promptProfiles.begin(),
+                                    self->m_promptProfiles.end(),
+                                    [&profile](
+                                            const PromptProfileSummary&
+                                                    item) {
+                                        return item.id == profile.id;
+                                    });
+                            if (existing == self->m_promptProfiles.end()) {
+                                self->m_promptProfiles.push_back(
+                                        promptProfileSummary(profile));
+                            } else {
+                                *existing = promptProfileSummary(profile);
+                            }
+                            sortPromptProfiles(self->m_promptProfiles);
+                            if (self->m_promptProfileID.empty()) {
+                                self->m_promptProfileID = profile.id;
+                            }
+                            self->notify(Change::Composer);
+                            if (callback) {
+                                callback(true, profile, {});
+                            }
+                        });
+            };
+    if (profileID.empty()) {
+        m_api->createPromptProfile(draft, std::move(finish));
+    } else {
+        m_api->updatePromptProfile(profileID, draft, std::move(finish));
+    }
+}
+
+void AgentClientStore::deletePromptProfile(
+        const std::string& profileID,
+        ActionResult callback) {
+    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    m_api->deletePromptProfile(
+            profileID,
+            [weak, profileID, callback = std::move(callback)](
+                    ApiResponse response) mutable {
+                postToMain(
+                        [weak,
+                         profileID,
+                         callback = std::move(callback),
+                         response = std::move(response)]() mutable {
+                            auto self = weak.lock();
+                            if (!self) {
+                                if (callback) callback(false);
+                                return;
+                            }
+                            if (!response.ok) {
+                                if (callback) callback(false);
+                                return;
+                            }
+                            auto& profiles = self->m_promptProfiles;
+                            profiles.erase(
+                                    std::remove_if(
+                                            profiles.begin(),
+                                            profiles.end(),
+                                            [&profileID](
+                                                    const PromptProfileSummary&
+                                                            profile) {
+                                                return profile.id ==
+                                                        profileID;
+                                            }),
+                                    profiles.end());
+                            if (self->m_currentSessionID.empty()) {
+                                self->m_promptProfileID =
+                                        profiles.empty()
+                                                ? "coding"
+                                                : profiles.front().id;
+                            }
+                            self->notify(Change::Composer);
+                            if (callback) callback(true);
+                        });
+            });
 }
 
 void AgentClientStore::addWorkspace(

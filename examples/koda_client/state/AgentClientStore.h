@@ -29,6 +29,20 @@ enum class Change : std::uint32_t {
 using ChangeFlags = std::uint32_t;
 using ChangeHandler = std::function<void(ChangeFlags)>;
 using ActionResult = std::function<void(bool)>;
+using ConfigurationListCallback =
+        std::function<void(bool ok, const std::string& message)>;
+using ModelConfigCallback = std::function<void(
+        bool ok,
+        const ModelConfigDetail& config,
+        const std::string& message)>;
+using ModelConnectionTestCallback = std::function<void(
+        bool ok,
+        const ModelConnectionTestResult& result,
+        const std::string& message)>;
+using PromptProfileCallback = std::function<void(
+        bool ok,
+        const PromptProfileDetail& profile,
+        const std::string& message)>;
 
 struct ConversationInvalidation {
     bool full = false;
@@ -98,6 +112,9 @@ public:
     const std::vector<ImagePlatformInfo>& imagePlatforms() const {
         return m_imagePlatforms.platforms;
     }
+    const std::string& imagePlatformPreference() const {
+        return m_imagePlatformPreference;
+    }
     const ModelConfigSummary* selectedModelConfig() const;
     const Workspace* activeWorkspace() const;
     const Session* currentSession() const;
@@ -162,6 +179,35 @@ public:
     void setModelConfigID(const std::string& configID);
     void setPromptProfileID(const std::string& profileID);
     void setReasoningEffort(const std::string& effort);
+    void setImagePlatformPreference(const std::string& platform);
+
+    void refreshModelConfigs(ConfigurationListCallback callback = nullptr);
+    void loadModelConfig(
+            const std::string& configID,
+            ModelConfigCallback callback);
+    void saveModelConfig(
+            const std::string& configID,
+            const ModelConfigDraft& draft,
+            ModelConfigCallback callback);
+    void deleteModelConfig(
+            const std::string& configID,
+            ActionResult callback = nullptr);
+    void testModelConfig(
+            const std::string& configID,
+            const ModelConfigDraft& draft,
+            ModelConnectionTestCallback callback);
+
+    void refreshPromptProfiles(ConfigurationListCallback callback = nullptr);
+    void loadPromptProfile(
+            const std::string& profileID,
+            PromptProfileCallback callback);
+    void savePromptProfile(
+            const std::string& profileID,
+            const PromptProfileDraft& draft,
+            PromptProfileCallback callback);
+    void deletePromptProfile(
+            const std::string& profileID,
+            ActionResult callback = nullptr);
 
     void addWorkspace(const std::string& directory, ActionResult callback = nullptr);
     void renameSession(
@@ -272,6 +318,8 @@ private:
     std::shared_ptr<NetworkTask> m_eventTask;
     std::unordered_set<std::string> m_changedMessageIDs;
     std::string m_imagePreviewRoot;
+    std::string m_clientSettingsRoot;
+    std::string m_imagePlatformPreference;
     std::uint64_t m_composerImageCounter = 0;
     struct ImageSelectionState {
         int remaining = 0;
