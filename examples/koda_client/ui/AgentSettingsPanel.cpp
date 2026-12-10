@@ -393,7 +393,7 @@ std::shared_ptr<LFScrollView> addDialogBody(
     scroll->setFlexBasis(0.0f);
     scroll->setMinHeight(0.0f);
     scroll->setBounces(true);
-    scroll->setBackgroundColor(theme::kBackground);
+    // 弹窗面板负责绘制圆角背景，正文视口不能再用矩形背景覆盖底部圆角。
     panel->addChild(scroll);
 
     content = LFLinear::createVertical();
