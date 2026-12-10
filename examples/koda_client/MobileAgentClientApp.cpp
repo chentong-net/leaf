@@ -91,7 +91,7 @@ LFNode::Ptr MobileAgentClientApp::start() {
                 const std::filesystem::path appData(result.path);
                 const std::filesystem::path kodaClient =
                         appData / "koda_client";
-#if defined(LEAF_PLATFORM_ANDROID)
+#if defined(LEAF_PLATFORM_ANDROID) || defined(LEAF_PLATFORM_OHOS)
                 setenv("HOME", appData.c_str(), 1);
 #endif
                 setenv("KODA_HOME_DIR", kodaClient.c_str(), 1);
