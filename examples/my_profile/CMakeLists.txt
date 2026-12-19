@@ -16,4 +16,5 @@ target_include_directories(my-profile
 target_link_libraries(my-profile
         PUBLIC
         leaf-core
+        i18n
 )

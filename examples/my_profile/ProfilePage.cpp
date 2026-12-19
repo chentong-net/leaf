@@ -4,22 +4,63 @@
 
 #include "ProfilePage.h"
 #include "ProfileSecurity.h"
+#include "LFI18n.h"
 #include "plugin/LFPlugin.h"
 
-std::shared_ptr<LFNode> buildICP(std::string icpText);
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/em_js.h>
+#endif
 
-static std::shared_ptr<LFText> createLabel(const std::string& text, float size, uint32_t color, bool bold = false) {
-    auto t = std::make_shared<LFText>();
-    t->setText(text);
-    t->setFontSize(size);
-    t->setTextColor(color);
-    t->setTextHAlign(LFTextHAlign::Center);
-    t->setTextVAlign(LFTextVAlign::Center);
-    if (bold) {
-        t->setFontWeight(LFFontWeight::Bold);
-    }
-    return t;
+namespace {
+
+struct ProfileLanguageConfig {
+    const char* localeTag;
+    const char* assetName;
+    const char* displayName;
+    float fontScale;
+};
+
+constexpr ProfileLanguageConfig kProfileLanguages[] = {
+        {"zh-CN", "profile-zh", "中文", 1.0f},
+        {"en-US", "profile-en", "English", 0.9f},
+        {"ru-RU", "profile-ru", "Русский", 0.9f},
+};
+
+constexpr int kProfileLanguageCount =
+        static_cast<int>(sizeof(kProfileLanguages) / sizeof(kProfileLanguages[0]));
+
+int languageIndexForLocale(const LFLocale& locale) {
+    if (locale.languageCode == "en") return 1;
+    if (locale.languageCode == "ru") return 2;
+    return 0;
 }
+
+#if defined(__EMSCRIPTEN__)
+
+EM_JS(int, readStoredProfileLanguage, (char* output, int outputSize), {
+    try {
+        const value = window.localStorage.getItem("leaf.myProfile.language");
+        if (!value || outputSize <= 0) return 0;
+        const length = lengthBytesUTF8(value);
+        if (length + 1 > outputSize) return 0;
+        stringToUTF8(value, output, outputSize);
+        return length;
+    } catch (error) {
+        return 0;
+    }
+});
+
+EM_JS(void, storeProfileLanguage, (const char* languageTag), {
+    try {
+        const value = UTF8ToString(languageTag);
+        if (value) window.localStorage.setItem("leaf.myProfile.language", value);
+    } catch (error) {
+    }
+});
+
+#endif
+
+} // namespace
 
 // 颜色配置
 static const uint32_t COL_BG          = 0xFFF5F7FA; // 页面背景
@@ -38,29 +79,185 @@ static const float FS_SMALL  = 13.0f;
 
 std::shared_ptr<ProfilePage> ProfilePage::create() {
     auto page = std::make_shared<ProfilePage>();
-    LFResourceProvider::getInstance().fetchAsset("profile", [page](std::shared_ptr<LFData> data) {
-        LFPluginCenter::dispatchToMain([page, data = std::move(data)]() {
-            if (!data || !data->data || data->size < 4 || (data->size - 4) % 8 != 0) {
-                page->showLoadError("Profile asset is unavailable or malformed.");
-                return;
-            }
-
-            try {
-                std::vector<unsigned char> rawData(data->data, data->data + data->size);
-                const std::string jsonCode = ProfileSecurity::decrypt_profile_data(rawData);
-                if (jsonCode.empty()) {
-                    page->showLoadError("Profile data could not be decrypted.");
-                    return;
-                }
-                page->data = LFJSONParser::parse(jsonCode);
-                page->initUI();
-            } catch (...) {
-                page->data.reset();
-                page->showLoadError("Profile data could not be parsed.");
-            }
-        });
-    });
+    page->initializeLocalization();
     return page;
+}
+
+void ProfilePage::initializeLocalization() {
+    std::weak_ptr<ProfilePage> weakSelf =
+            std::static_pointer_cast<ProfilePage>(shared_from_this());
+    LFI18n::initialize([weakSelf](bool ready) {
+        if (auto self = weakSelf.lock()) {
+            self->handleI18nReady(ready);
+        }
+    });
+}
+
+void ProfilePage::initializePageLayout() {
+    if (scrollView) return;
+
+    setBackgroundColor(COL_BG);
+    scrollView = LFScrollView::createVertical();
+    scrollView->matchParentWidth();
+    scrollView->matchParentHeight();
+    scrollView->setScrollBarEnabled(false);
+    scrollView->setBounces(false);
+    addChild(scrollView);
+
+    content = LFLinear::createVertical();
+    content->matchParentWidth();
+    content->wrapContentHeight();
+    content->setPadding(LFLayoutEdge::All, PAGE_PADDING);
+    content->setPadding(LFLayoutEdge::Bottom, 20.0f);
+    scrollView->addChild(content);
+}
+
+void ProfilePage::handleI18nReady(bool ready) {
+    int languageIndex = 0;
+    if (ready) {
+        languageIndex = languageIndexForLocale(LFI18n::getCurrentLanguage());
+#if defined(__EMSCRIPTEN__)
+        char storedLanguage[32] = {};
+        const int storedLength = readStoredProfileLanguage(
+                storedLanguage,
+                static_cast<int>(sizeof(storedLanguage))
+        );
+        if (storedLength > 0) {
+            const std::string languageTag(storedLanguage, storedLanguage + storedLength);
+            if (LFI18n::setLanguage(languageTag)) {
+                languageIndex = languageIndexForLocale(LFLocale::fromTag(languageTag));
+            }
+        }
+#endif
+    }
+
+    activeLanguageIndex = languageIndex;
+    fontScale = kProfileLanguages[languageIndex].fontScale;
+    initializePageLayout();
+    loadProfile(languageIndex, true);
+}
+
+void ProfilePage::handleLanguageSelection(int index) {
+    if (index < 0 || index >= kProfileLanguageCount) return;
+    if (index == activeLanguageIndex) return;
+
+    if (!LFI18n::setLanguage(kProfileLanguages[index].localeTag)) {
+        languageDropdown->setSelectedIndex(activeLanguageIndex, false);
+        return;
+    }
+
+#if defined(__EMSCRIPTEN__)
+    storeProfileLanguage(kProfileLanguages[index].localeTag);
+#endif
+
+    activeLanguageIndex = index;
+    fontScale = kProfileLanguages[index].fontScale;
+    loadProfile(index, true);
+}
+
+void ProfilePage::loadProfile(int languageIndex, bool allowFallback) {
+    if (languageIndex < 0 || languageIndex >= kProfileLanguageCount) return;
+
+    const uint64_t requestId = ++profileRequestId;
+    const std::string assetName = kProfileLanguages[languageIndex].assetName;
+    std::weak_ptr<ProfilePage> weakSelf =
+            std::static_pointer_cast<ProfilePage>(shared_from_this());
+    LFResourceProvider::getInstance().fetchAsset(
+            assetName,
+            [weakSelf, requestId, languageIndex, allowFallback](
+                    std::shared_ptr<LFData> loadedData) {
+                LFPluginCenter::dispatchToMain([
+                        weakSelf,
+                        requestId,
+                        languageIndex,
+                        allowFallback,
+                        loadedData = std::move(loadedData)]() {
+                    if (auto self = weakSelf.lock()) {
+                        if (requestId != self->profileRequestId) return;
+                        self->handleProfileLoaded(loadedData, languageIndex, allowFallback);
+                    }
+                });
+            }
+    );
+}
+
+void ProfilePage::handleProfileLoaded(
+        const std::shared_ptr<LFData>& loadedData,
+        int languageIndex,
+        bool allowFallback) {
+    if (!loadedData || !loadedData->data || loadedData->size < 4 ||
+        (loadedData->size - 4) % 8 != 0) {
+        if (languageIndex != 0 && allowFallback) {
+            loadProfile(0, false);
+            return;
+        }
+        data.reset();
+        showLoadError(localizedText(
+                "profile.error.asset_unavailable",
+                "个人资料暂时无法加载。"
+        ));
+        return;
+    }
+
+    try {
+        std::vector<unsigned char> rawData(
+                loadedData->data,
+                loadedData->data + loadedData->size
+        );
+        const std::string jsonCode = ProfileSecurity::decrypt_profile_data(rawData);
+        if (jsonCode.empty()) {
+            data.reset();
+            showLoadError(localizedText(
+                    "profile.error.decrypt_failed",
+                    "个人资料无法解密。"
+            ));
+            return;
+        }
+
+        auto parsedData = LFJSONParser::parse(jsonCode);
+        if (!parsedData) {
+            data.reset();
+            showLoadError(localizedText(
+                    "profile.error.parse_failed",
+                    "个人资料格式无效，无法解析。"
+            ));
+            return;
+        }
+
+        data = std::move(parsedData);
+        initUI();
+    } catch (...) {
+        data.reset();
+        showLoadError(localizedText(
+                "profile.error.parse_failed",
+                "个人资料格式无效，无法解析。"
+        ));
+    }
+}
+
+std::string ProfilePage::localizedText(
+        const std::string& key,
+        const std::string& fallback) const {
+    if (!LFI18n::isReady()) return fallback;
+    const std::string value = LFI18n::get(key);
+    return value == key ? fallback : value;
+}
+
+std::shared_ptr<LFText> ProfilePage::createLabel(
+        const std::string& text,
+        float size,
+        uint32_t color,
+        bool bold) const {
+    auto label = std::make_shared<LFText>();
+    label->setText(text);
+    label->setFontSize(size * fontScale);
+    label->setTextColor(color);
+    label->setTextHAlign(LFTextHAlign::Center);
+    label->setTextVAlign(LFTextVAlign::Center);
+    if (bold) {
+        label->setFontWeight(LFFontWeight::Bold);
+    }
+    return label;
 }
 
 ProfilePage::ProfilePage() {
@@ -72,38 +269,32 @@ void ProfilePage::onEnter() {
     // 可以在这里做埋点统计
 }
 
-void ProfilePage::showLoadError(const std::string& message) {
-    auto children = getChildren();
-    for (const auto& child : children) {
-        removeChild(child);
-    }
+void ProfilePage::clearContent() {
+    if (!content) return;
 
-    setBackgroundColor(COL_BG);
+    auto children = content->getChildren();
+    for (const auto& child : children) {
+        if (child) {
+            content->removeChild(child);
+        }
+    }
+}
+
+void ProfilePage::showLoadError(const std::string& message) {
+    initializePageLayout();
+    clearContent();
+    scrollView->scrollTo(0, false);
     auto text = createLabel(message, FS_BODY, COL_TEXT_SUB);
     text->matchParentWidth();
     text->wrapContentHeight();
     text->setPadding(LFLayoutEdge::All, PAGE_PADDING);
-    addChild(text);
+    content->addChild(text);
 }
 
 void ProfilePage::initUI() {
-    setBackgroundColor(COL_BG);
-
-    // 1. 全局滚动容器
-    auto scrollView = LFScrollView::createVertical();
-    scrollView->matchParentWidth();
-    scrollView->matchParentHeight();
-    scrollView->setScrollBarEnabled(false);
-    scrollView->setBounces(false);
-    addChild(scrollView);
-
-    // 2. 垂直线性布局容器
-    auto content = LFLinear::createVertical();
-    content->matchParentWidth();
-    content->wrapContentHeight();
-    content->setPadding(LFLayoutEdge::All, PAGE_PADDING); // 全局内边距
-    // 增加底部留白，防止内容贴底
-    content->setPadding(LFLayoutEdge::Bottom, 20.0f);
+    initializePageLayout();
+    clearContent();
+    scrollView->scrollTo(0, false);
 
     // ==========================================
     // 组装各板块
@@ -183,12 +374,56 @@ void ProfilePage::initUI() {
         content->addChild(buildICP(icpText.asString()));
     }
 
-    scrollView->addChild(content);
 }
 
 // ==========================================
 // 组件实现细节
 // ==========================================
+
+LFDropdown::Ptr ProfilePage::createLanguageDropdown() {
+    std::vector<std::string> languageNames;
+    for (int i = 0; i < kProfileLanguageCount; ++i) {
+        languageNames.emplace_back(kProfileLanguages[i].displayName);
+    }
+
+    auto dropdown = LFDropdown::create(languageNames);
+    dropdown->setDisplayMode(LFDropdownDisplayMode::Popup);
+    dropdown->setIndicatorText("", "");
+    dropdown->setWidth(64);
+    dropdown->setOptionHeight(32);
+    dropdown->setMaxPanelHeight(96);
+    dropdown->setFontSize(12);
+    dropdown->setTextColor(COL_TEXT_SUB);
+    dropdown->setSelectedTextColor(COL_PRIMARY);
+    dropdown->setTriggerBackgroundColor(0xFFFFFFFF, 0xFFEAF2FF);
+    dropdown->setPanelBackgroundColor(COL_CARD_BG);
+    dropdown->setOptionBackgroundColor(COL_CARD_BG, 0xFFF3F7FC, 0xFFE8F2FF);
+    dropdown->setBorderColor(0xFFC5D0E0);
+    dropdown->setCornerRadius(14);
+    if (auto panel = dropdown->getPanelContainer()) {
+        panel->setBorderRadius(8);
+    }
+
+    auto trigger = dropdown->getTriggerButton();
+    if (trigger) {
+        trigger->setHeight(28);
+        trigger->setPadding(LFLayoutEdge::All, 0);
+    }
+
+    dropdown->setPositionType(LFPositionType::Absolute);
+    dropdown->setPosition(LFLayoutEdge::Top, 0);
+    dropdown->setPosition(LFLayoutEdge::Right, 0);
+    dropdown->setSelectedIndex(activeLanguageIndex, false);
+
+    std::weak_ptr<ProfilePage> weakSelf =
+            std::static_pointer_cast<ProfilePage>(shared_from_this());
+    dropdown->setOnSelectionChanged([weakSelf](int index, const std::string&) {
+        if (auto self = weakSelf.lock()) {
+            self->handleLanguageSelection(index);
+        }
+    });
+    return dropdown;
+}
 
 std::shared_ptr<LFNode> ProfilePage::createHeaderSection() {
     auto card = LFLinear::createVertical();
@@ -231,40 +466,46 @@ std::shared_ptr<LFNode> ProfilePage::createHeaderSection() {
     contact->setTextVAlign(LFTextVAlign::Center);
     contact->setText(data->at("email").asString());
     contact->setTextColor(COL_PRIMARY);
-    contact->setFontSize(11);
+    contact->setFontSize(11 * fontScale);
 
     column->addChild(contact);
     card->addChild(column);
+
+    languageDropdown = createLanguageDropdown();
+    card->addChild(languageDropdown);
 
     return card;
 }
 
 std::shared_ptr<LFNode> ProfilePage::createStatsBar() {
-    auto container = LFLinear::createHorizontal();
+    auto container = LFLinear::createVertical();
     container->matchParentWidth();
-    container->setDistribution(LFDistribution::SpaceAround); // 平均分布
+    container->setDistribution(LFDistribution::Pack);
     container->setPadding(LFLayoutEdge::Vertical, 10);
     container->setMargin(LFLayoutEdge::Bottom, 10);
 
-    // 辅助：创建单个统计项
-    auto makeStat = [](const std::string& val, const std::string& label) {
-        auto col = LFLinear::createVertical();
-        col->setAlignItems(LFAlign::Center);
+    auto valuesRow = LFLinear::createHorizontal();
+    valuesRow->matchParentWidth();
+    valuesRow->setAlignItems(LFAlign::Stretch);
 
-        auto v = createLabel(val, 18, COL_TEXT_MAIN, true);
-        col->addChild(v);
-
-        auto l = createLabel(label, 12, COL_TEXT_SUB);
-        l->setMargin(LFLayoutEdge::Top, 4);
-        col->addChild(l);
-        return col;
-    };
+    auto labelsRow = LFLinear::createHorizontal();
+    labelsRow->matchParentWidth();
+    labelsRow->setAlignItems(LFAlign::Stretch);
+    labelsRow->setMargin(LFLayoutEdge::Top, 4);
 
     auto statList = data->at("stats").asArray();
     for (auto stat : statList) {
-        container->addChild(makeStat(stat.at("value").asString(), stat.at("label").asString()));
+        auto v = createLabel(stat.at("value").asString(), 18, COL_TEXT_MAIN, true);
+        v->setWidthPercent(25.0f);
+        valuesRow->addChild(v);
+
+        auto l = createLabel(stat.at("label").asString(), 12, COL_TEXT_SUB);
+        l->setWidthPercent(25.0f);
+        labelsRow->addChild(l);
     }
 
+    container->addChild(valuesRow);
+    container->addChild(labelsRow);
     return container;
 }
 
@@ -331,7 +572,7 @@ std::shared_ptr<LFNode> ProfilePage::createSkillCloud() {
         btn->setBackgroundColor(LFButtonState::Pressed, skill.pressedColor);
         btn->setBorderRadius(15);
         btn->setText(skill.name);
-        btn->setFontSize(11);
+        btn->setFontSize(11 * fontScale);
         btn->setTextColor(skill.textColor);
         btn->setOnTap([skill](const LFPoint& location) {
             LF_LOGI("%s", skill.name.c_str());
@@ -352,7 +593,8 @@ std::shared_ptr<LFNode> ProfilePage::createWorkExperienceItem(
 
     auto row = LFLinear::createHorizontal();
     row->matchParentWidth();
-    row->setHeight(80);
+    row->wrapContentHeight();
+    row->setMinHeight(80);
     row->setSpacing(10);
     row->setGravity(LFAlignment::Start, LFAlignment::Center);
     row->setPadding(LFLayoutEdge::Horizontal, 16);
@@ -379,16 +621,20 @@ std::shared_ptr<LFNode> ProfilePage::createWorkExperienceItem(
     content->addChild(compText);
 
     auto roleRow = LFLinear::createHorizontal();
-    roleRow->setDistribution(LFDistribution::SpaceBetween);
+    roleRow->setDistribution(LFDistribution::Pack);
+    roleRow->setAlignItems(LFAlign::Center);
     roleRow->matchParentWidth();
     roleRow->setMargin(LFLayoutEdge::Top, 12);
 
     auto roleText = createLabel(role, 12, COL_TEXT_SUB);
     roleText->setTextHAlign(LFTextHAlign::Left);
     roleText->setTextColor(0xFF444444);
+    roleText->setFlexGrow(1.0f);
+    roleText->setFlexShrink(1.0f);
     auto timeText = createLabel(time, 12, 0xFF999999);
     timeText->setTextHAlign(LFTextHAlign::Right);
     timeText->setTextColor(0xFF444444);
+    timeText->setMargin(LFLayoutEdge::Left, 12);
     roleRow->addChild(roleText);
     roleRow->addChild(timeText);
     content->addChild(roleRow);
@@ -409,13 +655,14 @@ std::shared_ptr<LFNode> ProfilePage::createEducationCard(
 ) {
     auto card = LFLinear::createHorizontal();
     card->matchParentWidth();
-    card->setHeight(80);
+    card->wrapContentHeight();
     card->setDistribution(LFDistribution::Pack);
 
     auto row = LFLinear::createHorizontal();
     row->setGravity(LFAlignment::Start, LFAlignment::Center);
     row->setFlexGrow(1.0f);
     row->setFlexShrink(1.0f);
+    row->wrapContentHeight();
     row->setBackgroundColor(COL_CARD_BG);
     row->setBorderRadius(CARD_RADIUS);
     row->setPadding(LFLayoutEdge::All, 16);
@@ -435,36 +682,44 @@ std::shared_ptr<LFNode> ProfilePage::createEducationCard(
     info->setFlexShrink(1.0f);
 
     auto universityRow = LFLinear::createHorizontal();
-    universityRow->setDistribution(LFDistribution::SpaceBetween);
+    universityRow->setDistribution(LFDistribution::Pack);
+    universityRow->setAlignItems(LFAlign::Center);
     universityRow->setFlexGrow(1.0f);
     universityRow->setFlexShrink(1.0f);
 
     auto university = createLabel(universityText, 16, COL_TEXT_MAIN, true);
     university->setTextHAlign(LFTextHAlign::Left);
     university->setTextVAlign(LFTextVAlign::Center);
+    university->setFlexGrow(1.0f);
+    university->setFlexShrink(1.0f);
     universityRow->addChild(university);
 
     auto time = createLabel(timeText, 14, 0xFF999999);
     time->setTextHAlign(LFTextHAlign::Right);
     time->setTextVAlign(LFTextVAlign::Center);
+    time->setMargin(LFLayoutEdge::Left, 12);
     universityRow->addChild(time);
 
     info->addChild(universityRow);
 
     auto degreeRow = LFLinear::createHorizontal();
     degreeRow->setMargin(LFLayoutEdge::Top, 12);
-    degreeRow->setDistribution(LFDistribution::SpaceBetween);
+    degreeRow->setDistribution(LFDistribution::Pack);
+    degreeRow->setAlignItems(LFAlign::Center);
     degreeRow->setFlexGrow(1.0f);
     degreeRow->setFlexShrink(1.0f);
 
     auto dept = createLabel(deptText, 14, COL_TEXT_SUB);
     dept->setTextHAlign(LFTextHAlign::Left);
     dept->setTextVAlign(LFTextVAlign::Center);
+    dept->setFlexGrow(1.0f);
+    dept->setFlexShrink(1.0f);
     degreeRow->addChild(dept);
 
     auto degree = createLabel(degreeText, 14, COL_TEXT_SUB);
     degree->setTextHAlign(LFTextHAlign::Right);
     degree->setTextVAlign(LFTextVAlign::Center);
+    degree->setMargin(LFLayoutEdge::Left, 12);
     degreeRow->addChild(degree);
 
     info->addChild(degreeRow);
@@ -707,7 +962,7 @@ std::shared_ptr<LFNode> ProfilePage::createProjectCard(
     return card;
 }
 
-std::shared_ptr<LFNode> buildICP(std::string icpText) {
+std::shared_ptr<LFNode> ProfilePage::buildICP(const std::string& icpText) const {
     auto row = LFLinear::createHorizontal();
     row->matchParentWidth();
     row->wrapContentHeight();
