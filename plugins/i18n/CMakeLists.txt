@@ -18,6 +18,12 @@ elseif (LEAF_PLATFORM_DEF STREQUAL "MACOS")
             LFI18nManager.cpp
             macos/LFI18nPlatformMacOS.cpp
     )
+elseif (LEAF_PLATFORM_DEF STREQUAL "WEB")
+    add_library(i18n STATIC
+            LFI18n.cpp
+            LFI18nManager.cpp
+            web/LFI18nPlatformWeb.cpp
+    )
 else()
     add_library(i18n STATIC
             LFI18n.cpp
