@@ -372,20 +372,47 @@ void LFScrollView::onAfterCalculateLayout() {
         return;
     }
 
-    const float boundary = getBoundaryPosition(m_scrollPosition);
-    if (boundary != m_scrollPosition) {
+    constexpr float kBottomAnchorTolerance = 1.0f;
+    constexpr float kViewportChangeTolerance = 0.5f;
+    const float viewportExtent =
+            m_isHorizontal ? getLayoutWidth() : getLayoutHeight();
+    const float contentExtent = m_isHorizontal
+            ? m_content->getLayoutWidth()
+            : m_content->getLayoutHeight();
+    const float previousBottom = m_lastContentExtent > m_lastViewportExtent
+            ? -(m_lastContentExtent - m_lastViewportExtent)
+            : 0.0f;
+    const bool wasAtBottom = m_hasLayout &&
+            std::abs(m_scrollPosition - previousBottom) <=
+                    kBottomAnchorTolerance;
+    const bool viewportChanged = m_hasLayout &&
+            std::abs(viewportExtent - m_lastViewportExtent) >
+                    kViewportChangeTolerance;
+
+    float targetPosition = getBoundaryPosition(m_scrollPosition);
+    if (wasAtBottom && viewportChanged && !m_isDragging) {
+        targetPosition = contentExtent > viewportExtent
+                ? -(contentExtent - viewportExtent)
+                : 0.0f;
+    }
+
+    if (targetPosition != m_scrollPosition) {
         if (m_animator && m_animator->isRunning()) {
             m_animator->stop();
         }
         if (m_smoothScrollAnimator && m_smoothScrollAnimator->isRunning()) {
             m_smoothScrollAnimator->stop();
         }
-        m_scrollPosition = boundary;
-        m_smoothScrollTargetPosition = boundary;
+        m_scrollPosition = targetPosition;
+        m_smoothScrollTargetPosition = targetPosition;
         m_velocity = 0.0f;
         m_inSpringMode = false;
         updateContentTranslation();
     }
+
+    m_lastViewportExtent = viewportExtent;
+    m_lastContentExtent = contentExtent;
+    m_hasLayout = true;
 }
 
 void LFScrollView::scrollTo(float position, bool animate) {

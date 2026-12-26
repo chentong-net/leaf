@@ -96,6 +96,9 @@ private:
     float m_velocity = 0.0f;      // 当前速度 (像素/秒)
     bool m_isDragging = false;    // 是否正在被手指拖拽
     float m_smoothScrollTargetPosition = 0.0f;
+    bool m_hasLayout = false;
+    float m_lastViewportExtent = 0.0f;
+    float m_lastContentExtent = 0.0f;
 
     // --- 物理参数 ---
     const float FRICTION = 0.92f; // 摩擦系数 (0.0~1.0)
