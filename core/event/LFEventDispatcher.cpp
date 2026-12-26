@@ -11,6 +11,8 @@
 
 namespace {
 
+constexpr float kTapMoveTolerance = 10.0f;
+
 bool isSameOrDescendant(const std::shared_ptr<LFNode>& node, const std::shared_ptr<LFNode>& ancestor) {
     if (!node || !ancestor) return false;
     LFNode* current = node.get();
@@ -30,6 +32,13 @@ bool isTextInput(const std::shared_ptr<LFNode>& node) {
 uint64_t nextTextInputFocusRevision(uint64_t revision) {
     ++revision;
     return revision == 0 ? 1 : revision;
+}
+
+bool exceedsTapMoveTolerance(const LFTouchPoint& touch) {
+    const float dx = touch.x - touch.startX;
+    const float dy = touch.y - touch.startY;
+    return dx * dx + dy * dy >
+            kTapMoveTolerance * kTapMoveTolerance;
 }
 
 }
@@ -89,6 +98,9 @@ void LFEventDispatcher::dispatchTouchEvent(
              m_touchCaptures.find(id) != m_touchCaptures.end())) {
             cancelOrphanedTouch(id, event);
         }
+        if (type == LFTouchEventType::Down) {
+            m_draggedTouches.erase(id);
+        }
         auto it = std::find_if(event.touches.begin(), event.touches.end(),
             [id](const LFTouchPoint& t) { return t.id == id; });
 
@@ -98,6 +110,9 @@ void LFEventDispatcher::dispatchTouchEvent(
             } else if (type == LFTouchEventType::Up || type == LFTouchEventType::Cancel) {
                 m_activeTouches.erase(id);
             } else {
+                if (exceedsTapMoveTolerance(*it)) {
+                    m_draggedTouches.insert(id);
+                }
                 m_activeTouches[id] = *it;
             }
         }
@@ -138,6 +153,7 @@ void LFEventDispatcher::dispatchTouchEvent(
             : nullptr;
     bool preventFocusClear = false;
     bool targetInsideFocus = false;
+    bool pointerDragged = !m_draggedTouches.empty();
 
     // 5. Dispatch each changed pointer using its own capture/target/bubble path.
     for (const auto& entry : dispatchTargets) {
@@ -165,6 +181,9 @@ void LFEventDispatcher::dispatchTouchEvent(
         preventFocusClear = preventFocusClear || pointerEvent.defaultPrevented;
         targetInsideFocus = targetInsideFocus ||
                 isSameOrDescendant(entry.second, focusedBefore);
+        pointerDragged = pointerDragged ||
+                m_draggedTouches.find(entry.first) != m_draggedTouches.end() ||
+                exceedsTapMoveTolerance(*pointIt);
 
         // Interception may retarget the Down event. Keep subsequent Move/Up/Cancel
         // events on the same effective target.
@@ -180,6 +199,7 @@ void LFEventDispatcher::dispatchTouchEvent(
         focusedBefore &&
         !preventFocusClear &&
         !targetInsideFocus &&
+        !pointerDragged &&
         getFocusedNode() == focusedBefore) {
         clearFocus();
     }
@@ -192,6 +212,7 @@ void LFEventDispatcher::dispatchTouchEvent(
             arenaManager.close(id);
             m_touchTargets.erase(id);
             m_touchCaptures.erase(id);
+            m_draggedTouches.erase(id);
         }
     }
 }
@@ -320,6 +341,7 @@ void LFEventDispatcher::reset() {
     updateHoverTarget(nullptr);
     m_touchTargets.clear();
     m_touchCaptures.clear();
+    m_draggedTouches.clear();
     m_activeTouches.clear();
     LFGestureArenaManager::getInstance().clearAll();
 }
@@ -403,6 +425,7 @@ void LFEventDispatcher::cancelOrphanedTouch(
 
     LFGestureArenaManager::getInstance().close(id);
     m_touchTargets.erase(id);
+    m_draggedTouches.erase(id);
     m_activeTouches.erase(id);
 }
 

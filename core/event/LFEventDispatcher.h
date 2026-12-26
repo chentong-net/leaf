@@ -10,6 +10,7 @@
 #include "LFHitTest.h"
 #include "view/base/LFNode.h"
 #include <map>
+#include <set>
 #include <vector>
 #include <memory>
 #include <atomic>
@@ -115,6 +116,7 @@ private:
     // Touch point state tracking
     std::map<LFTouchID, std::weak_ptr<LFNode>> m_touchTargets;  // Touch point → target node
     std::map<LFTouchID, TouchCapture> m_touchCaptures;
+    std::set<LFTouchID> m_draggedTouches;
     std::map<LFTouchID, LFTouchPoint> m_activeTouches;          // Active touch points
     std::weak_ptr<LFNode> m_focusedNode;
     std::weak_ptr<LFNode> m_hoverTarget;
