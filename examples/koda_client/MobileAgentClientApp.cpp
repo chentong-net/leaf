@@ -63,11 +63,23 @@ void MobileAgentClientApp::showFailure(
             title,
             detail,
             theme::kDanger);
-    LFEngine::getInstance().setRoot(m_root);
+    if (m_onReady) {
+        m_onReady(m_root);
+    } else {
+        LFEngine::getInstance().setRoot(m_root);
+    }
 }
 
 LFNode::Ptr MobileAgentClientApp::start() {
+    return start([](LFNode::Ptr root) {
+        LFEngine::getInstance().setRoot(root);
+    });
+}
+
+LFNode::Ptr MobileAgentClientApp::start(
+        std::function<void(LFNode::Ptr)> onReady) {
     if (m_root) return m_root;
+    m_onReady = std::move(onReady);
 
     m_root = createStatusPage(
             "Koda",
@@ -76,7 +88,8 @@ LFNode::Ptr MobileAgentClientApp::start() {
 
     std::weak_ptr<MobileAgentClientApp> weak = weak_from_this();
     LFPathProvider::getApplicationSupportPath(
-            [weak](const LFPathProviderResult& result) {
+            [weak](
+                    const LFPathProviderResult& result) {
                 auto self = weak.lock();
                 if (!self) return;
                 if (!result.ok || result.path.empty()) {
@@ -109,7 +122,7 @@ LFNode::Ptr MobileAgentClientApp::start() {
                             auto root = app->m_app->start();
                             if (root) {
                                 app->m_root = root;
-                                LFEngine::getInstance().setRoot(root);
+                                if (app->m_onReady) app->m_onReady(root);
                             }
                         });
                     }).detach();

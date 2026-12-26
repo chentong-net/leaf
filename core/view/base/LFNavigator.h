@@ -47,6 +47,7 @@ public:
      * 获取栈顶页面 (当前显示的页面)
      */
     LFPage::Ptr getCurrentPage() const;
+    bool isTransitioning() const { return m_isTransitioning; }
 
     /**
      * 获取当前堆栈深度

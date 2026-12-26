@@ -17,6 +17,7 @@ public:
 
     static Ptr create();
     LFNode::Ptr start();
+    LFNode::Ptr start(std::function<void(LFNode::Ptr)> onReady);
 
 private:
     static LFNode::Ptr createStatusPage(
@@ -29,6 +30,7 @@ private:
 
     std::shared_ptr<AgentClientApp> m_app;
     LFNode::Ptr m_root;
+    std::function<void(LFNode::Ptr)> m_onReady;
 };
 
 } // namespace agent_client
