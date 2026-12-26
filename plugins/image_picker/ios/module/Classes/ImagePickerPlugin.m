@@ -232,15 +232,17 @@ static const int32_t REQUEST_ERROR_OPEN_PICKER_FAILED = -12;
             completion(nil);
             return;
         }
+
+        NSError *copyError = nil;
+        [[NSFileManager defaultManager] copyItemAtURL:source
+                                                toURL:[NSURL fileURLWithPath:destination]
+                                                error:&copyError];
+        if (copyError != nil) {
+            completion(nil);
+            return;
+        }
+
         dispatch_async(queue, ^{
-            NSError *copyError = nil;
-            [[NSFileManager defaultManager] copyItemAtURL:source
-                                                    toURL:[NSURL fileURLWithPath:destination]
-                                                    error:&copyError];
-            if (copyError != nil) {
-                completion(nil);
-                return;
-            }
             completion([self payloadForPath:destination
                                    mimeType:type.preferredMIMEType ?: @""]);
         });
