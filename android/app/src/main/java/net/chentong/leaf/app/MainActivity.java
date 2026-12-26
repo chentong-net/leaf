@@ -47,6 +47,14 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onBackPressed() {
+        if (leafView != null && leafView.pop()) {
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (filePickerPlugin != null && filePickerPlugin.onActivityResult(requestCode, resultCode, data)) {

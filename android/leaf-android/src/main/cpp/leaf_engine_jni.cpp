@@ -473,6 +473,17 @@ Java_net_chentong_leaf_android_LeafRenderer_nativeOnDrawFrame(JNIEnv* env, jobje
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_net_chentong_leaf_android_LeafView_nativePop(JNIEnv* env, jobject thiz) {
+    auto navigator = std::dynamic_pointer_cast<LFNavigator>(
+            LFEngine::getInstance().getRoot());
+    if (!navigator) return JNI_FALSE;
+    if (navigator->isTransitioning()) return JNI_TRUE;
+    if (navigator->getStackSize() <= 1) return JNI_FALSE;
+    navigator->pop(true);
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_net_chentong_leaf_android_LeafRenderer_nativeNeedsNextFrame(JNIEnv* env, jobject thiz) {
     return LFEngine::getInstance().hasPendingFrame() ? JNI_TRUE : JNI_FALSE;
 }

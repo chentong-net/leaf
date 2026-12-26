@@ -13,9 +13,15 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
 public class LeafView extends GLSurfaceView implements LeafRenderer.TextInputFocusListener {
 
     private LeafRenderer renderer;
+    private native boolean nativePop();
     private final InputMethodManager inputMethodManager;
     private float lastCursorLeft = Float.NaN;
     private float lastCursorTop = Float.NaN;
@@ -79,6 +85,24 @@ public class LeafView extends GLSurfaceView implements LeafRenderer.TextInputFoc
     public void onPause() {
         releaseTextInputForBackground();
         super.onPause();
+    }
+
+    /**
+     * 返回当前最上层可返回页面，由渲染线程执行并在主线程返回结果。
+     */
+    public boolean pop() {
+        FutureTask<Boolean> task = new FutureTask<>(this::nativePop);
+        queueEvent(task);
+        try {
+            return task.get(200, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            task.cancel(false);
+            return false;
+        } catch (TimeoutException | ExecutionException exception) {
+            task.cancel(false);
+            return false;
+        }
     }
 
     @Override
