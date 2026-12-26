@@ -374,6 +374,10 @@ void LFPanGestureRecognizer::handleEvent(const LFTouchEvent& event) {
         case LFTouchEventType::Cancel: {
             if (isTrackingPointer(touch->id)) {
                 setState(LFGestureState::Cancelled);
+                if (m_started && m_onPanCancel) {
+                    LFPoint delta = LFPoint(touch->x, touch->y) - m_lastPosition;
+                    m_onPanCancel(delta, m_velocity);
+                }
                 resolve(touch->id, LFGestureDisposition::Rejected);
                 stopTrackingPointer(touch->id);
                 m_started = false;

@@ -226,6 +226,19 @@ void LFScrollView::initGestures() {
             auto self = filterWeakSelf.lock();
             return self ? self->shouldParticipateInPan(event) : false;
         });
+        pan->setOnPanCancel([weakSelf](const LFPoint&, const LFPoint&) {
+            auto self = weakSelf.lock();
+            if (!self) return;
+
+            self->m_isDragging = false;
+            self->m_velocity = 0.0f;
+            self->m_inSpringMode = false;
+            self->scheduleScrollbarHide();
+            if (self->isOutOfBounds(self->m_scrollPosition) && self->m_animator) {
+                self->m_animator->start();
+                LFGlobalAnimationManager::getInstance().addAnimator(self->m_animator);
+            }
+        });
     }
 }
 

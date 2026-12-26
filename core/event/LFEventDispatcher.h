@@ -14,6 +14,8 @@
 #include <memory>
 #include <atomic>
 
+class LFGestureRecognizer;
+
 // Event dispatcher (singleton)
 // Phase 1: Basic touch event dispatching with capture/target/bubble phases
 // Phase 2+ will add gesture recognition
@@ -60,7 +62,7 @@ private:
     ~LFEventDispatcher() = default;
 
     // Event dispatch core flow
-    void performDispatch(LFTouchEvent& event, std::shared_ptr<LFNode> root);
+    bool performDispatch(LFTouchEvent& event, std::shared_ptr<LFNode> root);
     void performScrollDispatch(LFScrollEvent& event, std::shared_ptr<LFNode> root);
 
     // Three-phase dispatch
@@ -97,8 +99,22 @@ private:
 
     void updateHoverTarget(const std::shared_ptr<LFNode>& target);
 
+    struct TouchCapture {
+        std::weak_ptr<LFNode> target;
+        std::vector<std::weak_ptr<LFNode>> nodes;
+        std::vector<std::weak_ptr<LFGestureRecognizer>> recognizers;
+    };
+
+    void recordTouchParticipants(
+        LFTouchID id,
+        const std::shared_ptr<LFNode>& node,
+        const LFTouchEvent& event
+    );
+    void cancelOrphanedTouch(LFTouchID id, const LFTouchEvent& event);
+
     // Touch point state tracking
     std::map<LFTouchID, std::weak_ptr<LFNode>> m_touchTargets;  // Touch point → target node
+    std::map<LFTouchID, TouchCapture> m_touchCaptures;
     std::map<LFTouchID, LFTouchPoint> m_activeTouches;          // Active touch points
     std::weak_ptr<LFNode> m_focusedNode;
     std::weak_ptr<LFNode> m_hoverTarget;

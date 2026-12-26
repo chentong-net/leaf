@@ -153,6 +153,7 @@ public:
     void setOnPanStart(PanCallback callback) { m_onPanStart = callback; }
     void setOnPanUpdate(PanCallback callback) { m_onPanUpdate = callback; }
     void setOnPanEnd(PanCallback callback) { m_onPanEnd = callback; }
+    void setOnPanCancel(PanCallback callback) { m_onPanCancel = callback; }
     void setEventFilter(EventFilter filter) { m_eventFilter = std::move(filter); }
 
     void setMinDistance(float pixels) { m_minDistance = pixels; }
@@ -168,6 +169,7 @@ private:
     PanCallback m_onPanStart;
     PanCallback m_onPanUpdate;
     PanCallback m_onPanEnd;
+    PanCallback m_onPanCancel;
     EventFilter m_eventFilter;
 
     float m_minDistance = 10.0f;

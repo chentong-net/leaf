@@ -84,6 +84,11 @@ void LFEventDispatcher::dispatchTouchEvent(
 
     // 3. Update active touch point state
     for (auto id : changedIDs) {
+        if (type == LFTouchEventType::Down &&
+            (m_touchTargets.find(id) != m_touchTargets.end() ||
+             m_touchCaptures.find(id) != m_touchCaptures.end())) {
+            cancelOrphanedTouch(id, event);
+        }
         auto it = std::find_if(event.touches.begin(), event.touches.end(),
             [id](const LFTouchPoint& t) { return t.id == id; });
 
@@ -137,6 +142,7 @@ void LFEventDispatcher::dispatchTouchEvent(
     // 5. Dispatch each changed pointer using its own capture/target/bubble path.
     for (const auto& entry : dispatchTargets) {
         if (!entry.second) {
+            cancelOrphanedTouch(entry.first, event);
             continue;
         }
 
@@ -152,7 +158,10 @@ void LFEventDispatcher::dispatchTouchEvent(
             pointerEvent.timestamp = pointIt->timestamp;
         }
 
-        performDispatch(pointerEvent, root);
+        if (!performDispatch(pointerEvent, root)) {
+            cancelOrphanedTouch(entry.first, pointerEvent);
+            continue;
+        }
         preventFocusClear = preventFocusClear || pointerEvent.defaultPrevented;
         targetInsideFocus = targetInsideFocus ||
                 isSameOrDescendant(entry.second, focusedBefore);
@@ -182,6 +191,7 @@ void LFEventDispatcher::dispatchTouchEvent(
             // Close arena for this pointer (no more members can join)
             arenaManager.close(id);
             m_touchTargets.erase(id);
+            m_touchCaptures.erase(id);
         }
     }
 }
@@ -309,21 +319,104 @@ void LFEventDispatcher::reset() {
     m_textInputFocusRevision.store(0, std::memory_order_relaxed);
     updateHoverTarget(nullptr);
     m_touchTargets.clear();
+    m_touchCaptures.clear();
     m_activeTouches.clear();
     LFGestureArenaManager::getInstance().clearAll();
 }
 
-void LFEventDispatcher::performDispatch(
+void LFEventDispatcher::recordTouchParticipants(
+        LFTouchID id,
+        const std::shared_ptr<LFNode>& node,
+        const LFTouchEvent& event) {
+    if (!node) return;
+
+    TouchCapture& capture = m_touchCaptures[id];
+    if (capture.target.expired()) {
+        capture.target = event.target;
+    }
+
+    const bool hasNode = std::any_of(
+            capture.nodes.begin(), capture.nodes.end(),
+            [&node](const std::weak_ptr<LFNode>& recorded) {
+                auto existing = recorded.lock();
+                return existing && existing.get() == node.get();
+            });
+    if (!hasNode) {
+        capture.nodes.push_back(node);
+    }
+
+    for (const auto& recognizer : node->getGestureRecognizers()) {
+        if (!recognizer) continue;
+        const bool recorded = std::any_of(
+                capture.recognizers.begin(), capture.recognizers.end(),
+                [&recognizer](const std::weak_ptr<LFGestureRecognizer>& item) {
+                    auto existing = item.lock();
+                    return existing && existing.get() == recognizer.get();
+                });
+        if (!recorded) {
+            capture.recognizers.push_back(recognizer);
+        }
+    }
+}
+
+void LFEventDispatcher::cancelOrphanedTouch(
+        LFTouchID id,
+        const LFTouchEvent& event) {
+    auto captureIt = m_touchCaptures.find(id);
+    if (captureIt != m_touchCaptures.end()) {
+        TouchCapture capture = std::move(captureIt->second);
+        m_touchCaptures.erase(captureIt);
+
+        LFTouchEvent cancel = event;
+        cancel.type = LFTouchEventType::Cancel;
+        cancel.changedTouches = {id};
+        cancel.defaultPrevented = false;
+        cancel.propagationStopped = false;
+        cancel.target = capture.target;
+        cancel.touches.clear();
+        for (const LFTouchPoint& touch : event.touches) {
+            if (touch.id == id) {
+                cancel.touches.push_back(touch);
+                break;
+            }
+        }
+        if (cancel.touches.empty()) {
+            LFTouchPoint touch;
+            touch.id = id;
+            touch.timestamp = event.timestamp;
+            cancel.touches.push_back(touch);
+        }
+
+        for (const auto& weakRecognizer : capture.recognizers) {
+            if (auto recognizer = weakRecognizer.lock()) {
+                recognizer->handleEvent(cancel);
+            }
+        }
+        for (const auto& weakNode : capture.nodes) {
+            auto node = weakNode.lock();
+            if (!node) continue;
+            cancel.currentTarget = node;
+            auto listener = node->getOnTouchCancel();
+            if (listener) listener(cancel);
+        }
+    }
+
+    LFGestureArenaManager::getInstance().close(id);
+    m_touchTargets.erase(id);
+    m_activeTouches.erase(id);
+}
+
+bool LFEventDispatcher::performDispatch(
     LFTouchEvent& event,
     std::shared_ptr<LFNode> root
 ) {
     auto target = event.target.lock();
-    if (!target) return;
+    if (!target) return false;
 
     // Build path from root to target
     std::vector<std::shared_ptr<LFNode>> path = buildEventPath(root, target);
     if (path.empty()) {
-        return;
+        return false;
     }
 
     // 1. Capture phase (from root to target, excluding target)
@@ -338,6 +431,7 @@ void LFEventDispatcher::performDispatch(
     if (!event.propagationStopped) {
         bubblePhase(event, path);
     }
+    return true;
 }
 
 void LFEventDispatcher::performScrollDispatch(
@@ -464,6 +558,10 @@ void LFEventDispatcher::invokeListener(
     LFTouchEvent& event
 ) {
     if (!node) return;
+
+    if (event.type == LFTouchEventType::Down && !event.changedTouches.empty()) {
+        recordTouchParticipants(event.changedTouches.front(), node, event);
+    }
 
     // 1. Dispatch to gesture recognizers (Phase 2)
     const auto& recognizers = node->getGestureRecognizers();
