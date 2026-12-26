@@ -22,3 +22,4 @@ export const dispatchTextInputKey: (
   modifiers: number,
   repeat: boolean
 ) => void;
+export const pop: () => boolean;

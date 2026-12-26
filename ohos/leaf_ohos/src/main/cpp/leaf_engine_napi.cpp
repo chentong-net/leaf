@@ -5,10 +5,12 @@
 #include "plugin/LFNativeSender.h"
 #include "text/LFTextLayout.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <thread>
 #include <atomic>
 #include <deque>
+#include <future>
 #include <mutex>
 #include <memory>
 #include <string_view>
@@ -702,6 +704,42 @@ static napi_value DispatchTextInputKey(
     return nullptr;
 }
 
+static napi_value Pop(napi_env env, napi_callback_info info) {
+    (void)info;
+    bool handled = false;
+    if (g_isRunning.load(std::memory_order_acquire)) {
+        auto promise = std::make_shared<std::promise<bool>>();
+        std::future<bool> future = promise->get_future();
+        LFEngine::getInstance().addFrameTask([promise]() {
+            auto navigator = std::dynamic_pointer_cast<LFNavigator>(
+                    LFEngine::getInstance().getRoot());
+            bool result = false;
+            if (navigator) {
+                if (navigator->isTransitioning()) {
+                    result = true;
+                } else if (navigator->getStackSize() > 1) {
+                    navigator->pop(true);
+                    result = true;
+                }
+            }
+            promise->set_value(result);
+            return false;
+        });
+        if (future.wait_for(std::chrono::milliseconds(200)) ==
+                std::future_status::ready) {
+            try {
+                handled = future.get();
+            } catch (const std::future_error&) {
+                handled = false;
+            }
+        }
+    }
+
+    napi_value result = nullptr;
+    napi_get_boolean(env, handled, &result);
+    return result;
+}
+
 static napi_value Export(napi_env env, napi_value exports) {
     napi_property_descriptor desc[] = {
         {"initEngine", nullptr, InitEngine, nullptr, nullptr, nullptr, napi_default, nullptr},
@@ -710,9 +748,10 @@ static napi_value Export(napi_env env, napi_value exports) {
         {"getTextInputFocusRevision", nullptr, GetTextInputFocusRevision, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"clearTextInputFocus", nullptr, ClearTextInputFocus, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"dispatchTextInputDelta", nullptr, DispatchTextInputDelta, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"dispatchTextInputKey", nullptr, DispatchTextInputKey, nullptr, nullptr, nullptr, napi_default, nullptr}
+        {"dispatchTextInputKey", nullptr, DispatchTextInputKey, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"pop", nullptr, Pop, nullptr, nullptr, nullptr, napi_default, nullptr}
     };
-    napi_define_properties(env, exports, 7, desc);
+    napi_define_properties(env, exports, 8, desc);
 
     napi_value exportInstance = nullptr;
     if (napi_get_named_property(env, exports, OH_NATIVE_XCOMPONENT_OBJ, &exportInstance) == napi_ok) {

@@ -4,7 +4,7 @@ import { AudioPlayerPlugin } from 'audio_player'
 import { I18nPlugin } from 'i18n'
 import { KeyboardAvoidMode } from '@kit.ArkUI'
 import { Context } from '@kit.AbilityKit'
-import { LeafView, PluginRegistry } from 'leaf_ohos'
+import { LeafView, PluginRegistry, pop } from 'leaf_ohos'
 import { KodaHttpClientPlugin } from '../plugin/KodaHttpClientPlugin'
 
 @Entry
@@ -27,6 +27,10 @@ struct Index {
     PluginRegistry.getInstance().register(new I18nPlugin());
     PluginRegistry.getInstance().register(new KodaHttpClientPlugin());
     this.pluginRegistered = true;
+  }
+
+  onBackPress(): boolean {
+    return pop();
   }
 
   build() {
