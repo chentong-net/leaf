@@ -57,11 +57,12 @@
 
     [self.view addSubview:self.leafView];
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    UILayoutGuide *keyboard = self.view.keyboardLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
         [self.leafView.topAnchor constraintEqualToAnchor:safe.topAnchor],
         [self.leafView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
         [self.leafView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
-        [self.leafView.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor]
+        [self.leafView.bottomAnchor constraintEqualToAnchor:keyboard.topAnchor]
     ]];
 }
 

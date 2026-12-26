@@ -2,6 +2,7 @@ import { FilePickerPlugin } from 'file_picker'
 import { PathProviderPlugin } from 'path_provider'
 import { AudioPlayerPlugin } from 'audio_player'
 import { I18nPlugin } from 'i18n'
+import { KeyboardAvoidMode } from '@kit.ArkUI'
 import { Context } from '@kit.AbilityKit'
 import { LeafView, PluginRegistry } from 'leaf_ohos'
 import { KodaHttpClientPlugin } from '../plugin/KodaHttpClientPlugin'
@@ -12,6 +13,7 @@ struct Index {
   private pluginRegistered: boolean = false;
 
   aboutToAppear(): void {
+    this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     if (this.pluginRegistered) {
       return;
     }
