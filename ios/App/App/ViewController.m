@@ -16,6 +16,8 @@
 #import <Local_Time/LocalTimePlugin.h>
 #import <Audio_Player/AudioPlayerPlugin.h>
 
+extern void LeafPopPage(void);
+
 @interface ViewController ()
 @property (nonatomic, strong) LeafView *leafView;
 @property (nonatomic, strong) FilePickerPlugin *filePickerPlugin;
@@ -64,6 +66,27 @@
         [self.leafView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
         [self.leafView.bottomAnchor constraintEqualToAnchor:keyboard.topAnchor]
     ]];
+
+    UIScreenEdgePanGestureRecognizer *backGesture =
+            [[UIScreenEdgePanGestureRecognizer alloc]
+                    initWithTarget:self
+                            action:@selector(handleBackGesture:)];
+    backGesture.edges = UIRectEdgeLeft;
+    backGesture.maximumNumberOfTouches = 1;
+    backGesture.cancelsTouchesInView = YES;
+    [self.view addGestureRecognizer:backGesture];
+}
+
+- (void)handleBackGesture:(UIScreenEdgePanGestureRecognizer *)gestureRecognizer {
+    if (gestureRecognizer.state != UIGestureRecognizerStateEnded) {
+        return;
+    }
+
+    CGPoint translation = [gestureRecognizer translationInView:self.view];
+    CGPoint velocity = [gestureRecognizer velocityInView:self.view];
+    if (translation.x > 60.0 || velocity.x > 300.0) {
+        LeafPopPage();
+    }
 }
 
 - (void)dealloc {
