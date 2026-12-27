@@ -9,6 +9,7 @@
 #include <string>
 
 class LFButton;
+class LFImage;
 class LFText;
 
 namespace koda_client::ui {
@@ -33,6 +34,17 @@ std::shared_ptr<LFButton> makeButton(
         uint32_t textColor = theme::kText,
         float fontSize = 13.5f,
         float horizontalPadding = 14.0f);
+std::shared_ptr<LFImage> makeIcon(
+        const std::string& path,
+        float size);
+std::shared_ptr<LFButton> makeIconButton(
+        const std::string& iconPath,
+        float buttonSize = 36.0f,
+        float iconSize = 19.0f,
+        uint32_t background = theme::kPanel,
+        uint32_t pressedBackground = theme::kHover,
+        uint32_t borderColor = theme::kBorder,
+        float borderRadius = 9.0f);
 
 } // namespace koda_client::ui
 
