@@ -22,6 +22,7 @@ constexpr double kStreamingRefreshInterval = 0.05;
 constexpr float kHairlineHeight = 1.0f;
 constexpr float kStatusDotSize = 6.0f;
 constexpr float kInteractionMaxHeight = 420.0f;
+constexpr float kDropdownTextPadding = 22.0f;
 
 using namespace ui;
 
@@ -53,6 +54,27 @@ std::string formatTokens(long long value) {
                << (static_cast<double>(value) / 1000000.0) << "m";
     }
     return output.str();
+}
+
+float compactDropdownWidth(
+        const std::string& text,
+        float minimum,
+        float maximum,
+        float fontSize = 12.0f) {
+    float nonAscii = 0.0f;
+    for (unsigned char character : text) {
+        if (character != 0 && (character & 0xC0u) != 0x80u) {
+            if (character >= 0x80u) nonAscii += 1.0f;
+        }
+    }
+    const float graphemes = static_cast<float>(LFGraphemeCount(text));
+    const float ascii = std::max(0.0f, graphemes - nonAscii);
+    const float contentWidth =
+            (ascii * 0.62f + nonAscii) * fontSize;
+    return std::clamp(
+            std::ceil(contentWidth + kDropdownTextPadding),
+            minimum,
+            maximum);
 }
 
 
@@ -347,7 +369,7 @@ void KodaClientPage::build() {
         dropdown->setOptionHeight(36.0f);
         dropdown->setMaxPanelHeight(240.0f);
         dropdown->setFontSize(12.0f);
-        dropdown->setCornerRadius(18.0f);
+        dropdown->setCornerRadius(10.0f);
         dropdown->setBorderColor(theme::kBorder);
         dropdown->setTriggerBackgroundColor(theme::kHover, theme::kBorder);
         dropdown->setPanelBackgroundColor(theme::kPanel);
@@ -365,7 +387,9 @@ void KodaClientPage::build() {
     };
 
     m_modelDropdown = LFDropdown::create();
-    configureDropdown(m_modelDropdown, m_mobile ? 118.0f : 128.0f);
+    configureDropdown(
+            m_modelDropdown,
+            compactDropdownWidth("模型配置", 88.0f, 132.0f));
     m_modelDropdown->setPlaceholder("模型配置");
     m_modelDropdown->setOnSelectionChanged(
             [weak](int index, const std::string&) {
@@ -382,7 +406,9 @@ void KodaClientPage::build() {
     toolbar->addChild(m_modelDropdown);
 
     m_profileDropdown = LFDropdown::create();
-    configureDropdown(m_profileDropdown, m_mobile ? 72.0f : 80.0f);
+    configureDropdown(
+            m_profileDropdown,
+            compactDropdownWidth("提示配置", 52.0f, 112.0f));
     m_profileDropdown->setPlaceholder("提示配置");
     m_profileDropdown->setOnSelectionChanged(
             [weak](int index, const std::string&) {
@@ -398,7 +424,9 @@ void KodaClientPage::build() {
     toolbar->addChild(m_profileDropdown);
 
     m_reasoningDropdown = LFDropdown::create();
-    configureDropdown(m_reasoningDropdown, m_mobile ? 88.0f : 96.0f);
+    configureDropdown(
+            m_reasoningDropdown,
+            compactDropdownWidth("思考强度", 56.0f, 104.0f));
     m_reasoningDropdown->setPlaceholder("思考强度");
     m_reasoningDropdown->setOnSelectionChanged(
             [weak](int index, const std::string&) {
@@ -671,6 +699,14 @@ void KodaClientPage::refreshComposer() {
                     : static_cast<int>(
                               std::distance(m_modelOptionIDs.begin(), modelIt)),
             false);
+    if (!modelOptions.empty()) {
+        const size_t modelIndex = static_cast<size_t>(
+                std::max(0, m_modelDropdown->getSelectedIndex()));
+        m_modelDropdown->setWidth(compactDropdownWidth(
+                modelOptions[std::min(modelIndex, modelOptions.size() - 1)],
+                88.0f,
+                132.0f));
+    }
     m_modelDropdown->setEnabled(
             enabled &&
             !m_store->modelConfigs().empty());
@@ -715,6 +751,16 @@ void KodaClientPage::refreshComposer() {
                     : static_cast<int>(
                               std::distance(m_profileOptionIDs.begin(), profileIt)),
             false);
+    if (!profileOptions.empty()) {
+        const size_t profileIndex = static_cast<size_t>(
+                std::max(0, m_profileDropdown->getSelectedIndex()));
+        m_profileDropdown->setWidth(compactDropdownWidth(
+                profileOptions[std::min(
+                        profileIndex,
+                        profileOptions.size() - 1)],
+                52.0f,
+                112.0f));
+    }
     m_profileDropdown->setEnabled(enabled);
 
     m_reasoningOptions.clear();
@@ -763,6 +809,12 @@ void KodaClientPage::refreshComposer() {
                                           m_reasoningOptions.begin(),
                                           effortIt)),
                 false);
+        const size_t reasoningIndex = static_cast<size_t>(
+                std::max(0, m_reasoningDropdown->getSelectedIndex()));
+        m_reasoningDropdown->setWidth(compactDropdownWidth(
+                labels[std::min(reasoningIndex, labels.size() - 1)],
+                56.0f,
+                104.0f));
         m_reasoningDropdown->setEnabled(enabled);
     }
 
@@ -1045,11 +1097,8 @@ void KodaClientPage::refreshStatus() {
     } else if (error) {
         connection = "请求失败";
         connectionColor = theme::kDanger;
-    } else if (m_store->connected()) {
+    } else if (m_store->connected() || m_store->serverConnected()) {
         connection = "已连接";
-        connectionColor = theme::kSuccess;
-    } else if (m_store->serverConnected()) {
-        connection = "服务已连接";
         connectionColor = theme::kSuccess;
     } else {
         connection = "未连接";

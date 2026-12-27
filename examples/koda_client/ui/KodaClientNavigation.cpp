@@ -15,7 +15,6 @@
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
-#include <iomanip>
 #include <sstream>
 #include <utility>
 
@@ -49,19 +48,6 @@ std::string truncatedText(const std::string& value, size_t maxGraphemes) {
         offset = next;
     }
     return value.substr(0, offset) + "…";
-}
-
-std::string formatTokens(long long value) {
-    if (value < 1000) return std::to_string(value);
-    std::ostringstream output;
-    if (value < 1000000) {
-        output << std::fixed << std::setprecision(value < 10000 ? 1 : 0)
-               << (static_cast<double>(value) / 1000.0) << "k";
-    } else {
-        output << std::fixed << std::setprecision(1)
-               << (static_cast<double>(value) / 1000000.0) << "m";
-    }
-    return output.str();
 }
 
 std::string relativeTime(long long value) {
@@ -198,7 +184,7 @@ void KodaClientPage::refreshSidebar() {
     auto sectionHeader = LFLinear::createHorizontal();
     sectionHeader->matchParentWidth();
     sectionHeader->setHeight(32.0f);
-    sectionHeader->setPadding(LFLayoutEdge::Horizontal, 20.0f);
+    sectionHeader->setPadding(LFLayoutEdge::Horizontal, 16.0f);
     sectionHeader->setGravity(LFAlignment::Start, LFAlignment::Center);
     m_sidebarHost->addChild(sectionHeader);
 
@@ -212,8 +198,8 @@ void KodaClientPage::refreshSidebar() {
 
     auto addWorkspace = makeIconButton(
             "icon_add.png",
-            30.0f,
-            16.0f,
+            32.0f,
+            17.0f,
             0x00000000,
             theme::kHover,
             0x00000000,
@@ -320,12 +306,12 @@ LFNode::Ptr KodaClientPage::createWorkspaceRow(const Workspace& workspace) {
 LFNode::Ptr KodaClientPage::createSessionRow(const Session& session) {
     const bool active = session.id == m_store->currentSessionID();
     if (m_mobile) {
-        auto card = LFLinear::createVertical();
+        auto card = LFLinear::createHorizontal();
         card->matchParentWidth();
-        card->setHeight(68.0f);
+        card->setHeight(46.0f);
         card->setPadding(LFLayoutEdge::Horizontal, 12.0f);
-        card->setPadding(LFLayoutEdge::Vertical, 10.0f);
-        card->setSpacing(5.0f);
+        card->setGravity(LFAlignment::Start, LFAlignment::Center);
+        card->setSpacing(8.0f);
         card->setBackgroundColor(active ? theme::kHover : theme::kPanel);
         card->setBorder(
                 1.0f,
@@ -345,13 +331,6 @@ LFNode::Ptr KodaClientPage::createSessionRow(const Session& session) {
                     }
                 });
 
-        auto top = LFLinear::createHorizontal();
-        top->matchParentWidth();
-        top->wrapContentHeight();
-        top->setGravity(LFAlignment::Start, LFAlignment::Center);
-        top->setSpacing(8.0f);
-        card->addChild(top);
-
         auto title = makeText(
                 truncatedText(session.title, 24),
                 14.0f,
@@ -360,35 +339,17 @@ LFNode::Ptr KodaClientPage::createSessionRow(const Session& session) {
         title->setFlexGrow(1.0f);
         title->setFlexShrink(1.0f);
         title->setMaxLines(1);
-        top->addChild(title);
+        card->addChild(title);
 
         const std::string time = relativeTime(
                 session.updatedAt > 0 ? session.updatedAt : session.createdAt);
         if (!time.empty()) {
-            top->addChild(makeText(
+            card->addChild(makeText(
                     time,
                     10.5f,
                     theme::kTextFaint,
                     LFFontWeight::Medium));
         }
-
-        std::string model = session.model;
-        if (model.empty() && session.modelConfigID) {
-            for (const ModelConfigSummary& config : m_store->modelConfigs()) {
-                if (config.id == *session.modelConfigID) {
-                    model = config.name.empty() ? config.model : config.name;
-                    break;
-                }
-            }
-        }
-        std::string detail = "上下文 " + formatTokens(session.usage.total());
-        if (!model.empty()) detail += " · " + model;
-        auto metadata = makeBlockText(
-                detail,
-                11.5f,
-                theme::kTextDim);
-        metadata->setMaxLines(1);
-        card->addChild(metadata);
         return card;
     }
 
