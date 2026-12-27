@@ -318,7 +318,6 @@ void AgentPromptProfilesPanel::rebuild() {
             headerActions,
             m_mobile,
             onBack);
-    if (mobileSave) addActionBar(panel, {mobileSave});
     addFeedbackBar(panel, m_feedback);
 
     std::shared_ptr<LFLinear> content;
@@ -585,6 +584,8 @@ void AgentPromptProfilesPanel::rebuild() {
             row->addChild(remove);
         }
     }
+
+    if (mobileSave) addActionBar(panel, {mobileSave});
 
     panel->setOnKeyDown(
             [weak = weak_from_this()](LFKeyEvent& event) {
