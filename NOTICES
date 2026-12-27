@@ -71,7 +71,7 @@ The following notices are provided for attribution and compliance.
    License file: third_party/cpp-httplib/LICENSE
 
 9) Material Symbols
-   Paths: application/assets/icon_*.png
+   Paths: application/assets/icon_*.png (excluding icon_leaf.png)
    Upstream: https://fonts.google.com/icons
    Copyright Google LLC
    License: Apache License 2.0

@@ -94,22 +94,37 @@ LFNode::Ptr createAppRoot() {
         auto index = IndexPage::create();
         std::weak_ptr<LFNavigator> weakNavigator = navigator;
         if (koda_client::isAvailable()) {
-            index->addEntry("examples.entry.koda", [weakNavigator]() {
-                openKoda(weakNavigator.lock());
-            });
+            index->addEntry(
+                    "examples.entry.koda",
+                    "examples.description.koda",
+                    "icon_smart_toy.png",
+                    [weakNavigator]() { openKoda(weakNavigator.lock()); },
+                    true);
         }
-        index->addEntry("examples.entry.components", [weakNavigator]() {
-            openComponentLab(weakNavigator.lock());
-        });
-        index->addEntry("examples.entry.reader", [weakNavigator]() {
-            openReader(weakNavigator.lock());
-        });
-        index->addEntry("examples.entry.markdown", [weakNavigator]() {
-            openMarkdown(weakNavigator.lock());
-        });
-        index->addEntry("examples.entry.developer", [weakNavigator]() {
-            openDeveloper(weakNavigator.lock());
-        });
+        index->addEntry(
+                "examples.entry.components",
+                "examples.description.components",
+                "icon_widgets.png",
+                [weakNavigator]() {
+                    openComponentLab(weakNavigator.lock());
+                });
+        index->addEntry(
+                "examples.entry.reader",
+                "examples.description.reader",
+                "icon_menu_book.png",
+                [weakNavigator]() { openReader(weakNavigator.lock()); });
+        index->addEntry(
+                "examples.entry.markdown",
+                "examples.description.markdown",
+                "icon_article.png",
+                [weakNavigator]() { openMarkdown(weakNavigator.lock()); });
+        index->addEntry(
+                "examples.entry.developer",
+                "examples.description.developer",
+                "icon_developer_mode.png",
+                [weakNavigator]() {
+                    openDeveloper(weakNavigator.lock());
+                });
         navigator->push(index, false);
         return navigator;
     }();

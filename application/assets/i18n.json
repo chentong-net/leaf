@@ -13,7 +13,7 @@
       "i18n.demo.sample_secondary": "如果某个语言没有提供对应 key，插件会回退到默认语言，而不是显示空白内容。",
       "i18n.demo.default_fallback_label": "默认语言回退示例（下面这行只在默认语言中提供）",
       "i18n.demo.default_fallback_value": "这行文本只写在默认语言 zh-CN 中，所以切换到英文或俄文时也会回退显示这句中文。",
-      "examples.title": "探索 Leaf",
+      "examples.title": "演示中心",
       "examples.entry.koda": "Koda",
       "examples.entry.components": "组件功能演示",
       "examples.entry.reader": "阅读器",
@@ -21,7 +21,14 @@
       "examples.entry.developer": "开发者信息",
       "profile.error.asset_unavailable": "个人资料暂时无法加载。",
       "profile.error.decrypt_failed": "个人资料无法解密。",
-      "profile.error.parse_failed": "个人资料格式无效，无法解析。"
+      "profile.error.parse_failed": "个人资料格式无效，无法解析。",
+      "examples.subtitle": "Leaf 跨平台框架核心能力演示，点击任意模块进入对应页面。",
+      "examples.description.koda": "智能对话与多步任务演示",
+      "examples.description.components": "基础控件与多端交互展示",
+      "examples.description.reader": "长文本分页与阅读设置",
+      "examples.description.markdown": "代码高亮与实时渲染",
+      "examples.description.developer": "框架架构与开源仓库信息",
+      "examples.footer.modules": "个模块"
     },
     "en-US": {
       "i18n.demo.title": "Internationalization Test Area",
@@ -33,7 +40,7 @@
       "i18n.demo.sample_primary": "This English sample verifies automatic language selection at startup and manual language switching at runtime.",
       "i18n.demo.sample_secondary": "When a key is missing in the current language, the plugin falls back to the default language instead of leaving the text blank.",
       "i18n.demo.default_fallback_label": "Default-language fallback sample (the line below exists only in the default language)",
-      "examples.title": "Leaf Showcase",
+      "examples.title": "Showcase",
       "examples.entry.koda": "Koda",
       "examples.entry.components": "Component Lab",
       "examples.entry.reader": "Reader",
@@ -41,7 +48,14 @@
       "examples.entry.developer": "Developer",
       "profile.error.asset_unavailable": "Profile information is currently unavailable.",
       "profile.error.decrypt_failed": "Profile information could not be decrypted.",
-      "profile.error.parse_failed": "Profile information could not be parsed."
+      "profile.error.parse_failed": "Profile information could not be parsed.",
+      "examples.subtitle": "Explore Leaf’s cross-platform capabilities and open any module to see it in action.",
+      "examples.description.koda": "Intelligent conversations and multi-step tasks",
+      "examples.description.components": "Core controls and cross-platform interactions",
+      "examples.description.reader": "Long-form pagination and reading settings",
+      "examples.description.markdown": "Syntax highlighting and live rendering",
+      "examples.description.developer": "Framework architecture and open-source repository",
+      "examples.footer.modules": "modules"
     },
     "ru-RU": {
       "i18n.demo.title": "Зона тестирования i18n",
@@ -53,7 +67,7 @@
       "i18n.demo.sample_primary": "Этот русский пример нужен для проверки автоматического выбора языка при запуске и ручного переключения во время работы.",
       "i18n.demo.sample_secondary": "Если для текущего языка нет нужного key, плагин откатится к языку по умолчанию, а не оставит пустую строку.",
       "i18n.demo.default_fallback_label": "Проверка fallback к языку по умолчанию (строка ниже есть только в языке по умолчанию)",
-      "examples.title": "Знакомство с Leaf",
+      "examples.title": "Демо-центр",
       "examples.entry.koda": "Koda",
       "examples.entry.components": "Демонстрация компонентов",
       "examples.entry.reader": "Читалка",
@@ -61,7 +75,14 @@
       "examples.entry.developer": "Разработчик",
       "profile.error.asset_unavailable": "Данные профиля сейчас недоступны.",
       "profile.error.decrypt_failed": "Не удалось расшифровать данные профиля.",
-      "profile.error.parse_failed": "Не удалось разобрать данные профиля."
+      "profile.error.parse_failed": "Не удалось разобрать данные профиля.",
+      "examples.subtitle": "Возможности кроссплатформенного фреймворка Leaf. Откройте любой модуль, чтобы посмотреть его в работе.",
+      "examples.description.koda": "Интеллектуальный диалог и многошаговые задачи",
+      "examples.description.components": "Базовые элементы и кроссплатформенное взаимодействие",
+      "examples.description.reader": "Постраничное чтение длинных текстов и настройки",
+      "examples.description.markdown": "Подсветка кода и отрисовка в реальном времени",
+      "examples.description.developer": "Архитектура фреймворка и открытый репозиторий",
+      "examples.footer.modules": "модулей"
     }
   }
 }

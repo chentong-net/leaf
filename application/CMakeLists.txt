@@ -28,6 +28,10 @@ add_library(leaf-application STATIC
 
 set_target_properties(leaf-application PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+target_compile_definitions(leaf-application PRIVATE
+        LEAF_APPLICATION_VERSION="${PROJECT_VERSION}"
+)
+
 target_include_directories(leaf-application
         PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
