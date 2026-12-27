@@ -1,5 +1,5 @@
-#ifndef KODA_CLIENT_MOBILE_APP_H
-#define KODA_CLIENT_MOBILE_APP_H
+#ifndef KODA_CLIENT_MOBILE_H
+#define KODA_CLIENT_MOBILE_H
 
 #include "LFEngine.h"
 
@@ -8,16 +8,15 @@
 
 namespace koda_client {
 
-class KodaClientApp;
-
-class MobileKodaClientApp
-        : public std::enable_shared_from_this<MobileKodaClientApp> {
+class KodaClientMobile final
+        : public std::enable_shared_from_this<KodaClientMobile> {
 public:
-    using Ptr = std::shared_ptr<MobileKodaClientApp>;
+    using Ptr = std::shared_ptr<KodaClientMobile>;
+    using ReadyCallback = std::function<void(LFNode::Ptr)>;
 
     static Ptr create();
     LFNode::Ptr start();
-    LFNode::Ptr start(std::function<void(LFNode::Ptr)> onReady);
+    LFNode::Ptr start(ReadyCallback onReady);
 
 private:
     static LFNode::Ptr createStatusPage(
@@ -29,11 +28,10 @@ private:
             const std::string& detail);
     bool notifyReady(LFNode::Ptr root);
 
-    std::shared_ptr<KodaClientApp> m_app;
     LFNode::Ptr m_root;
-    std::function<void(LFNode::Ptr)> m_onReady;
+    ReadyCallback m_onReady;
 };
 
 } // namespace koda_client
 
-#endif // KODA_CLIENT_MOBILE_APP_H
+#endif // KODA_CLIENT_MOBILE_H

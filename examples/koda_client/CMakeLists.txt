@@ -34,7 +34,9 @@ add_subdirectory(clipboard_plugin clipboard_plugin_build)
 
 add_library(koda-client STATIC
         KodaClient.cpp
-        MobileKodaClientApp.cpp
+        KodaClientRuntime.cpp
+        KodaClientDesktop.cpp
+        KodaClientMobile.cpp
         model/AgentModels.cpp
         model/HashUtils.cpp
         model/JsonUtils.cpp

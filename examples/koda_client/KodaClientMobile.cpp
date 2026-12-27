@@ -1,7 +1,7 @@
-#include "MobileKodaClientApp.h"
+#include "KodaClientMobile.h"
 
-#include "KodaClient.h"
 #include "AgentTheme.h"
+#include "KodaClientRuntime.h"
 #include "KodaServerBackground.h"
 #include "LFMainDispatcher.h"
 #include "LFPathProvider.h"
@@ -15,13 +15,11 @@
 
 namespace koda_client {
 
-MobileKodaClientApp::Ptr MobileKodaClientApp::create() {
-    auto app = std::make_shared<MobileKodaClientApp>();
-    app->m_app = KodaClientApp::create(true);
-    return app;
+KodaClientMobile::Ptr KodaClientMobile::create() {
+    return std::shared_ptr<KodaClientMobile>(new KodaClientMobile());
 }
 
-LFNode::Ptr MobileKodaClientApp::createStatusPage(
+LFNode::Ptr KodaClientMobile::createStatusPage(
         const std::string& title,
         const std::string& detail,
         uint32_t detailColor) {
@@ -56,19 +54,16 @@ LFNode::Ptr MobileKodaClientApp::createStatusPage(
     return page;
 }
 
-void MobileKodaClientApp::showFailure(
+void KodaClientMobile::showFailure(
         const std::string& title,
         const std::string& detail) {
-    m_root = createStatusPage(
-            title,
-            detail,
-            theme::kDanger);
+    m_root = createStatusPage(title, detail, theme::kDanger);
     if (!notifyReady(m_root)) {
         LFEngine::getInstance().setRoot(m_root);
     }
 }
 
-bool MobileKodaClientApp::notifyReady(LFNode::Ptr root) {
+bool KodaClientMobile::notifyReady(LFNode::Ptr root) {
     if (!m_onReady) return false;
     auto callback = std::move(m_onReady);
     m_onReady = nullptr;
@@ -76,14 +71,13 @@ bool MobileKodaClientApp::notifyReady(LFNode::Ptr root) {
     return true;
 }
 
-LFNode::Ptr MobileKodaClientApp::start() {
+LFNode::Ptr KodaClientMobile::start() {
     return start([](LFNode::Ptr root) {
         LFEngine::getInstance().setRoot(root);
     });
 }
 
-LFNode::Ptr MobileKodaClientApp::start(
-        std::function<void(LFNode::Ptr)> onReady) {
+LFNode::Ptr KodaClientMobile::start(ReadyCallback onReady) {
     if (m_root) return m_root;
     m_onReady = std::move(onReady);
 
@@ -92,10 +86,9 @@ LFNode::Ptr MobileKodaClientApp::start(
             "正在准备应用目录…",
             theme::kTextFaint);
 
-    std::weak_ptr<MobileKodaClientApp> weak = weak_from_this();
+    std::weak_ptr<KodaClientMobile> weak = weak_from_this();
     LFPathProvider::getApplicationSupportPath(
-            [weak](
-                    const LFPathProviderResult& result) {
+            [weak](const LFPathProviderResult& result) {
                 auto self = weak.lock();
                 if (!self) return;
                 if (!result.ok || result.path.empty()) {
@@ -125,7 +118,10 @@ LFNode::Ptr MobileKodaClientApp::start(
                         LFMainDispatcher::post([weak] {
                             auto app = weak.lock();
                             if (!app) return;
-                            auto root = app->m_app->start();
+                            auto store = detail::createConnectedStore();
+                            auto root = detail::createClientRoot(
+                                    std::move(store),
+                                    detail::KodaClientViewport::Mobile);
                             if (root) {
                                 app->m_root = root;
                                 app->notifyReady(root);
