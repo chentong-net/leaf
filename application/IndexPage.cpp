@@ -62,13 +62,12 @@ IndexPage::Ptr IndexPage::create() {
 
 void IndexPage::addEntry(
         const std::string& labelKey,
-        const std::string& descriptionKey,
         const std::string& iconPath,
         Action action,
         bool featured) {
     auto button = LFButton::create();
     button->matchParentWidth();
-    button->setHeight(80.0f);
+    button->setHeight(76.0f);
     button->setBorder(1.0f, kBorder);
     button->setBorderRadius(12.0f);
     button->setBackgroundColor(LFButtonState::Normal, kBackground);
@@ -129,18 +128,10 @@ void IndexPage::addEntry(
         titleRow->addChild(dot);
     }
 
-    auto description = makeText(
-            descriptionKey,
-            13.5f,
-            kTextMuted,
-            LFFontWeight::Regular);
-    description->setMaxLines(2);
-    copy->addChild(description);
-
     row->addChild(makeIcon("icon_chevron_right.png", 18.0f));
 
     m_entriesHost->addChild(button);
-    m_entries.push_back({labelKey, descriptionKey, label, description});
+    m_entries.push_back({labelKey, label});
     refreshTexts();
 }
 
@@ -199,19 +190,18 @@ void IndexPage::build() {
     spacer->setMinWidth(1.0f);
     header->addChild(spacer);
 
-    auto version = LFBox::create();
+    auto version = makeText(
+            std::string("v") + LEAF_APPLICATION_VERSION,
+            12.0f,
+            kText,
+            LFFontWeight::Medium);
     version->setWidth(64.0f);
     version->setHeight(28.0f);
+    version->setTextHAlign(LFTextHAlign::Center);
+    version->setTextVAlign(LFTextVAlign::Center);
     version->setBackgroundColor(kSurface);
     version->setBorder(1.0f, kBorder);
     version->setBorderRadius(14.0f);
-    version->addChild(
-            makeText(
-                    std::string("v") + LEAF_APPLICATION_VERSION,
-                    12.0f,
-                    kText,
-                    LFFontWeight::Medium),
-            LFBoxAlign::Center);
     header->addChild(version);
 
     m_title = makeText(
@@ -221,25 +211,14 @@ void IndexPage::build() {
             LFFontWeight::SemiBold);
     m_title->matchParentWidth();
     m_title->wrapContentHeight();
-    m_title->setMargin(LFLayoutEdge::Top, 18.0f);
+    m_title->setMargin(LFLayoutEdge::Top, 14.0f);
     m_content->addChild(m_title);
-
-    m_subtitle = makeText(
-            "Leaf 跨平台框架核心能力演示。",
-            14.0f,
-            kTextMuted,
-            LFFontWeight::Regular);
-    m_subtitle->matchParentWidth();
-    m_subtitle->wrapContentHeight();
-    m_subtitle->setLineHeight(1.5f);
-    m_subtitle->setMargin(LFLayoutEdge::Top, 4.0f);
-    m_content->addChild(m_subtitle);
 
     m_entriesHost = LFLinear::createVertical();
     m_entriesHost->matchParentWidth();
     m_entriesHost->wrapContentHeight();
     m_entriesHost->setSpacing(12.0f);
-    m_entriesHost->setMargin(LFLayoutEdge::Top, 20.0f);
+    m_entriesHost->setMargin(LFLayoutEdge::Top, 16.0f);
     m_content->addChild(m_entriesHost);
 
     auto footer = LFLinear::createVertical();
@@ -298,14 +277,11 @@ void IndexPage::onAppear() {
 void IndexPage::refreshTexts() {
     if (!LFI18n::isReady()) return;
     m_title->setText(LFI18n::get("examples.title"));
-    m_subtitle->setText(LFI18n::get("examples.subtitle"));
     for (EntryView& entry : m_entries) {
         entry.label->setText(LFI18n::get(entry.labelKey));
-        entry.description->setText(LFI18n::get(entry.descriptionKey));
     }
     if (m_footerCount) {
         m_footerCount->setText(
-                std::to_string(m_entries.size()) + " " +
-                LFI18n::get("examples.footer.modules"));
+                std::to_string(m_entries.size()) + " Modules");
     }
 }

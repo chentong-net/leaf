@@ -23,7 +23,6 @@ public:
 
     void addEntry(
             const std::string& labelKey,
-            const std::string& descriptionKey,
             const std::string& iconPath,
             Action action,
             bool featured = false);
@@ -37,15 +36,12 @@ private:
 
     struct EntryView {
         std::string labelKey;
-        std::string descriptionKey;
         std::shared_ptr<LFText> label;
-        std::shared_ptr<LFText> description;
     };
 
     std::shared_ptr<LFLinear> m_content;
     std::shared_ptr<LFLinear> m_entriesHost;
     std::shared_ptr<LFText> m_title;
-    std::shared_ptr<LFText> m_subtitle;
     std::shared_ptr<LFText> m_footerCount;
     std::vector<EntryView> m_entries;
 };
