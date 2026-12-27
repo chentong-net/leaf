@@ -6,7 +6,6 @@
 #include "LFLocalTime.h"
 #include "LFPathProvider.h"
 #include "LFRadioGroup.h"
-#include "ProfilePage.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -1410,9 +1409,6 @@ std::shared_ptr<ComponentLab> ComponentLab::create() {
 }
 
 LFNode::Ptr ComponentLab::start() {
-    m_navigator = LFNavigator::create();
-    auto tab = LFTab::create();
-
     auto demoPage = LFPage::create();
     demoPage->setBackgroundColor(0xFFF5F7FB);
 
@@ -1422,12 +1418,5 @@ LFNode::Ptr ComponentLab::start() {
     demoScrollView->setBounces(false);
     demoScrollView->addChild(buildFunctionDemoPage());
     demoPage->addChild(demoScrollView);
-
-    tab->addTab("Lab", demoPage, "icon-lab-unselect.png", "icon-lab-selected.png");
-    tab->addTab("Developer", ProfilePage::create(), "icon-my-unselect.png", "icon-my-selected.png");
-
-    auto rootPage = LFPage::create();
-    rootPage->addChild(tab);
-    m_navigator->push(rootPage, false);
-    return m_navigator;
+    return demoPage;
 }
