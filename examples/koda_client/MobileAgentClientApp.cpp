@@ -63,11 +63,17 @@ void MobileAgentClientApp::showFailure(
             title,
             detail,
             theme::kDanger);
-    if (m_onReady) {
-        m_onReady(m_root);
-    } else {
+    if (!notifyReady(m_root)) {
         LFEngine::getInstance().setRoot(m_root);
     }
+}
+
+bool MobileAgentClientApp::notifyReady(LFNode::Ptr root) {
+    if (!m_onReady) return false;
+    auto callback = std::move(m_onReady);
+    m_onReady = nullptr;
+    callback(std::move(root));
+    return true;
 }
 
 LFNode::Ptr MobileAgentClientApp::start() {
@@ -122,7 +128,7 @@ LFNode::Ptr MobileAgentClientApp::start(
                             auto root = app->m_app->start();
                             if (root) {
                                 app->m_root = root;
-                                if (app->m_onReady) app->m_onReady(root);
+                                app->notifyReady(root);
                             }
                         });
                     }).detach();

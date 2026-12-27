@@ -47,17 +47,8 @@ LFPage::Ptr wrapExampleRoot(
     return page;
 }
 
-std::shared_ptr<LFPage>& cachedKodaPage() {
-    static std::shared_ptr<LFPage> page;
-    return page;
-}
-
 void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
     if (!navigator) return;
-    if (auto page = cachedKodaPage()) {
-        navigator->push(page, true);
-        return;
-    }
 
 #if defined(LEAF_PLATFORM_ANDROID) || \
         defined(LEAF_PLATFORM_IOS) || \
@@ -69,15 +60,15 @@ void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
 
     auto pending = std::make_shared<PendingPage>();
     pending->navigator = navigator;
-    static auto app = agent_client::MobileAgentClientApp::create();
+    auto app = agent_client::MobileAgentClientApp::create();
     LFNode::Ptr loadingRoot = app->start(
-            [pending](LFNode::Ptr root) {
+            [pending, app](LFNode::Ptr root) {
                 auto page = std::dynamic_pointer_cast<LFPage>(root);
                 if (!page) {
                     page = wrapExampleRoot(root, 0xFFFFFFFF);
                 }
-                cachedKodaPage() = page;
-                LFEngine::getInstance().addFrameTask([pending]() {
+                (void)app;
+                LFEngine::getInstance().addFrameTask([pending, page]() {
                     auto navigator = pending->navigator.lock();
                     auto loadingPage = pending->loadingPage.lock();
                     if (!navigator || !loadingPage ||
@@ -85,9 +76,7 @@ void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
                         return false;
                     }
                     if (navigator->isTransitioning()) return true;
-                    if (auto page = cachedKodaPage()) {
-                        navigator->replace(page);
-                    }
+                    navigator->replace(page);
                     return false;
                 });
             });
@@ -98,18 +87,17 @@ void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
     pending->loadingPage = loadingPage;
     navigator->push(loadingPage, true);
 #else
-    static auto app = agent_client::AgentClientApp::create();
+    auto app = agent_client::AgentClientApp::create();
     auto root = app->start();
     auto page = std::dynamic_pointer_cast<LFPage>(root);
     if (!page) page = wrapExampleRoot(root, 0xFFFFFFFF);
-    cachedKodaPage() = page;
     navigator->push(page, true);
 #endif
 }
 
 void openComponentLab(const std::shared_ptr<LFNavigator>& navigator) {
     if (!navigator) return;
-    static auto app = ComponentLab::create();
+    auto app = ComponentLab::create();
     navigator->push(
             wrapExampleRoot(app->start(), 0xFFF5F7FB),
             true);
@@ -117,7 +105,7 @@ void openComponentLab(const std::shared_ptr<LFNavigator>& navigator) {
 
 void openReader(const std::shared_ptr<LFNavigator>& navigator) {
     if (!navigator) return;
-    static auto app = ReaderApp::create();
+    auto app = ReaderApp::create();
     navigator->push(
             wrapExampleRoot(app->start(), 0xFFF0F0F0),
             true);
@@ -125,7 +113,7 @@ void openReader(const std::shared_ptr<LFNavigator>& navigator) {
 
 void openMarkdown(const std::shared_ptr<LFNavigator>& navigator) {
     if (!navigator) return;
-    static auto app = MarkdownApp::create();
+    auto app = MarkdownApp::create();
     navigator->push(
             wrapExampleRoot(app->start(), 0xFFF8FAFC),
             true);

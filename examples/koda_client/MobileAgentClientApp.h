@@ -27,6 +27,7 @@ private:
     void showFailure(
             const std::string& title,
             const std::string& detail);
+    bool notifyReady(LFNode::Ptr root);
 
     std::shared_ptr<AgentClientApp> m_app;
     LFNode::Ptr m_root;
