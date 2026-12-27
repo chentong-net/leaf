@@ -557,7 +557,6 @@ void KodaClientPage::showMobileNavigation() {
                 workspace->directory,
                 11.5f,
                 theme::kTextDim);
-        workspacePath->setMaxLines(3);
         workspaceCard->addChild(workspacePath);
         panel->addChild(workspaceCard);
 
