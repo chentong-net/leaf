@@ -126,8 +126,6 @@ MarkdownApp::Ptr MarkdownApp::create() {
 }
 
 LFNode::Ptr MarkdownApp::start() {
-    m_navigator = LFNavigator::create();
-
     auto page = LFPage::create();
     page->setBackgroundColor(0xFFF8FAFC);
 
@@ -139,7 +137,5 @@ LFNode::Ptr MarkdownApp::start() {
     });
     markdown->setMarkdown(kShowcaseMarkdown);
     page->addChild(markdown);
-
-    m_navigator->push(page, false);
-    return m_navigator;
+    return page;
 }

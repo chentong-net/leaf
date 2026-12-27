@@ -14,9 +14,6 @@ public:
     static Ptr create();
 
     LFNode::Ptr start();
-
-private:
-    std::shared_ptr<LFNavigator> m_navigator;
 };
 
 #endif // LEAF_MARKDOWNAPP_H
