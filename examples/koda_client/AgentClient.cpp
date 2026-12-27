@@ -75,6 +75,12 @@ LFNode::Ptr start(ReadyCallback onReady) {
 #endif
 }
 
+void initializeFromCommandLine(int argc, char** argv) {
+    if (!hasArgument(argc, argv, "--server")) return;
+    std::string error;
+    (void)startServerInBackground(error);
+}
+
 AgentClientApp::Ptr AgentClientApp::create(bool mobile) {
     return std::shared_ptr<AgentClientApp>(
             new AgentClientApp(mobile));
@@ -82,12 +88,6 @@ AgentClientApp::Ptr AgentClientApp::create(bool mobile) {
 
 AgentClientApp::AgentClientApp(bool mobile)
         : m_mobile(mobile) {
-}
-
-void AgentClientApp::initializeFromCommandLine(int argc, char** argv) {
-    if (!hasArgument(argc, argv, "--server")) return;
-    std::string error;
-    (void)startServerInBackground(error);
 }
 
 LFNode::Ptr AgentClientApp::start() {

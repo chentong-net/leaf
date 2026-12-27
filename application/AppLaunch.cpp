@@ -9,15 +9,9 @@
 
 #include <memory>
 
-#if defined(LEAF_PLATFORM_MACOS)
-#include "MacOSAgentClientApp.h"
-#endif
-
-#if defined(LEAF_PLATFORM_MACOS)
 void cmdArgs(int argc, char** argv) {
-    agent_client::MacOSAgentClientApp::initializeFromCommandLine(argc, argv);
+    agent_client::initializeFromCommandLine(argc, argv);
 }
-#endif
 
 namespace {
 

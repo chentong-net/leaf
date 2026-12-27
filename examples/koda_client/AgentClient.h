@@ -12,13 +12,13 @@ using ReadyCallback = std::function<void(LFNode::Ptr)>;
 
 bool isAvailable();
 LFNode::Ptr start(ReadyCallback onReady = {});
+void initializeFromCommandLine(int argc, char** argv);
 
 class AgentClientApp {
 public:
     using Ptr = std::shared_ptr<AgentClientApp>;
 
     static Ptr create(bool mobile = false);
-    static void initializeFromCommandLine(int argc, char** argv);
     LFNode::Ptr start();
 
 private:
