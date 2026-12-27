@@ -77,7 +77,16 @@ LFNode::LFNode()
     m_layout->setStyle(m_layoutStyle);
 }
 
-LFNode::~LFNode() = default;
+LFNode::~LFNode() {
+    // External owners can keep children alive after the parent is destroyed.
+    m_parent = nullptr;
+    auto children = std::move(m_children);
+    for (const auto& child : children) {
+        if (child && child->m_parent == this) {
+            child->m_parent = nullptr;
+        }
+    }
+}
 
 // ==========================================
 // 树管理实现
