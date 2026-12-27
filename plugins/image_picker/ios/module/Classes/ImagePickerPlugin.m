@@ -17,7 +17,7 @@ static const int32_t REQUEST_ERROR_OPEN_PICKER_FAILED = -12;
 @implementation ImagePickerPending
 @end
 
-@interface ImagePickerPlugin ()
+@interface ImagePickerPlugin () <UIAdaptivePresentationControllerDelegate>
 @property(nonatomic, weak) UIViewController *presentingViewController;
 @property(nonatomic, strong, nullable) ImagePickerPending *pending;
 @property(nonatomic, strong, nullable) PHPickerViewController *picker;
@@ -102,6 +102,7 @@ static const int32_t REQUEST_ERROR_OPEN_PICKER_FAILED = -12;
     PHPickerViewController *picker =
             [[PHPickerViewController alloc] initWithConfiguration:configuration];
     picker.delegate = self;
+    picker.presentationController.delegate = self;
     self.picker = picker;
 
     @try {
@@ -203,6 +204,19 @@ static const int32_t REQUEST_ERROR_OPEN_PICKER_FAILED = -12;
         }
         [pending.result success:pending.requestId data:json];
     });
+}
+
+- (void)presentationControllerDidDismiss:
+        (UIPresentationController *)presentationController {
+    (void)presentationController;
+    self.picker = nil;
+    ImagePickerPending *pending = self.pending;
+    self.pending = nil;
+    if (pending == nil) return;
+    [pending.result error:pending.requestId
+                     code:0
+                    error:@"canceled"
+                 canceled:YES];
 }
 
 - (void)importResult:(PHPickerResult *)result
