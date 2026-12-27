@@ -69,3 +69,11 @@ The following notices are provided for attribution and compliance.
    Upstream: https://github.com/yhirose/cpp-httplib
    License: MIT
    License file: third_party/cpp-httplib/LICENSE
+
+9) Material Symbols
+   Paths: application/assets/icon_*.png
+   Upstream: https://fonts.google.com/icons
+   Copyright Google LLC
+   License: Apache License 2.0
+   The bundled PNG files are rasterized, color-adjusted derivatives of Material
+   Symbols glyphs.
