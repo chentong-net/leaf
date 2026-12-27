@@ -1,8 +1,8 @@
 #include "AgentPromptProfilesPanel.h"
 
 #include "AgentTheme.h"
-#include "KodaSettingsUi.h"
-#include "KodaUi.h"
+#include "KodaSettingsUI.h"
+#include "KodaUI.h"
 #include "LFEngine.h"
 #include "view/base/LFInput.h"
 #include "view/base/LFText.h"

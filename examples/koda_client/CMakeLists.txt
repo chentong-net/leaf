@@ -48,8 +48,8 @@ add_library(koda-client STATIC
         ui/KodaClientPage.cpp
         ui/KodaClientConversation.cpp
         ui/KodaClientNavigation.cpp
-        ui/KodaUi.cpp
-        ui/KodaSettingsUi.cpp
+        ui/KodaUI.cpp
+        ui/KodaSettingsUI.cpp
         ui/AgentSettingsPanel.cpp
         ui/AgentPromptProfilesPanel.cpp
 )

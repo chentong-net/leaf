@@ -1,6 +1,6 @@
-#include "KodaSettingsUi.h"
+#include "KodaSettingsUI.h"
 
-#include "KodaUi.h"
+#include "KodaUI.h"
 #include "LFCheckbox.h"
 #include "view/base/LFInput.h"
 #include "view/base/LFText.h"

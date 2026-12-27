@@ -4,7 +4,7 @@
 #include "AgentPromptProfilesPanel.h"
 #include "AgentTheme.h"
 #include "ClipboardPlugin.h"
-#include "KodaUi.h"
+#include "KodaUI.h"
 #include "event/LFEventDispatcher.h"
 #include "text/LFTextLayout.h"
 

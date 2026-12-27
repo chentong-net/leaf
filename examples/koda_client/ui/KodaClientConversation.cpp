@@ -1,7 +1,7 @@
 #include "KodaClientPage.h"
 
 #include "AgentTheme.h"
-#include "KodaUi.h"
+#include "KodaUI.h"
 #include "LFMarkdownParser.h"
 #include "LFMarkdownRenderer.h"
 #include "text/LFTextLayout.h"
