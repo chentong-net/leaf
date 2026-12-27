@@ -23,6 +23,7 @@ add_subdirectory(${EXAMPLES_DIR}/koda_client koda_client_build)
 
 add_library(leaf-application STATIC
         AppLaunch.cpp
+        IndexPage.cpp
 )
 
 set_target_properties(leaf-application PROPERTIES POSITION_INDEPENDENT_CODE ON)
