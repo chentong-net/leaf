@@ -349,7 +349,7 @@ KodaClientPage::MessageViewState KodaClientPage::createMessageViewState(
         bubble->setSpacing(6.0f);
         bubble->setBackgroundColor(kUserBubble);
         bubble->setBorder(1.0f, theme::kBorder);
-        bubble->setBorderRadius(m_mobile ? 18.0f : 6.0f);
+        bubble->setBorderRadius(18.0f);
 
         bool hasImages = false;
         bool hasText = false;
