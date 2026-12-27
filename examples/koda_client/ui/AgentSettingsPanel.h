@@ -27,6 +27,11 @@ public:
     void show();
 
 private:
+    enum class MobilePage {
+        Overview,
+        ModelEdit
+    };
+
     struct ModelForm {
         std::string name;
         std::string baseUrl;
@@ -58,6 +63,7 @@ private:
     void selectModelConfig(const std::string& configID);
     void beginCreate();
     void rebuild();
+    void rebuildMobileOverview();
     void updateFeedback(const std::string& message, bool error);
     void save();
     void testConnection();
@@ -87,6 +93,7 @@ private:
     bool m_hasExtraHeaders = false;
     bool m_hasWebSearchApiKey = false;
     bool m_hasWebFetchApiKey = false;
+    MobilePage m_mobilePage = MobilePage::Overview;
 };
 
 class AgentPromptProfilesPanel final

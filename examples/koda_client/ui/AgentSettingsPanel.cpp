@@ -97,10 +97,10 @@ void styleInput(const std::shared_ptr<LFInput>& input) {
     input->setHeight(40.0f);
     input->matchParentWidth();
     input->setFontSize(13.0f);
-    input->setBackgroundColor(theme::kBackground);
-    input->setBorder(1.0f, theme::kBorderStrong);
-    input->setBorderRadius(8.0f);
-    input->setPadding(LFLayoutEdge::Horizontal, 10.0f);
+    input->setBackgroundColor(theme::kHover);
+    input->setBorder(1.0f, theme::kBorder);
+    input->setBorderRadius(10.0f);
+    input->setPadding(LFLayoutEdge::Horizontal, 12.0f);
     input->setTextColor(theme::kText);
     input->setPlaceholderColor(theme::kTextFaint);
     input->setCursorColor(theme::kText);
@@ -110,8 +110,10 @@ void styleInput(const std::shared_ptr<LFInput>& input) {
                     target->setBorder(
                             1.0f,
                             focused
-                                    ? theme::kTextFaint
-                                    : theme::kBorderStrong);
+                                    ? theme::kBorderStrong
+                                    : theme::kBorder);
+                    target->setBackgroundColor(
+                            focused ? theme::kPanel : theme::kHover);
                 }
             });
 }
@@ -133,11 +135,11 @@ void styleTextArea(const std::shared_ptr<LFTextArea>& input) {
     input->matchParentWidth();
     input->setFontSize(12.5f);
     input->setLineHeight(1.55f);
-    input->setBackgroundColor(theme::kBackground);
-    input->setBorder(1.0f, theme::kBorderStrong);
-    input->setBorderRadius(8.0f);
-    input->setPadding(LFLayoutEdge::Horizontal, 10.0f);
-    input->setPadding(LFLayoutEdge::Vertical, 8.0f);
+    input->setBackgroundColor(theme::kHover);
+    input->setBorder(1.0f, theme::kBorder);
+    input->setBorderRadius(10.0f);
+    input->setPadding(LFLayoutEdge::Horizontal, 12.0f);
+    input->setPadding(LFLayoutEdge::Vertical, 10.0f);
     input->setTextColor(theme::kText);
     input->setPlaceholderColor(theme::kTextFaint);
     input->setCursorColor(theme::kText);
@@ -202,12 +204,15 @@ std::shared_ptr<LFLinear> addSection(
     if (!subtitle.empty()) {
         heading->addChild(makeText(subtitle, 10.5f, theme::kTextFaint));
     }
-    parent->addChild(heading);
-
     auto section = LFLinear::createVertical();
     section->matchParentWidth();
     section->wrapContentHeight();
     section->setSpacing(10.0f);
+    section->setPadding(LFLayoutEdge::All, 16.0f);
+    section->setBackgroundColor(theme::kPanel);
+    section->setBorder(1.0f, theme::kBorder);
+    section->setBorderRadius(12.0f);
+    section->addChild(heading);
     parent->addChild(section);
     return section;
 }
@@ -224,8 +229,9 @@ std::pair<float, float> dialogSize(bool mobile, float desktopWidth) {
             LFEngine::getInstance().getWindowWidth();
     const float windowHeight =
             LFEngine::getInstance().getWindowHeight();
-    const float horizontalMargin = mobile ? 12.0f : 24.0f;
-    const float verticalMargin = mobile ? 12.0f : 24.0f;
+    if (mobile) return {windowWidth, windowHeight};
+    constexpr float horizontalMargin = 24.0f;
+    constexpr float verticalMargin = 24.0f;
     const float width = std::max(
             260.0f,
             std::min(
@@ -247,9 +253,11 @@ std::shared_ptr<LFLinear> makeDialogPanel(
     panel->setHeight(height);
     panel->setFlexShrink(0.0f);
     panel->setBackgroundColor(theme::kBackground);
-    panel->setBorder(1.0f, theme::kBorderStrong);
-    panel->setBorderRadius(kPanelRadius);
-    panel->setShadow(0.0f, 12.0f, 42.0f, 0.0f, 0x26000000);
+    panel->setBorder(mobile ? 0.0f : 1.0f, theme::kBorderStrong);
+    panel->setBorderRadius(mobile ? 0.0f : kPanelRadius);
+    if (!mobile) {
+        panel->setShadow(0.0f, 12.0f, 42.0f, 0.0f, 0x26000000);
+    }
     panel->setMasksToBounds(true);
     return panel;
 }
@@ -259,7 +267,54 @@ std::shared_ptr<LFLinear> addDialogHeader(
         const std::string& title,
         const std::string& subtitle,
         const std::shared_ptr<LFOverlay>& overlay,
-        const std::vector<LFNode::Ptr>& actions = {}) {
+        const std::vector<LFNode::Ptr>& actions = {},
+        bool mobile = false,
+        std::function<void()> onBack = nullptr) {
+    if (mobile) {
+        auto header = LFLinear::createHorizontal();
+        header->matchParentWidth();
+        header->setHeight(56.0f);
+        header->setPadding(LFLayoutEdge::Horizontal, 16.0f);
+        header->setGravity(LFAlignment::Start, LFAlignment::Center);
+        header->setSpacing(10.0f);
+        header->setBackgroundColor(theme::kPanel);
+        panel->addChild(header);
+
+        auto back = makeIconButton(
+                "icon_arrow_back.png",
+                36.0f,
+                19.0f,
+                theme::kHover,
+                theme::kBorder,
+                theme::kBorder,
+                9.0f);
+        back->setOnClick(
+                [weakOverlay = std::weak_ptr<LFOverlay>(overlay),
+                 onBack = std::move(onBack)](LFButton*) {
+                    if (onBack) {
+                        onBack();
+                    } else if (auto target = weakOverlay.lock()) {
+                        target->dismiss();
+                    }
+                });
+        header->addChild(back);
+
+        auto heading = makeText(
+                title,
+                18.0f,
+                theme::kText,
+                LFFontWeight::SemiBold);
+        heading->setFlexGrow(1.0f);
+        heading->setFlexShrink(1.0f);
+        heading->setMaxLines(1);
+        header->addChild(heading);
+        for (const LFNode::Ptr& action : actions) {
+            if (action) header->addChild(action);
+        }
+        addDivider(panel);
+        return header;
+    }
+
     auto header = LFLinear::createHorizontal();
     header->matchParentWidth();
     header->wrapContentHeight();
@@ -412,6 +467,7 @@ void AgentSettingsPanel::show() {
     m_feedbackText.clear();
     m_feedbackError = false;
     m_testFeedback.reset();
+    m_mobilePage = MobilePage::Overview;
     rebuild();
     reload();
 }
@@ -495,6 +551,7 @@ void AgentSettingsPanel::beginCreate() {
     m_feedbackText.clear();
     m_feedbackError = false;
     m_testFeedback.reset();
+    m_mobilePage = MobilePage::ModelEdit;
     rebuild();
 }
 
@@ -723,8 +780,336 @@ void AgentSettingsPanel::addWorkspace(
             });
 }
 
+void AgentSettingsPanel::rebuildMobileOverview() {
+    if (!m_overlay) return;
+    const float windowWidth =
+            LFEngine::getInstance().getWindowWidth();
+    const float windowHeight =
+            LFEngine::getInstance().getWindowHeight();
+    auto panel = LFLinear::createVertical();
+    panel->setFocusable(true);
+    panel->setWidth(windowWidth);
+    panel->setHeight(windowHeight);
+    panel->setBackgroundColor(theme::kBackground);
+
+    auto header = LFLinear::createHorizontal();
+    header->matchParentWidth();
+    header->setHeight(56.0f);
+    header->setPadding(LFLayoutEdge::Horizontal, 16.0f);
+    header->setGravity(LFAlignment::Start, LFAlignment::Center);
+    header->setSpacing(10.0f);
+    header->setBackgroundColor(theme::kPanel);
+    panel->addChild(header);
+
+    std::weak_ptr<LFOverlay> weakOverlay = m_overlay;
+    auto back = makeIconButton(
+            "icon_arrow_back.png",
+            36.0f,
+            19.0f,
+            theme::kHover,
+            theme::kBorder,
+            theme::kBorder,
+            9.0f);
+    back->setOnClick([weakOverlay](LFButton*) {
+        if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+    });
+    header->addChild(back);
+
+    auto title = makeText(
+            "设置",
+            18.0f,
+            theme::kText,
+            LFFontWeight::SemiBold);
+    title->setFlexGrow(1.0f);
+    header->addChild(title);
+
+    m_saveButton = makeSettingsButton(
+            m_saving ? "保存中…" : "保存配置",
+            36.0f,
+            theme::kAccentSoft,
+            theme::kText);
+    m_saveButton->setBorder(0.0f, theme::kBorder);
+    m_saveButton->setBorderRadius(10.0f);
+    m_saveButton->setFontSize(12.5f);
+    m_saveButton->setEnabled(!m_loading && !m_saving);
+    m_saveButton->setOnClick([weak = weak_from_this()](LFButton*) {
+        if (auto self = weak.lock()) self->save();
+    });
+    header->addChild(m_saveButton);
+
+    auto headerDivider = LFBox::create();
+    headerDivider->matchParentWidth();
+    headerDivider->setHeight(1.0f);
+    headerDivider->setBackgroundColor(theme::kBorder);
+    panel->addChild(headerDivider);
+
+    m_feedback = makeText(
+            m_feedbackText,
+            11.5f,
+            m_feedbackError ? theme::kDanger : theme::kSuccess);
+    m_feedback->matchParentWidth();
+    m_feedback->wrapContentHeight();
+    m_feedback->setPadding(LFLayoutEdge::Horizontal, 16.0f);
+    m_feedback->setPadding(LFLayoutEdge::Vertical, 8.0f);
+    m_feedback->setBackgroundColor(theme::kPanel);
+    m_feedback->setVisible(!m_feedbackText.empty());
+    m_feedback->setDisplay(m_feedbackText.empty()
+                                   ? LFDisplay::None
+                                   : LFDisplay::Flex);
+    panel->addChild(m_feedback);
+
+    auto scroll = LFScrollView::createVertical();
+    scroll->matchParentWidth();
+    scroll->setFlexGrow(1.0f);
+    scroll->setFlexShrink(1.0f);
+    scroll->setFlexBasis(0.0f);
+    scroll->setMinHeight(0.0f);
+    scroll->setBounces(true);
+    panel->addChild(scroll);
+
+    auto content = LFLinear::createVertical();
+    content->matchParentWidth();
+    content->wrapContentHeight();
+    content->setPadding(LFLayoutEdge::Horizontal, 16.0f);
+    content->setPadding(LFLayoutEdge::Top, 16.0f);
+    content->setPadding(LFLayoutEdge::Bottom, 28.0f);
+    content->setSpacing(14.0f);
+    scroll->addChild(content);
+
+    auto makeCard = [](const std::string& heading) {
+        auto card = LFLinear::createVertical();
+        card->matchParentWidth();
+        card->wrapContentHeight();
+        card->setPadding(LFLayoutEdge::All, 16.0f);
+        card->setSpacing(10.0f);
+        card->setBackgroundColor(theme::kPanel);
+        card->setBorder(1.0f, theme::kBorder);
+        card->setBorderRadius(12.0f);
+        card->addChild(makeText(
+                heading,
+                15.0f,
+                theme::kText,
+                LFFontWeight::SemiBold));
+        return card;
+    };
+
+    auto modelCard = makeCard("模型配置");
+    auto modelHeader = LFLinear::createHorizontal();
+    modelHeader->matchParentWidth();
+    modelHeader->wrapContentHeight();
+    modelHeader->setGravity(LFAlignment::Start, LFAlignment::Center);
+    auto modelTitle = modelHeader->getChildren();
+    if (!modelTitle.empty()) {
+        modelHeader->removeChild(modelTitle.front());
+    }
+    auto modelLabel = makeText(
+            "模型配置",
+            15.0f,
+            theme::kText,
+            LFFontWeight::SemiBold);
+    modelLabel->setFlexGrow(1.0f);
+    modelHeader->addChild(modelLabel);
+    auto create = makeSettingsButton("新建模型配置", 32.0f, theme::kHover, theme::kText);
+    create->setBorder(0.0f, theme::kBorder);
+    create->setFontSize(11.5f);
+    create->setOnClick([weak = weak_from_this()](LFButton*) {
+        if (auto self = weak.lock()) self->beginCreate();
+    });
+    modelHeader->addChild(create);
+    // Replace the plain heading with the action row.
+    auto children = modelCard->getChildren();
+    if (!children.empty()) modelCard->removeChild(children.front());
+    modelCard->addChild(modelHeader);
+
+    if (m_loading && m_store->modelConfigs().empty()) {
+        modelCard->addChild(makeBlockText(
+                "正在读取模型配置…",
+                13.0f,
+                theme::kTextDim));
+    } else if (m_store->modelConfigs().empty()) {
+        modelCard->addChild(makeBlockText(
+                "还没有模型配置，点击右上角创建。",
+                13.0f,
+                theme::kTextDim));
+    } else {
+        for (size_t index = 0;
+             index < m_store->modelConfigs().size();
+             ++index) {
+            const ModelConfigSummary& config =
+                    m_store->modelConfigs()[index];
+            auto row = LFLinear::createHorizontal();
+            row->matchParentWidth();
+            row->wrapContentHeight();
+            row->setPadding(LFLayoutEdge::All, 12.0f);
+            row->setSpacing(8.0f);
+            row->setBackgroundColor(theme::kHover);
+            row->setBorderRadius(10.0f);
+            row->setOnTap(
+                    [weak = weak_from_this(), id = config.id](
+                            const LFPoint&) {
+                        auto self = weak.lock();
+                        if (!self) return;
+                        self->m_mobilePage = MobilePage::ModelEdit;
+                        self->selectModelConfig(id);
+                    });
+            auto copy = LFLinear::createVertical();
+            copy->setFlexGrow(1.0f);
+            copy->setFlexShrink(1.0f);
+            copy->wrapContentHeight();
+            copy->setSpacing(3.0f);
+            auto nameRow = LFLinear::createHorizontal();
+            nameRow->wrapContentWidth();
+            nameRow->wrapContentHeight();
+            nameRow->setGravity(LFAlignment::Start, LFAlignment::Center);
+            nameRow->setSpacing(7.0f);
+            nameRow->addChild(makeText(
+                    config.name.empty() ? config.model : config.name,
+                    14.0f,
+                    theme::kText,
+                    LFFontWeight::SemiBold));
+            if (index == 0) {
+                auto badge = makeText(
+                        "默认",
+                        10.5f,
+                        theme::kTextDim,
+                        LFFontWeight::Medium);
+                badge->setBackgroundColor(theme::kPanel);
+                badge->setBorderRadius(9.0f);
+                badge->setPadding(LFLayoutEdge::Horizontal, 7.0f);
+                badge->setPadding(LFLayoutEdge::Vertical, 3.0f);
+                nameRow->addChild(badge);
+            }
+            copy->addChild(nameRow);
+            copy->addChild(makeBlockText(
+                    config.model,
+                    11.5f,
+                    theme::kTextDim));
+            row->addChild(copy);
+            row->addChild(makeText(
+                    "编辑",
+                    12.0f,
+                    theme::kText,
+                    LFFontWeight::Medium));
+            row->addChild(makeIcon("icon_chevron_right.png", 17.0f));
+            modelCard->addChild(row);
+        }
+    }
+    content->addChild(modelCard);
+
+    auto providerName = [](const std::string& provider) {
+        if (provider.empty()) return std::string("不启用");
+        if (provider == "deepseek") return std::string("DeepSeek");
+        if (provider == "glm") return std::string("GLM");
+        if (provider == "tavily") return std::string("Tavily");
+        return provider;
+    };
+    auto webCard = makeCard("网页读取与联网");
+    auto addValueRow = [&webCard](
+                               const std::string& label,
+                               const std::string& value) {
+        auto row = LFLinear::createHorizontal();
+        row->matchParentWidth();
+        row->wrapContentHeight();
+        row->setSpacing(8.0f);
+        auto left = makeText(
+                label,
+                12.0f,
+                theme::kTextDim,
+                LFFontWeight::Medium);
+        left->setFlexGrow(1.0f);
+        row->addChild(left);
+        row->addChild(makeText(
+                value,
+                12.0f,
+                theme::kText,
+                LFFontWeight::Medium));
+        webCard->addChild(row);
+    };
+    addValueRow("网页搜索", providerName(m_form.webSearchProvider));
+    addValueRow("网页读取", providerName(m_form.webFetchProvider));
+    addValueRow("联网超时", m_form.webTimeoutMs + " ms");
+    webCard->addChild(makeBlockText(
+            "服务与对应密钥都配置后，Agent 才会获得相应工具。",
+            11.5f,
+            theme::kTextFaint));
+    content->addChild(webCard);
+
+    auto imageCard = makeCard("图片输入");
+    std::vector<std::pair<std::string, std::string>> platformOptions;
+    std::vector<std::string> platformIDs;
+    for (const ImagePlatformInfo& platform : m_store->imagePlatforms()) {
+        platformOptions.emplace_back(platform.platform, platform.displayName);
+        platformIDs.push_back(platform.platform);
+    }
+    if (platformOptions.empty()) {
+        platformOptions.emplace_back("base64", "Base64");
+        platformIDs.push_back("base64");
+    }
+    std::string selectedPlatform = m_store->imagePlatformPreference();
+    if (std::find(platformIDs.begin(), platformIDs.end(), selectedPlatform) ==
+        platformIDs.end()) {
+        selectedPlatform = platformIDs.front();
+    }
+    imageCard->addChild(makeChoiceRow(
+            platformOptions,
+            selectedPlatform,
+            [store = m_store](const std::string& value) {
+                store->setImagePlatformPreference(value);
+            }));
+    imageCard->addChild(makeBlockText(
+            "该选择只保存在当前客户端，不存在的平台会由服务端回退。",
+            11.5f,
+            theme::kTextFaint));
+    content->addChild(imageCard);
+
+    auto serverCard = makeCard("服务器连接状态");
+    auto serverRow = LFLinear::createHorizontal();
+    serverRow->matchParentWidth();
+    serverRow->wrapContentHeight();
+    serverRow->setGravity(LFAlignment::Start, LFAlignment::Center);
+    serverRow->setSpacing(8.0f);
+    auto address = makeText(
+            m_store->baseUrl(),
+            12.0f,
+            theme::kTextDim,
+            LFFontWeight::Medium);
+    address->setFlexGrow(1.0f);
+    address->setFlexShrink(1.0f);
+    address->setMaxLines(1);
+    serverRow->addChild(address);
+    const uint32_t connectionColor = m_store->connected()
+            ? theme::kSuccess
+            : theme::kDanger;
+    auto dot = LFBox::create();
+    dot->setWidth(7.0f);
+    dot->setHeight(7.0f);
+    dot->setBorderRadius(4.0f);
+    dot->setBackgroundColor(connectionColor);
+    serverRow->addChild(dot);
+    serverRow->addChild(makeText(
+            m_store->connected() ? "已连接" : "未连接",
+            11.5f,
+            connectionColor,
+            LFFontWeight::Medium));
+    serverCard->addChild(serverRow);
+    content->addChild(serverCard);
+
+    panel->setOnKeyDown(
+            [weakOverlay](LFKeyEvent& event) {
+                if (event.keyCode != LFKeyCode::Escape) return;
+                if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+                event.stopPropagation();
+            });
+    m_overlay->show(panel, LFBoxAlign::Center);
+    scroll->scrollTo(0.0f, false);
+}
+
 void AgentSettingsPanel::rebuild() {
     if (!m_overlay) return;
+    if (m_mobile && m_mobilePage == MobilePage::Overview) {
+        rebuildMobileOverview();
+        return;
+    }
     auto panel = makeDialogPanel(m_mobile, 780.0f);
     m_feedback = makeText(
             m_feedbackText,
@@ -732,21 +1117,47 @@ void AgentSettingsPanel::rebuild() {
             m_feedbackError ? theme::kDanger : theme::kSuccess);
     m_saveButton = makeSettingsButton(
             m_saving ? "保存中…" : "保存配置",
-            32.0f,
-            theme::kText,
-            0xFFFFFFFF);
-    m_saveButton->setBorder(0.0f, 0x00000000);
+            m_mobile ? 38.0f : 32.0f,
+            m_mobile ? theme::kAccentSoft : theme::kText,
+            m_mobile ? theme::kText : 0xFFFFFFFF);
+    m_saveButton->setBorder(0.0f, m_mobile ? theme::kBorder : 0x00000000);
+    if (m_mobile) m_saveButton->setBorderRadius(10.0f);
     m_saveButton->setEnabled(!m_loading && !m_saving);
     m_saveButton->setOnClick(
             [weak = weak_from_this()](LFButton*) {
                 if (auto self = weak.lock()) self->save();
             });
-    addDialogHeader(
-            panel,
-            "设置",
-            "模型、联网和客户端偏好保存在本机",
-            m_overlay,
-            {m_saveButton});
+    if (m_mobile) {
+        auto backToOverview = makeSettingsButton(
+                "返回列表",
+                32.0f,
+                theme::kHover,
+                theme::kText);
+        backToOverview->setBorder(0.0f, theme::kBorder);
+        backToOverview->setOnClick(
+                [weak = weak_from_this()](LFButton*) {
+                    auto self = weak.lock();
+                    if (!self) return;
+                    self->m_mobilePage = MobilePage::Overview;
+                    self->m_feedbackText.clear();
+                    self->m_feedbackError = false;
+                    self->rebuild();
+                });
+        addDialogHeader(
+                panel,
+                m_selectedID.empty() ? "新建模型配置" : "编辑模型配置",
+                {},
+                m_overlay,
+                {backToOverview},
+                true);
+    } else {
+        addDialogHeader(
+                panel,
+                "模型与联网设置",
+                "配置保存在本机并即时作用于新会话",
+                m_overlay,
+                {m_saveButton});
+    }
     addFeedbackBar(panel, m_feedback);
 
     std::shared_ptr<LFLinear> content;
@@ -1372,6 +1783,10 @@ void AgentSettingsPanel::rebuild() {
         }
     }
 
+    if (m_mobile) {
+        addActionBar(panel, {m_saveButton});
+    }
+
     panel->setOnKeyDown(
             [weakOverlay = std::weak_ptr<LFOverlay>(m_overlay)](
                     LFKeyEvent& event) {
@@ -1620,13 +2035,18 @@ void AgentPromptProfilesPanel::rebuild() {
             11.5f,
             m_feedbackError ? theme::kDanger : theme::kSuccess);
     std::vector<LFNode::Ptr> headerActions;
+    std::function<void()> onBack;
+    std::shared_ptr<LFButton> mobileSave;
     if (m_mode == Mode::List) {
         auto create = makeSettingsButton(
                 "新建提示配置",
                 32.0f,
-                theme::kText,
-                0xFFFFFFFF);
-        create->setBorder(0.0f, 0x00000000);
+                m_mobile ? theme::kAccentSoft : theme::kText,
+                m_mobile ? theme::kText : 0xFFFFFFFF);
+        create->setBorder(
+                0.0f,
+                m_mobile ? theme::kBorder : 0x00000000);
+        if (m_mobile) create->setFontSize(12.0f);
         create->setOnClick(
                 [weak = weak_from_this()](LFButton*) {
                     if (auto self = weak.lock()) self->beginCreate();
@@ -1634,29 +2054,42 @@ void AgentPromptProfilesPanel::rebuild() {
         headerActions.push_back(create);
     } else {
         auto back = makeSettingsButton("返回列表", 32.0f);
+        back->setBorder(0.0f, theme::kBorder);
+        back->setBackgroundColor(
+                LFButtonState::Normal,
+                theme::kHover);
+        if (m_mobile) back->setFontSize(12.0f);
+        onBack = [weak = weak_from_this()]() {
+            auto self = weak.lock();
+            if (!self) return;
+            self->m_mode = Mode::List;
+            self->m_feedbackText.clear();
+            self->m_feedbackError = false;
+            self->rebuild();
+        };
         back->setOnClick(
-                [weak = weak_from_this()](LFButton*) {
-                    auto self = weak.lock();
-                    if (!self) return;
-                    self->m_mode = Mode::List;
-                    self->m_feedbackText.clear();
-                    self->m_feedbackError = false;
-                    self->rebuild();
-                });
+                [onBack](LFButton*) { onBack(); });
         headerActions.push_back(back);
         if (m_mode == Mode::Edit) {
             auto save = makeSettingsButton(
                     m_saving ? "保存中…" : "保存",
-                    32.0f,
-                    theme::kText,
-                    0xFFFFFFFF);
-            save->setBorder(0.0f, 0x00000000);
+                    m_mobile ? 38.0f : 32.0f,
+                    m_mobile ? theme::kAccentSoft : theme::kText,
+                    m_mobile ? theme::kText : 0xFFFFFFFF);
+            save->setBorder(
+                    0.0f,
+                    m_mobile ? theme::kBorder : 0x00000000);
+            if (m_mobile) save->setBorderRadius(10.0f);
             save->setEnabled(!m_saving && !m_loading);
             save->setOnClick(
                     [weak = weak_from_this()](LFButton*) {
                         if (auto self = weak.lock()) self->save();
                     });
-            headerActions.push_back(save);
+            if (m_mobile) {
+                mobileSave = save;
+            } else {
+                headerActions.push_back(save);
+            }
         }
     }
     addDialogHeader(
@@ -1665,8 +2098,11 @@ void AgentPromptProfilesPanel::rebuild() {
             m_mode == Mode::List
                     ? "提示配置用于主对话和上下文摘要"
                     : "内置编程配置只读，自定义配置可独立维护",
-            m_overlay);
-    addActionBar(panel, headerActions);
+            m_overlay,
+            headerActions,
+            m_mobile,
+            onBack);
+    if (mobileSave) addActionBar(panel, {mobileSave});
     addFeedbackBar(panel, m_feedback);
 
     std::shared_ptr<LFLinear> content;
