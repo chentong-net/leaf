@@ -82,6 +82,18 @@ void setRowHover(const std::shared_ptr<LFNode>& node,
     });
 }
 
+std::shared_ptr<LFText> makeDrawerRowText(
+        const std::string& value,
+        float fontSize,
+        uint32_t color,
+        LFFontWeight weight) {
+    auto text = makeText(value, fontSize, color, weight);
+    text->setLineHeight(1.0f);
+    text->setHeight(20.0f);
+    text->setTextVAlign(LFTextVAlign::Center);
+    return text;
+}
+
 class KodaMobileNavigationPage final : public LFPage {
 public:
     KodaMobileNavigationPage(
@@ -96,25 +108,29 @@ public:
         root->setWidth(windowWidth);
         root->setHeight(windowHeight);
 
-        auto scrim = LFBox::create();
-        scrim->matchParentWidth();
-        scrim->matchParentHeight();
-        scrim->setBackgroundColor(0x4D000000);
-        scrim->setOnTap([weak = weak_from_this()](const LFPoint&) {
-            auto self = std::dynamic_pointer_cast<LFPage>(weak.lock());
-            if (!self) return;
-            auto navigator = self->getNavigator();
-            if (navigator && navigator->getCurrentPage() == self) {
-                navigator->pop(true);
-            }
-        });
-        root->addChild(scrim, LFBoxAlign::MatchParent);
+        m_scrim = LFBox::create();
+        m_scrim->matchParentWidth();
+        m_scrim->matchParentHeight();
+        m_scrim->setBackgroundColor(0x4D000000);
+        root->addChild(m_scrim, LFBoxAlign::MatchParent);
         root->addChild(m_panel, LFBoxAlign::CenterLeft);
         addChild(root);
     }
 
+    void applyTransitionOffset(float offsetX) override {
+        if (m_panel) m_panel->setTranslate(offsetX, 0);
+    }
+
+    void setDismissHandler(std::function<void()> handler) {
+        m_scrim->setOnTap(
+                [handler = std::move(handler)](const LFPoint&) {
+                    if (handler) handler();
+                });
+    }
+
 private:
     std::shared_ptr<LFLinear> m_panel;
+    std::shared_ptr<LFBox> m_scrim;
 };
 
 } // namespace
@@ -631,7 +647,7 @@ void KodaClientPage::showMobileNavigation() {
         row->setGravity(LFAlignment::Start, LFAlignment::Center);
         row->setSpacing(9.0f);
         row->addChild(makeIcon(icon, 18.0f));
-        auto text = makeText(
+        auto text = makeDrawerRowText(
                 label,
                 13.5f,
                 theme::kText,
@@ -639,10 +655,11 @@ void KodaClientPage::showMobileNavigation() {
         text->setFlexGrow(1.0f);
         row->addChild(text);
         if (!detail.empty()) {
-            row->addChild(makeText(
+            row->addChild(makeDrawerRowText(
                     detail,
                     11.5f,
-                    theme::kTextDim));
+                    theme::kTextDim,
+                    LFFontWeight::Regular));
         }
         row->addChild(makeIcon("icon_chevron_right.png", 16.0f));
         button->addChild(row, LFBoxAlign::MatchParent);
@@ -696,6 +713,9 @@ void KodaClientPage::showMobileNavigation() {
             navigator->pop(animated);
         }
     };
+    page->setDismissHandler([closePage]() {
+        if (*closePage) (*closePage)(true);
+    });
     navigator->push(
             page,
             LFNavigationTransition{
