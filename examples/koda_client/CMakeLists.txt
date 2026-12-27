@@ -47,7 +47,9 @@ add_library(koda-client STATIC
         state/KodaClientStore.cpp
         ui/KodaClientPage.cpp
         ui/KodaUi.cpp
+        ui/KodaSettingsUi.cpp
         ui/AgentSettingsPanel.cpp
+        ui/AgentPromptProfilesPanel.cpp
 )
 
 set_target_properties(koda-client PROPERTIES POSITION_INDEPENDENT_CODE ON)

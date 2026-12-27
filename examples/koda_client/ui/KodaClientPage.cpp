@@ -1,6 +1,7 @@
 #include "KodaClientPage.h"
 
 #include "AgentSettingsPanel.h"
+#include "AgentPromptProfilesPanel.h"
 #include "AgentTheme.h"
 #include "ClipboardPlugin.h"
 #include "KodaUi.h"
