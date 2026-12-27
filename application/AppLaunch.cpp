@@ -27,7 +27,7 @@ void cmdArgs(int argc, char** argv) {
 
 namespace {
 
-LFPage::Ptr wrapExampleRoot(
+LFPage::Ptr asPage(
         const LFNode::Ptr& root,
         uint32_t background) {
     if (auto page = std::dynamic_pointer_cast<LFPage>(root)) {
@@ -57,7 +57,7 @@ void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
             [pending, app](LFNode::Ptr root) {
                 auto page = std::dynamic_pointer_cast<LFPage>(root);
                 if (!page) {
-                    page = wrapExampleRoot(root, 0xFFFFFFFF);
+                    page = asPage(root, 0xFFFFFFFF);
                 }
                 (void)app;
                 LFEngine::getInstance().addFrameTask([pending, page]() {
@@ -74,7 +74,7 @@ void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
             });
     auto loadingPage = std::dynamic_pointer_cast<LFPage>(loadingRoot);
     if (!loadingPage) {
-        loadingPage = wrapExampleRoot(loadingRoot, 0xFFFFFFFF);
+        loadingPage = asPage(loadingRoot, 0xFFFFFFFF);
     }
     pending->loadingPage = loadingPage;
     navigator->push(loadingPage, true);
@@ -82,7 +82,7 @@ void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
     auto app = agent_client::AgentClientApp::create();
     auto root = app->start();
     auto page = std::dynamic_pointer_cast<LFPage>(root);
-    if (!page) page = wrapExampleRoot(root, 0xFFFFFFFF);
+    if (!page) page = asPage(root, 0xFFFFFFFF);
     navigator->push(page, true);
 #endif
 }
@@ -91,7 +91,7 @@ void openComponentLab(const std::shared_ptr<LFNavigator>& navigator) {
     if (!navigator) return;
     auto app = ComponentLab::create();
     navigator->push(
-            wrapExampleRoot(app->start(), 0xFFF5F7FB),
+            asPage(app->start(), 0xFFF5F7FB),
             true);
 }
 
@@ -99,7 +99,7 @@ void openReader(const std::shared_ptr<LFNavigator>& navigator) {
     if (!navigator) return;
     auto app = ReaderApp::create();
     navigator->push(
-            wrapExampleRoot(app->start(), 0xFFF0F0F0),
+            asPage(app->start(), 0xFFF0F0F0),
             true);
 }
 
@@ -107,7 +107,7 @@ void openMarkdown(const std::shared_ptr<LFNavigator>& navigator) {
     if (!navigator) return;
     auto app = MarkdownApp::create();
     navigator->push(
-            wrapExampleRoot(app->start(), 0xFFF8FAFC),
+            asPage(app->start(), 0xFFF8FAFC),
             true);
 }
 
@@ -116,44 +116,32 @@ void openDeveloper(const std::shared_ptr<LFNavigator>& navigator) {
     navigator->push(ProfilePage::create(), true);
 }
 
-class ExampleShowcase {
-public:
-    LFNode::Ptr start() {
-        if (!m_navigator) {
-            m_navigator = LFNavigator::create();
-            auto index = IndexPage::create();
-            std::weak_ptr<LFNavigator> weakNavigator = m_navigator;
-#if !defined(LEAF_PLATFORM_WEB)
-            index->addEntry("examples.entry.koda", [weakNavigator]() {
-                openKoda(weakNavigator.lock());
-            });
-#endif
-            index->addEntry("examples.entry.components", [weakNavigator]() {
-                openComponentLab(weakNavigator.lock());
-            });
-            index->addEntry("examples.entry.reader", [weakNavigator]() {
-                openReader(weakNavigator.lock());
-            });
-            index->addEntry("examples.entry.markdown", [weakNavigator]() {
-                openMarkdown(weakNavigator.lock());
-            });
-            index->addEntry("examples.entry.developer", [weakNavigator]() {
-                openDeveloper(weakNavigator.lock());
-            });
-            m_navigator->push(
-                    index,
-                    false);
-        }
-        return m_navigator;
-    }
-
-private:
-    std::shared_ptr<LFNavigator> m_navigator;
-};
-
 } // namespace
 
 LFNode::Ptr createAppRoot() {
-    static auto showcase = std::make_shared<ExampleShowcase>();
-    return showcase->start();
+    static const LFNode::Ptr root = []() -> LFNode::Ptr {
+        auto navigator = LFNavigator::create();
+        auto index = IndexPage::create();
+        std::weak_ptr<LFNavigator> weakNavigator = navigator;
+#if !defined(LEAF_PLATFORM_WEB)
+        index->addEntry("examples.entry.koda", [weakNavigator]() {
+            openKoda(weakNavigator.lock());
+        });
+#endif
+        index->addEntry("examples.entry.components", [weakNavigator]() {
+            openComponentLab(weakNavigator.lock());
+        });
+        index->addEntry("examples.entry.reader", [weakNavigator]() {
+            openReader(weakNavigator.lock());
+        });
+        index->addEntry("examples.entry.markdown", [weakNavigator]() {
+            openMarkdown(weakNavigator.lock());
+        });
+        index->addEntry("examples.entry.developer", [weakNavigator]() {
+            openDeveloper(weakNavigator.lock());
+        });
+        navigator->push(index, false);
+        return navigator;
+    }();
+    return root;
 }
