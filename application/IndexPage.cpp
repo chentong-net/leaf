@@ -197,7 +197,7 @@ void IndexPage::build() {
     developmentTag->setFontSize(11.0f);
     developmentTag->setFontWeight(LFFontWeight::SemiBold);
     developmentTag->setBorder(0.0f, 0x00000000);
-    developmentTag->setBorderRadius(6.0f);
+    developmentTag->setBorderRadius(12.0f);
     developmentTag->setClickEffect(LFClickEffect::None);
     header->addChild(developmentTag);
 #endif
