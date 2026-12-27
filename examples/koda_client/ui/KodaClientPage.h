@@ -125,7 +125,7 @@ private:
     std::shared_ptr<LFDropdown> m_reasoningDropdown;
     std::shared_ptr<AgentSettingsPanel> m_settingsPanel;
     std::shared_ptr<AgentPromptProfilesPanel> m_promptProfilesPanel;
-    std::shared_ptr<LFOverlay> m_mobileNavigationOverlay;
+    std::weak_ptr<LFPage> m_mobileNavigationPage;
     std::shared_ptr<LFOverlay> m_sessionOverlay;
     std::vector<std::string> m_modelOptionIDs;
     std::vector<std::string> m_profileOptionIDs;

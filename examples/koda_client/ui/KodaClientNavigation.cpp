@@ -5,6 +5,8 @@
 #include "event/LFEventDispatcher.h"
 #include "text/LFTextLayout.h"
 #include "view/base/LFImage.h"
+#include "view/base/LFNavigator.h"
+#include "view/base/LFPage.h"
 #include "view/base/LFText.h"
 #include "view/layout/LFBox.h"
 #include "view/layout/LFLinear.h"
@@ -15,6 +17,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
+#include <functional>
 #include <sstream>
 #include <utility>
 
@@ -78,6 +81,41 @@ void setRowHover(const std::shared_ptr<LFNode>& node,
         if (target) target->setBackgroundColor(hoveredValue ? hovered : normal);
     });
 }
+
+class KodaMobileNavigationPage final : public LFPage {
+public:
+    KodaMobileNavigationPage(
+            std::shared_ptr<LFLinear> panel,
+            float windowWidth,
+            float windowHeight)
+            : m_panel(std::move(panel)) {
+        initPageStyle();
+        setBackgroundColor(0x00000000);
+
+        auto root = LFBox::create();
+        root->setWidth(windowWidth);
+        root->setHeight(windowHeight);
+
+        auto scrim = LFBox::create();
+        scrim->matchParentWidth();
+        scrim->matchParentHeight();
+        scrim->setBackgroundColor(0x4D000000);
+        scrim->setOnTap([weak = weak_from_this()](const LFPoint&) {
+            auto self = std::dynamic_pointer_cast<LFPage>(weak.lock());
+            if (!self) return;
+            auto navigator = self->getNavigator();
+            if (navigator && navigator->getCurrentPage() == self) {
+                navigator->pop(true);
+            }
+        });
+        root->addChild(scrim, LFBoxAlign::MatchParent);
+        root->addChild(m_panel, LFBoxAlign::CenterLeft);
+        addChild(root);
+    }
+
+private:
+    std::shared_ptr<LFLinear> m_panel;
+};
 
 } // namespace
 
@@ -317,9 +355,20 @@ LFNode::Ptr KodaClientPage::createSessionRow(const Session& session) {
                 1.0f,
                 active ? theme::kBorderStrong : theme::kBorder);
         card->setBorderRadius(10.0f);
-        card->setOnTap([store = m_store, id = session.id](const LFPoint&) {
-            store->selectSession(id);
-        });
+        card->setOnTap(
+                [weak = weak_from_this(),
+                 store = m_store,
+                 id = session.id](const LFPoint&) {
+                    store->selectSession(id);
+                    auto self = weak.lock();
+                    if (!self) return;
+                    auto page = self->m_mobileNavigationPage.lock();
+                    auto navigator = page ? page->getNavigator() : nullptr;
+                    if (page && navigator &&
+                        navigator->getCurrentPage() == page) {
+                        navigator->pop(true);
+                    }
+                });
         card->setOnHoverChange(
                 [weakCard = std::weak_ptr<LFLinear>(card),
                  active](bool hovered) {
@@ -395,13 +444,10 @@ LFNode::Ptr KodaClientPage::createSessionRow(const Session& session) {
 void KodaClientPage::showMobileNavigation() {
     if (!m_mobile) return;
     LFEventDispatcher::getInstance().clearFocus();
-
-    if (!m_mobileNavigationOverlay) {
-        m_mobileNavigationOverlay = LFOverlay::create();
-        m_mobileNavigationOverlay->setModal(true);
-        m_mobileNavigationOverlay->setDismissOnBarrierTap(true);
-        m_mobileNavigationOverlay->setBarrierColor(0x4D000000);
-    }
+    auto clientPage = m_page.lock();
+    auto navigator = clientPage ? clientPage->getNavigator() : nullptr;
+    if (!navigator) return;
+    auto closePage = std::make_shared<std::function<void(bool)>>();
 
     const float windowWidth =
             LFEngine::getInstance().getWindowWidth();
@@ -440,7 +486,6 @@ void KodaClientPage::showMobileNavigation() {
     heading->setFlexGrow(1.0f);
     header->addChild(heading);
 
-    std::weak_ptr<LFOverlay> weakOverlay = m_mobileNavigationOverlay;
     auto close = makeIconButton(
             "icon_close.png",
             36.0f,
@@ -449,8 +494,8 @@ void KodaClientPage::showMobileNavigation() {
             theme::kHover,
             theme::kBorder,
             9.0f);
-    close->setOnClick([weakOverlay](LFButton*) {
-        if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+    close->setOnClick([closePage](LFButton*) {
+        if (*closePage) (*closePage)(true);
     });
     header->addChild(close);
 
@@ -464,9 +509,9 @@ void KodaClientPage::showMobileNavigation() {
     newSession->setBorderRadius(10.0f);
     newSession->setClickEffect(LFClickEffect::None);
     newSession->setEnabled(m_store->activeWorkspace() != nullptr);
-    newSession->setOnClick([store = m_store, weakOverlay](LFButton*) {
+    newSession->setOnClick([store = m_store, closePage](LFButton*) {
+        if (*closePage) (*closePage)(false);
         store->startNewSession();
-        if (auto overlay = weakOverlay.lock()) overlay->dismiss();
     });
     auto newSessionContent = LFLinear::createHorizontal();
     newSessionContent->matchParentWidth();
@@ -567,7 +612,7 @@ void KodaClientPage::showMobileNavigation() {
         }
     }
 
-    auto makeNavigationRow = [weak = weak_from_this(), weakOverlay](
+    auto makeNavigationRow = [weak = weak_from_this(), closePage](
                                       const std::string& icon,
                                       const std::string& label,
                                       const std::string& detail,
@@ -603,10 +648,10 @@ void KodaClientPage::showMobileNavigation() {
         row->addChild(makeIcon("icon_chevron_right.png", 16.0f));
         button->addChild(row, LFBoxAlign::MatchParent);
         button->setOnClick(
-                [weak, weakOverlay, settingsRow](LFButton*) {
+                [weak, closePage, settingsRow](LFButton*) {
                     auto self = weak.lock();
                     if (!self) return;
-                    if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+                    if (*closePage) (*closePage)(false);
                     if (settingsRow) {
                         self->showSettings();
                     } else {
@@ -640,7 +685,25 @@ void KodaClientPage::showMobileNavigation() {
             {},
             true));
 
-    m_mobileNavigationOverlay->show(panel, LFBoxAlign::CenterLeft);
+    auto page = std::make_shared<KodaMobileNavigationPage>(
+            panel,
+            windowWidth,
+            windowHeight);
+    m_mobileNavigationPage = page;
+    *closePage = [weakPage = std::weak_ptr<LFPage>(page)](bool animated) {
+        auto page = weakPage.lock();
+        auto navigator = page ? page->getNavigator() : nullptr;
+        if (page && navigator && navigator->getCurrentPage() == page) {
+            navigator->pop(animated);
+        }
+    };
+    navigator->push(
+            page,
+            LFNavigationTransition{
+                    LFNavigationDirection::Left,
+                    true,
+                    0.0f},
+            true);
 }
 
 
