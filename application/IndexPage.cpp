@@ -180,6 +180,28 @@ void IndexPage::build() {
     spacer->setMinWidth(1.0f);
     header->addChild(spacer);
 
+#if defined(LEAF_DEBUG_BUILD)
+    auto developmentTag = LFButton::create("dev");
+    developmentTag->setWidth(38.0f);
+    developmentTag->setHeight(24.0f);
+    developmentTag->setBackgroundColor(
+            LFButtonState::Normal,
+            0xFF2563EB);
+    developmentTag->setBackgroundColor(
+            LFButtonState::Pressed,
+            0xFF1D4ED8);
+    developmentTag->setBackgroundColor(
+            LFButtonState::Disabled,
+            0xFF2563EB);
+    developmentTag->setTextColor(0xFFFFFFFF);
+    developmentTag->setFontSize(11.0f);
+    developmentTag->setFontWeight(LFFontWeight::SemiBold);
+    developmentTag->setBorder(0.0f, 0x00000000);
+    developmentTag->setBorderRadius(6.0f);
+    developmentTag->setClickEffect(LFClickEffect::None);
+    header->addChild(developmentTag);
+#endif
+
     auto version = LFButton::create(
             std::string("v") + LEAF_APPLICATION_VERSION);
     version->setWidth(64.0f);

@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.22.1)
 
 project(Leaf VERSION 1.0.0 LANGUAGES NONE)
 
-set(LEAF_APPLICATION_VERSION "${PROJECT_VERSION}")
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/LeafVersion.cmake)
+leaf_resolve_application_version()
 
 option(LEAF_METADATA_ONLY
         "Generate application metadata and skip platform configuration" OFF)

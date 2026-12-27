@@ -2,8 +2,8 @@ if (NOT TARGET leaf-core)
     message(FATAL_ERROR "leaf-application requires leaf-core target")
 endif()
 
-set(LEAF_APPLICATION_VERSION "1.0.0" CACHE STRING
-        "Leaf application version")
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/LeafVersion.cmake)
+leaf_resolve_application_version()
 
 set(EXAMPLES_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../examples)
 set(PLUGINS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../plugins)
@@ -33,6 +33,7 @@ set_target_properties(leaf-application PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 target_compile_definitions(leaf-application PRIVATE
         "LEAF_APPLICATION_VERSION=\"${LEAF_APPLICATION_VERSION}\""
+        "$<$<CONFIG:Debug>:LEAF_DEBUG_BUILD=1>"
 )
 
 target_include_directories(leaf-application
