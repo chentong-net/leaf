@@ -46,6 +46,7 @@ add_library(koda-client STATIC
         server/KodaServerBackground.cpp
         state/KodaClientStore.cpp
         ui/KodaClientPage.cpp
+        ui/KodaUi.cpp
         ui/AgentSettingsPanel.cpp
 )
 

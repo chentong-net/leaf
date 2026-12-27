@@ -1,6 +1,7 @@
 #include "AgentSettingsPanel.h"
 
 #include "AgentTheme.h"
+#include "KodaUi.h"
 #include "LFCheckbox.h"
 #include "LFEngine.h"
 #include "view/base/LFInput.h"
@@ -25,65 +26,20 @@ constexpr float kPanelRadius = 16.0f;
 constexpr uint32_t kModalBarrier = 0x7309090B;
 constexpr uint32_t kDangerBorder = 0xFFF0CFCF;
 
-void clearChildren(const LFNode::Ptr& node) {
-    if (!node) return;
-    const auto children = node->getChildren();
-    for (const LFNode::Ptr& child : children) {
-        node->removeChild(child);
-    }
-}
+using namespace ui;
 
-std::string trimmed(const std::string& value) {
-    const size_t begin = value.find_first_not_of(" \t\r\n");
-    if (begin == std::string::npos) return {};
-    const size_t end = value.find_last_not_of(" \t\r\n");
-    return value.substr(begin, end - begin + 1);
-}
-
-std::shared_ptr<LFText> makeText(
-        const std::string& value,
-        float size = 14.0f,
-        uint32_t color = theme::kText,
-        LFFontWeight weight = LFFontWeight::Regular) {
-    auto text = std::make_shared<LFText>();
-    text->setText(value);
-    text->setFontSize(size);
-    text->setFontWeight(weight);
-    text->setTextColor(color);
-    text->setLineHeight(1.45f);
-    text->wrapContentWidth();
-    text->wrapContentHeight();
-    return text;
-}
-
-std::shared_ptr<LFText> makeBlockText(
-        const std::string& value,
-        float size = 14.0f,
-        uint32_t color = theme::kText,
-        LFFontWeight weight = LFFontWeight::Regular) {
-    auto text = makeText(value, size, color, weight);
-    text->matchParentWidth();
-    text->wrapContentHeight();
-    return text;
-}
-
-std::shared_ptr<LFButton> makeButton(
+std::shared_ptr<LFButton> makeSettingsButton(
         const std::string& label,
         float height = 36.0f,
         uint32_t background = theme::kPanel,
         uint32_t textColor = theme::kText) {
-    auto button = LFButton::create(label);
-    button->setHeight(height);
-    button->setBackgroundColor(LFButtonState::Normal, background);
-    button->setBackgroundColor(LFButtonState::Pressed, theme::kHover);
-    button->setBackgroundColor(LFButtonState::Disabled, theme::kHover);
-    button->setTextColor(textColor);
-    button->setFontSize(13.0f);
-    button->setFontWeight(LFFontWeight::Medium);
-    button->setBorder(1.0f, theme::kBorder);
-    button->setBorderRadius(9.0f);
-    button->setPadding(LFLayoutEdge::Horizontal, 13.0f);
-    return button;
+    return ui::makeButton(
+            label,
+            height,
+            background,
+            textColor,
+            13.0f,
+            13.0f);
 }
 
 std::shared_ptr<LFLinear> makeChoiceRow(
@@ -120,7 +76,7 @@ std::shared_ptr<LFLinear> makeChoiceRow(
     for (const auto& option : options) {
         const std::string value = option.first;
         const std::string label = option.second;
-        auto button = makeButton(
+        auto button = makeSettingsButton(
                 label,
                 34.0f,
                 value == selectedValue ? theme::kText : theme::kPanel,
@@ -336,7 +292,7 @@ std::shared_ptr<LFLinear> addDialogHeader(
         if (action) header->addChild(action);
     }
 
-    auto close = makeButton(
+    auto close = makeSettingsButton(
             "关闭",
             32.0f,
             0x00000000,
@@ -774,7 +730,7 @@ void AgentSettingsPanel::rebuild() {
             m_feedbackText,
             11.5f,
             m_feedbackError ? theme::kDanger : theme::kSuccess);
-    m_saveButton = makeButton(
+    m_saveButton = makeSettingsButton(
             m_saving ? "保存中…" : "保存配置",
             32.0f,
             theme::kText,
@@ -816,7 +772,7 @@ void AgentSettingsPanel::rebuild() {
         actions->wrapContentHeight();
         actions->setGravity(LFAlignment::End, LFAlignment::Center);
         actions->setSpacing(8.0f);
-        auto create = makeButton("新建模型配置", 34.0f);
+        auto create = makeSettingsButton("新建模型配置", 34.0f);
         create->setOnClick(
                 [weak = weak_from_this()](LFButton*) {
                     if (auto self = weak.lock()) self->beginCreate();
@@ -953,7 +909,7 @@ void AgentSettingsPanel::rebuild() {
                         ? theme::kSuccess
                         : theme::kTextFaint));
         if (m_hasApiKey) {
-            auto clear = makeButton(
+            auto clear = makeSettingsButton(
                     m_form.clearApiKey ? "取消" : "清除",
                     26.0f,
                     0x00000000,
@@ -1027,7 +983,7 @@ void AgentSettingsPanel::rebuild() {
                                 ? "已保存请求头；留空保持，点击清除后保存才会移除"
                                 : "多个请求头用分号或换行分隔");
         if (m_hasExtraHeaders) {
-            auto clearHeaders = makeButton(
+            auto clearHeaders = makeSettingsButton(
                     m_form.clearExtraHeaders
                             ? "取消清除请求头"
                             : "清除已保存请求头",
@@ -1119,7 +1075,7 @@ void AgentSettingsPanel::rebuild() {
         m_testFeedback->setFlexShrink(1.0f);
         testActions->addChild(m_testFeedback);
         if (!m_selectedID.empty()) {
-            auto remove = makeButton(
+            auto remove = makeSettingsButton(
                     "删除模型配置",
                     34.0f,
                     theme::kBackground,
@@ -1173,7 +1129,7 @@ void AgentSettingsPanel::rebuild() {
                     });
             testActions->addChild(remove);
         }
-        auto test = makeButton("测试连接", 34.0f);
+        auto test = makeSettingsButton("测试连接", 34.0f);
         test->setEnabled(!m_testing);
         test->setOnClick(
                 [weak = weak_from_this()](LFButton*) {
@@ -1226,7 +1182,7 @@ void AgentSettingsPanel::rebuild() {
                         ? "已保存；留空保持当前密钥"
                         : "未配置");
         if (m_hasWebSearchApiKey) {
-            auto clearSearch = makeButton(
+            auto clearSearch = makeSettingsButton(
                     m_form.clearWebSearchApiKey ? "取消清除" : "清除",
                     28.0f,
                     0x00000000,
@@ -1277,7 +1233,7 @@ void AgentSettingsPanel::rebuild() {
                         ? "已保存；留空保持当前密钥"
                         : "未配置");
         if (m_hasWebFetchApiKey) {
-            auto clearFetch = makeButton(
+            auto clearFetch = makeSettingsButton(
                     m_form.clearWebFetchApiKey ? "取消清除" : "清除",
                     28.0f,
                     0x00000000,
@@ -1396,7 +1352,7 @@ void AgentSettingsPanel::rebuild() {
             workspaceInput->setFlexGrow(1.0f);
             workspaceInput->setFlexShrink(1.0f);
             row->addChild(workspaceInput);
-            auto add = makeButton("添加", 40.0f);
+            auto add = makeSettingsButton("添加", 40.0f);
             add->setWidth(72.0f);
             row->addChild(add);
             auto status = makeBlockText("", 10.5f, theme::kTextFaint);
@@ -1665,7 +1621,7 @@ void AgentPromptProfilesPanel::rebuild() {
             m_feedbackError ? theme::kDanger : theme::kSuccess);
     std::vector<LFNode::Ptr> headerActions;
     if (m_mode == Mode::List) {
-        auto create = makeButton(
+        auto create = makeSettingsButton(
                 "新建提示配置",
                 32.0f,
                 theme::kText,
@@ -1677,7 +1633,7 @@ void AgentPromptProfilesPanel::rebuild() {
                 });
         headerActions.push_back(create);
     } else {
-        auto back = makeButton("返回列表", 32.0f);
+        auto back = makeSettingsButton("返回列表", 32.0f);
         back->setOnClick(
                 [weak = weak_from_this()](LFButton*) {
                     auto self = weak.lock();
@@ -1689,7 +1645,7 @@ void AgentPromptProfilesPanel::rebuild() {
                 });
         headerActions.push_back(back);
         if (m_mode == Mode::Edit) {
-            auto save = makeButton(
+            auto save = makeSettingsButton(
                     m_saving ? "保存中…" : "保存",
                     32.0f,
                     theme::kText,
@@ -1763,7 +1719,7 @@ void AgentPromptProfilesPanel::rebuild() {
             item->addChild(copy);
 
             const bool builtIn = profile.id == "coding";
-            auto view = makeButton(
+            auto view = makeSettingsButton(
                     builtIn ? "查看" : "编辑",
                     30.0f);
             view->setOnClick(
@@ -1777,7 +1733,7 @@ void AgentPromptProfilesPanel::rebuild() {
             item->addChild(view);
 
             if (!builtIn) {
-                auto remove = makeButton(
+                auto remove = makeSettingsButton(
                         "删除",
                         30.0f,
                         theme::kBackground,
@@ -1912,7 +1868,7 @@ void AgentPromptProfilesPanel::rebuild() {
         auto headingSection =
                 addSection(content, "摘要内容标题");
         if (m_form.compactionHeadings.size() < 12) {
-            auto addHeading = makeButton("添加标题", 32.0f);
+            auto addHeading = makeSettingsButton("添加标题", 32.0f);
             addHeading->setAlignSelf(LFAlign::FlexEnd);
             addHeading->setOnClick(
                     [weak = weak_from_this()](LFButton*) {
@@ -1954,7 +1910,7 @@ void AgentPromptProfilesPanel::rebuild() {
                         self->m_form.compactionHeadings[index] = value;
                     });
             row->addChild(headingInput);
-            auto remove = makeButton(
+            auto remove = makeSettingsButton(
                     "删除",
                     40.0f,
                     0x00000000,
