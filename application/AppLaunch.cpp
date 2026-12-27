@@ -1,3 +1,4 @@
+#include "AgentClient.h"
 #include "ComponentLab.h"
 #include "IndexPage.h"
 #include "LFEngine.h"
@@ -6,17 +7,10 @@
 #include "ReaderApp.h"
 #include "view/base/LFPage.h"
 
-#include <functional>
 #include <memory>
 
-#if defined(LEAF_PLATFORM_ANDROID) || \
-        defined(LEAF_PLATFORM_IOS) || \
-        defined(LEAF_PLATFORM_OHOS)
-#include "MobileAgentClientApp.h"
-#elif defined(LEAF_PLATFORM_MACOS)
+#if defined(LEAF_PLATFORM_MACOS)
 #include "MacOSAgentClientApp.h"
-#else
-#include "AgentClient.h"
 #endif
 
 #if defined(LEAF_PLATFORM_MACOS)
@@ -42,9 +36,6 @@ LFPage::Ptr asPage(
 void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
     if (!navigator) return;
 
-#if defined(LEAF_PLATFORM_ANDROID) || \
-        defined(LEAF_PLATFORM_IOS) || \
-        defined(LEAF_PLATFORM_OHOS)
     struct PendingPage {
         std::weak_ptr<LFNavigator> navigator;
         std::weak_ptr<LFPage> loadingPage;
@@ -52,14 +43,9 @@ void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
 
     auto pending = std::make_shared<PendingPage>();
     pending->navigator = navigator;
-    auto app = agent_client::MobileAgentClientApp::create();
-    LFNode::Ptr loadingRoot = app->start(
-            [pending, app](LFNode::Ptr root) {
-                auto page = std::dynamic_pointer_cast<LFPage>(root);
-                if (!page) {
-                    page = asPage(root, 0xFFFFFFFF);
-                }
-                (void)app;
+    LFNode::Ptr loadingRoot = agent_client::start(
+            [pending](LFNode::Ptr root) {
+                auto page = asPage(root, 0xFFFFFFFF);
                 LFEngine::getInstance().addFrameTask([pending, page]() {
                     auto navigator = pending->navigator.lock();
                     auto loadingPage = pending->loadingPage.lock();
@@ -72,19 +58,9 @@ void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
                     return false;
                 });
             });
-    auto loadingPage = std::dynamic_pointer_cast<LFPage>(loadingRoot);
-    if (!loadingPage) {
-        loadingPage = asPage(loadingRoot, 0xFFFFFFFF);
-    }
+    auto loadingPage = asPage(loadingRoot, 0xFFFFFFFF);
     pending->loadingPage = loadingPage;
     navigator->push(loadingPage, true);
-#else
-    auto app = agent_client::AgentClientApp::create();
-    auto root = app->start();
-    auto page = std::dynamic_pointer_cast<LFPage>(root);
-    if (!page) page = asPage(root, 0xFFFFFFFF);
-    navigator->push(page, true);
-#endif
 }
 
 void openComponentLab(const std::shared_ptr<LFNavigator>& navigator) {
@@ -123,11 +99,11 @@ LFNode::Ptr createAppRoot() {
         auto navigator = LFNavigator::create();
         auto index = IndexPage::create();
         std::weak_ptr<LFNavigator> weakNavigator = navigator;
-#if !defined(LEAF_PLATFORM_WEB)
-        index->addEntry("examples.entry.koda", [weakNavigator]() {
-            openKoda(weakNavigator.lock());
-        });
-#endif
+        if (agent_client::isAvailable()) {
+            index->addEntry("examples.entry.koda", [weakNavigator]() {
+                openKoda(weakNavigator.lock());
+            });
+        }
         index->addEntry("examples.entry.components", [weakNavigator]() {
             openComponentLab(weakNavigator.lock());
         });

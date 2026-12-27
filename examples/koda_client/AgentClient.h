@@ -3,9 +3,15 @@
 
 #include "LFEngine.h"
 
+#include <functional>
 #include <memory>
 
 namespace agent_client {
+
+using ReadyCallback = std::function<void(LFNode::Ptr)>;
+
+bool isAvailable();
+LFNode::Ptr start(ReadyCallback onReady = {});
 
 class AgentClientApp {
 public:
