@@ -633,32 +633,30 @@ void AgentSettingsPanel::rebuildMobileOverview() {
             copy->wrapContentHeight();
             copy->setGravity(LFAlignment::Start, LFAlignment::Center);
             copy->setSpacing(7.0f);
-            auto name = makeText(
+            auto name = makeCenteredText(
                     config.name.empty() ? config.model : config.name,
                     14.0f,
                     theme::kText,
-                    LFFontWeight::SemiBold);
+                    LFFontWeight::SemiBold,
+                    22.0f);
             name->setFlexShrink(1.0f);
             name->setMaxLines(1);
             copy->addChild(name);
             if (index == 0) {
-                auto badge = makeText(
+                auto badge = makePillLabel(
                         "默认",
-                        10.5f,
-                        theme::kTextDim,
-                        LFFontWeight::Medium);
-                badge->setBackgroundColor(theme::kPanel);
-                badge->setBorderRadius(9.0f);
-                badge->setPadding(LFLayoutEdge::Horizontal, 7.0f);
-                badge->setPadding(LFLayoutEdge::Vertical, 3.0f);
+                        20.0f,
+                        theme::kPanel,
+                        theme::kTextDim);
                 copy->addChild(badge);
             }
             row->addChild(copy);
-            row->addChild(makeText(
+            row->addChild(makeCenteredText(
                     "编辑",
                     12.0f,
                     theme::kText,
-                    LFFontWeight::Medium));
+                    LFFontWeight::Medium,
+                    20.0f));
             row->addChild(makeIcon("icon_chevron_right.png", 17.0f));
             modelCard->addChild(row);
         }
@@ -744,7 +742,7 @@ void AgentSettingsPanel::rebuild() {
             m_feedbackError ? theme::kDanger : theme::kSuccess);
     m_saveButton = makeSettingsButton(
             m_saving ? "保存中…" : "保存配置",
-            m_mobile ? 38.0f : 32.0f,
+            m_mobile ? 36.0f : 32.0f,
             m_mobile ? theme::kAccentSoft : theme::kText,
             m_mobile ? theme::kText : 0xFFFFFFFF);
     m_saveButton->setBorder(0.0f, m_mobile ? theme::kBorder : 0x00000000);
@@ -755,23 +753,12 @@ void AgentSettingsPanel::rebuild() {
                 if (auto self = weak.lock()) self->save();
             });
     if (m_mobile) {
-        auto backToOverview = makeSettingsButton(
-                "返回列表",
-                32.0f,
-                theme::kHover,
-                theme::kText);
-        backToOverview->setBorder(0.0f, theme::kBorder);
-        backToOverview->setOnClick(
-                [weak = weak_from_this()](LFButton*) {
-                    auto self = weak.lock();
-                    if (self) self->dismissOrPop();
-                });
         addDialogHeader(
                 panel,
                 m_selectedID.empty() ? "新建模型配置" : "编辑模型配置",
                 {},
                 m_overlay,
-                {backToOverview},
+                {m_saveButton},
                 true,
                 [weak = weak_from_this()]() {
                     auto self = weak.lock();
@@ -1407,16 +1394,6 @@ void AgentSettingsPanel::rebuild() {
             workspaceInput->setOnSubmit(
                     [submit](const std::string&) { submit(); });
         }
-    }
-
-    if (m_mobile && !m_loading) {
-        auto actions = LFLinear::createHorizontal();
-        actions->matchParentWidth();
-        actions->wrapContentHeight();
-        actions->setGravity(LFAlignment::End, LFAlignment::Center);
-        actions->setPadding(LFLayoutEdge::Top, 12.0f);
-        actions->addChild(m_saveButton);
-        content->addChild(actions);
     }
 
     panel->setOnKeyDown(

@@ -363,7 +363,6 @@ void AgentPromptProfilesPanel::rebuild() {
             m_feedbackError ? theme::kDanger : theme::kSuccess);
     std::vector<LFNode::Ptr> headerActions;
     std::function<void()> onBack;
-    std::shared_ptr<LFButton> mobileSave;
     if (m_mobile && m_pageMode) {
         onBack = [weak = weak_from_this()]() {
             auto self = weak.lock();
@@ -414,11 +413,11 @@ void AgentPromptProfilesPanel::rebuild() {
         };
         back->setOnClick(
                 [onBack](LFButton*) { onBack(); });
-        headerActions.push_back(back);
+        if (!m_mobile) headerActions.push_back(back);
         if (m_mode == Mode::Edit) {
             auto save = makeSettingsButton(
                     m_saving ? "保存中…" : "保存",
-                    m_mobile ? 38.0f : 32.0f,
+                    m_mobile ? 36.0f : 32.0f,
                     m_mobile ? theme::kAccentSoft : theme::kText,
                     m_mobile ? theme::kText : 0xFFFFFFFF);
             save->setBorder(
@@ -430,11 +429,7 @@ void AgentPromptProfilesPanel::rebuild() {
                     [weak = weak_from_this()](LFButton*) {
                         if (auto self = weak.lock()) self->save();
                     });
-            if (m_mobile) {
-                mobileSave = save;
-            } else {
-                headerActions.push_back(save);
-            }
+            headerActions.push_back(save);
         }
     }
     addDialogHeader(
@@ -487,27 +482,24 @@ void AgentPromptProfilesPanel::rebuild() {
             if (profile.id == "coding") name += " · 默认";
             auto nameRow = LFLinear::createHorizontal();
             nameRow->matchParentWidth();
-            nameRow->wrapContentHeight();
+            nameRow->setHeight(20.0f);
             nameRow->setGravity(LFAlignment::Start, LFAlignment::Center);
             nameRow->setSpacing(7.0f);
-            auto nameText = makeText(
+            auto nameText = makeCenteredText(
                     name,
                     13.0f,
                     theme::kText,
-                    LFFontWeight::Medium);
+                    LFFontWeight::Medium,
+                    20.0f);
             nameText->setFlexShrink(1.0f);
             nameText->setMaxLines(1);
             nameRow->addChild(nameText);
             if (profile.id == m_store->promptProfileID()) {
-                auto selectedTag = makeText(
+                auto selectedTag = makePillLabel(
                         "已选择",
-                        10.5f,
-                        theme::kSuccess,
-                        LFFontWeight::Medium);
-                selectedTag->setBackgroundColor(0xFFDCFCE7);
-                selectedTag->setBorderRadius(9.0f);
-                selectedTag->setPadding(LFLayoutEdge::Horizontal, 7.0f);
-                selectedTag->setPadding(LFLayoutEdge::Vertical, 3.0f);
+                        20.0f,
+                        0xFFDCFCE7,
+                        theme::kSuccess);
                 nameRow->addChild(selectedTag);
             }
             copy->addChild(nameRow);
@@ -759,16 +751,6 @@ void AgentPromptProfilesPanel::rebuild() {
                     });
             row->addChild(remove);
         }
-    }
-
-    if (mobileSave && !m_loading) {
-        auto actions = LFLinear::createHorizontal();
-        actions->matchParentWidth();
-        actions->wrapContentHeight();
-        actions->setGravity(LFAlignment::End, LFAlignment::Center);
-        actions->setPadding(LFLayoutEdge::Top, 12.0f);
-        actions->addChild(mobileSave);
-        content->addChild(actions);
     }
 
     panel->setOnKeyDown(

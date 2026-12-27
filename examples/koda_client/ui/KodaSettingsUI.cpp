@@ -36,6 +36,41 @@ std::shared_ptr<LFButton> makeSettingsButton(
             13.0f);
 }
 
+std::shared_ptr<LFText> makeCenteredText(
+        const std::string& value,
+        float fontSize,
+        uint32_t color,
+        LFFontWeight weight,
+        float height) {
+    auto text = makeText(value, fontSize, color, weight);
+    text->setLineHeight(1.0f);
+    text->setHeight(height);
+    text->setTextVAlign(LFTextVAlign::Center);
+    return text;
+}
+
+std::shared_ptr<LFLinear> makePillLabel(
+        const std::string& value,
+        float height,
+        uint32_t background,
+        uint32_t textColor,
+        float fontSize) {
+    auto pill = LFLinear::createHorizontal();
+    pill->wrapContentWidth();
+    pill->setHeight(height);
+    pill->setPadding(LFLayoutEdge::Horizontal, 7.0f);
+    pill->setGravity(LFAlignment::Start, LFAlignment::Center);
+    pill->setBackgroundColor(background);
+    pill->setBorderRadius(height * 0.5f);
+    pill->addChild(makeCenteredText(
+            value,
+            fontSize,
+            textColor,
+            LFFontWeight::Medium,
+            height));
+    return pill;
+}
+
 std::shared_ptr<LFLinear> makeChoiceRow(
         const std::vector<std::pair<std::string, std::string>>& options,
         const std::string& selectedValue,

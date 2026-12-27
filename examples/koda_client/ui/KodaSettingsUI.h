@@ -30,6 +30,18 @@ std::shared_ptr<LFButton> makeSettingsButton(
         float height = 36.0f,
         uint32_t background = theme::kPanel,
         uint32_t textColor = theme::kText);
+std::shared_ptr<LFText> makeCenteredText(
+        const std::string& value,
+        float fontSize,
+        uint32_t color,
+        LFFontWeight weight = LFFontWeight::Regular,
+        float height = 20.0f);
+std::shared_ptr<LFLinear> makePillLabel(
+        const std::string& value,
+        float height = 20.0f,
+        uint32_t background = theme::kHover,
+        uint32_t textColor = theme::kText,
+        float fontSize = 10.5f);
 std::shared_ptr<LFLinear> makeChoiceRow(
         const std::vector<std::pair<std::string, std::string>>& options,
         const std::string& selectedValue,
