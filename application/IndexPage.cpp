@@ -190,18 +190,19 @@ void IndexPage::build() {
     spacer->setMinWidth(1.0f);
     header->addChild(spacer);
 
-    auto version = makeText(
-            std::string("v") + LEAF_APPLICATION_VERSION,
-            12.0f,
-            kText,
-            LFFontWeight::Medium);
+    auto version = LFButton::create(
+            std::string("v") + LEAF_APPLICATION_VERSION);
     version->setWidth(64.0f);
     version->setHeight(28.0f);
-    version->setTextHAlign(LFTextHAlign::Center);
-    version->setTextVAlign(LFTextVAlign::Center);
-    version->setBackgroundColor(kSurface);
+    version->setBackgroundColor(LFButtonState::Normal, kSurface);
+    version->setBackgroundColor(LFButtonState::Pressed, kSurface);
+    version->setBackgroundColor(LFButtonState::Disabled, kSurface);
+    version->setTextColor(kText);
+    version->setFontSize(12.0f);
+    version->setFontWeight(LFFontWeight::Medium);
     version->setBorder(1.0f, kBorder);
     version->setBorderRadius(14.0f);
+    version->setClickEffect(LFClickEffect::None);
     header->addChild(version);
 
     m_title = makeText(
