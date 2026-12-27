@@ -5,6 +5,8 @@
 #include "KodaUI.h"
 #include "LFEngine.h"
 #include "view/base/LFInput.h"
+#include "view/base/LFNavigator.h"
+#include "view/base/LFPage.h"
 #include "view/base/LFText.h"
 #include "view/base/LFTextArea.h"
 #include "view/layout/LFLinear.h"
@@ -20,6 +22,22 @@ namespace koda_client {
 
 using namespace settings_ui;
 using namespace ui;
+
+class AgentPromptProfilesPanel::RoutePage final : public LFPage {
+public:
+    explicit RoutePage(std::shared_ptr<AgentPromptProfilesPanel> controller)
+            : m_controller(std::move(controller)) {
+        initPageStyle();
+        setBackgroundColor(theme::kBackground);
+    }
+
+    void onAppear() override {
+        if (m_controller) m_controller->pageAppeared();
+    }
+
+private:
+    std::shared_ptr<AgentPromptProfilesPanel> m_controller;
+};
 
 std::shared_ptr<AgentPromptProfilesPanel> AgentPromptProfilesPanel::create(
         std::shared_ptr<KodaClientStore> store,
@@ -41,7 +59,59 @@ AgentPromptProfilesPanel::AgentPromptProfilesPanel(
     , m_onDismiss(std::move(onDismiss)) {
 }
 
+void AgentPromptProfilesPanel::pushMobileList(
+        const std::shared_ptr<LFNavigator>& navigator,
+        std::shared_ptr<KodaClientStore> store) {
+    if (!navigator || !store) return;
+    auto controller = create(std::move(store), true);
+    controller->m_pageMode = true;
+    controller->m_mode = Mode::List;
+    controller->m_loading = true;
+    controller->m_navigator = navigator;
+    auto page = std::make_shared<RoutePage>(controller);
+    controller->m_pageHost = page;
+    controller->rebuild();
+    navigator->push(page, true);
+}
+
+void AgentPromptProfilesPanel::pushMobileProfile(
+        const std::shared_ptr<LFNavigator>& navigator,
+        std::shared_ptr<KodaClientStore> store,
+        const std::string& profileID,
+        bool readOnly) {
+    if (!navigator || !store) return;
+    auto controller = create(std::move(store), true);
+    controller->m_pageMode = true;
+    controller->m_mode = readOnly ? Mode::View : Mode::Edit;
+    controller->m_pendingProfileID = profileID;
+    controller->m_pendingReadOnly = readOnly;
+    controller->m_selectedID = profileID;
+    controller->m_loading = true;
+    controller->m_navigator = navigator;
+    auto page = std::make_shared<RoutePage>(controller);
+    controller->m_pageHost = page;
+    controller->rebuild();
+    navigator->push(page, true);
+}
+
+void AgentPromptProfilesPanel::pushMobileCreate(
+        const std::shared_ptr<LFNavigator>& navigator,
+        std::shared_ptr<KodaClientStore> store) {
+    if (!navigator || !store) return;
+    auto controller = create(std::move(store), true);
+    controller->m_pageMode = true;
+    controller->m_mode = Mode::Edit;
+    controller->m_pendingProfileID.clear();
+    controller->m_loading = false;
+    controller->m_navigator = navigator;
+    auto page = std::make_shared<RoutePage>(controller);
+    controller->m_pageHost = page;
+    controller->rebuild();
+    navigator->push(page, true);
+}
+
 void AgentPromptProfilesPanel::show() {
+    m_pageMode = false;
     if (!m_overlay) {
         m_overlay = LFOverlay::create();
         m_overlay->setModal(true);
@@ -62,13 +132,55 @@ void AgentPromptProfilesPanel::show() {
     reload();
 }
 
+void AgentPromptProfilesPanel::pageAppeared() {
+    if (!m_pageMode) return;
+    if (m_mode == Mode::List) {
+        reload();
+        return;
+    }
+    if (m_pageInitialized) return;
+    m_pageInitialized = true;
+    if (m_pendingProfileID.empty()) {
+        beginCreate();
+    } else {
+        openProfile(m_pendingProfileID, m_pendingReadOnly);
+    }
+}
+
+bool AgentPromptProfilesPanel::isActive() const {
+    if (m_pageMode) return !m_pageHost.expired();
+    return m_overlay && m_overlay->isShowing();
+}
+
+void AgentPromptProfilesPanel::dismissOrPop() {
+    if (m_pageMode) {
+        auto page = m_pageHost.lock();
+        auto navigator = m_navigator.lock();
+        if (page && navigator && navigator->getCurrentPage() == page) {
+            navigator->pop(true);
+        }
+        return;
+    }
+    if (m_overlay) m_overlay->dismiss();
+}
+
+void AgentPromptProfilesPanel::mountPageRoot(
+        const std::shared_ptr<LFLinear>& root) {
+    auto page = m_pageHost.lock();
+    if (!page || !root) return;
+    const auto children = page->getChildren();
+    for (const LFNode::Ptr& child : children) {
+        page->removeChild(child);
+    }
+    page->addChild(root);
+}
+
 void AgentPromptProfilesPanel::reload() {
     std::weak_ptr<AgentPromptProfilesPanel> weak = weak_from_this();
     m_store->refreshPromptProfiles(
             [weak](bool ok, const std::string& message) mutable {
                 auto self = weak.lock();
-                if (!self || !self->m_overlay ||
-                    !self->m_overlay->isShowing()) {
+                if (!self || !self->isActive()) {
                     return;
                 }
                 self->m_loading = false;
@@ -98,8 +210,7 @@ void AgentPromptProfilesPanel::openProfile(
                    const PromptProfileDetail& profile,
                    const std::string& message) mutable {
                 auto self = weak.lock();
-                if (!self || !self->m_overlay ||
-                    !self->m_overlay->isShowing()) {
+                if (!self || !self->isActive()) {
                     return;
                 }
                 self->m_loading = false;
@@ -236,7 +347,7 @@ void AgentPromptProfilesPanel::removeProfile(
 }
 
 void AgentPromptProfilesPanel::rebuild() {
-    if (!m_overlay) return;
+    if (!isActive()) return;
     auto panel = makeDialogPanel(m_mobile, 780.0f);
     const std::string title =
             m_mode == Mode::List
@@ -253,6 +364,12 @@ void AgentPromptProfilesPanel::rebuild() {
     std::vector<LFNode::Ptr> headerActions;
     std::function<void()> onBack;
     std::shared_ptr<LFButton> mobileSave;
+    if (m_mobile && m_pageMode) {
+        onBack = [weak = weak_from_this()]() {
+            auto self = weak.lock();
+            if (self) self->dismissOrPop();
+        };
+    }
     if (m_mode == Mode::List) {
         auto create = makeSettingsButton(
                 "新建提示配置",
@@ -265,7 +382,15 @@ void AgentPromptProfilesPanel::rebuild() {
         if (m_mobile) create->setFontSize(12.0f);
         create->setOnClick(
                 [weak = weak_from_this()](LFButton*) {
-                    if (auto self = weak.lock()) self->beginCreate();
+                    auto self = weak.lock();
+                    if (!self) return;
+                    if (self->m_pageMode) {
+                        pushMobileCreate(
+                                self->m_navigator.lock(),
+                                self->m_store);
+                    } else {
+                        self->beginCreate();
+                    }
                 });
         headerActions.push_back(create);
     } else {
@@ -278,6 +403,10 @@ void AgentPromptProfilesPanel::rebuild() {
         onBack = [weak = weak_from_this()]() {
             auto self = weak.lock();
             if (!self) return;
+            if (self->m_pageMode) {
+                self->dismissOrPop();
+                return;
+            }
             self->m_mode = Mode::List;
             self->m_feedbackText.clear();
             self->m_feedbackError = false;
@@ -356,11 +485,32 @@ void AgentPromptProfilesPanel::rebuild() {
             copy->setSpacing(3.0f);
             std::string name = profile.name;
             if (profile.id == "coding") name += " · 默认";
-            copy->addChild(makeBlockText(
+            auto nameRow = LFLinear::createHorizontal();
+            nameRow->matchParentWidth();
+            nameRow->wrapContentHeight();
+            nameRow->setGravity(LFAlignment::Start, LFAlignment::Center);
+            nameRow->setSpacing(7.0f);
+            auto nameText = makeText(
                     name,
                     13.0f,
                     theme::kText,
-                    LFFontWeight::Medium));
+                    LFFontWeight::Medium);
+            nameText->setFlexShrink(1.0f);
+            nameText->setMaxLines(1);
+            nameRow->addChild(nameText);
+            if (profile.id == m_store->promptProfileID()) {
+                auto selectedTag = makeText(
+                        "已选择",
+                        10.5f,
+                        theme::kSuccess,
+                        LFFontWeight::Medium);
+                selectedTag->setBackgroundColor(0xFFDCFCE7);
+                selectedTag->setBorderRadius(9.0f);
+                selectedTag->setPadding(LFLayoutEdge::Horizontal, 7.0f);
+                selectedTag->setPadding(LFLayoutEdge::Vertical, 3.0f);
+                nameRow->addChild(selectedTag);
+            }
+            copy->addChild(nameRow);
             copy->addChild(makeBlockText(
                     profile.description.empty()
                             ? "未填写描述"
@@ -370,6 +520,24 @@ void AgentPromptProfilesPanel::rebuild() {
             item->addChild(copy);
 
             const bool builtIn = profile.id == "coding";
+            if (profile.id != m_store->promptProfileID()) {
+                auto select = makeSettingsButton(
+                        "选择",
+                        30.0f,
+                        theme::kHover,
+                        theme::kText);
+                select->setBorder(0.0f, theme::kBorder);
+                select->setEnabled(!m_store->configurationLocked());
+                select->setOnClick(
+                        [weak = weak_from_this(),
+                         id = profile.id](LFButton*) {
+                            auto self = weak.lock();
+                            if (!self) return;
+                            self->m_store->setPromptProfileID(id);
+                            self->rebuild();
+                        });
+                item->addChild(select);
+            }
             auto view = makeSettingsButton(
                     builtIn ? "查看" : "编辑",
                     30.0f);
@@ -378,7 +546,15 @@ void AgentPromptProfilesPanel::rebuild() {
                      id = profile.id,
                      builtIn](LFButton*) {
                         if (auto self = weak.lock()) {
-                            self->openProfile(id, builtIn);
+                            if (self->m_pageMode) {
+                                pushMobileProfile(
+                                        self->m_navigator.lock(),
+                                        self->m_store,
+                                        id,
+                                        builtIn);
+                            } else {
+                                self->openProfile(id, builtIn);
+                            }
                         }
                     });
             item->addChild(view);
@@ -585,7 +761,15 @@ void AgentPromptProfilesPanel::rebuild() {
         }
     }
 
-    if (mobileSave) addActionBar(panel, {mobileSave});
+    if (mobileSave && !m_loading) {
+        auto actions = LFLinear::createHorizontal();
+        actions->matchParentWidth();
+        actions->wrapContentHeight();
+        actions->setGravity(LFAlignment::End, LFAlignment::Center);
+        actions->setPadding(LFLayoutEdge::Top, 12.0f);
+        actions->addChild(mobileSave);
+        content->addChild(actions);
+    }
 
     panel->setOnKeyDown(
             [weak = weak_from_this()](LFKeyEvent& event) {
@@ -602,7 +786,11 @@ void AgentPromptProfilesPanel::rebuild() {
                 }
                 event.stopPropagation();
             });
-    m_overlay->show(panel, LFBoxAlign::Center);
+    if (m_pageMode) {
+        mountPageRoot(panel);
+    } else {
+        m_overlay->show(panel, LFBoxAlign::Center);
+    }
     if (!m_mobile) {
         std::weak_ptr<LFLinear> weakPanel = panel;
         LFEngine::getInstance().addFrameTask([weakPanel]() {

@@ -10,7 +10,9 @@
 
 class LFButton;
 class LFLinear;
+class LFNavigator;
 class LFOverlay;
+class LFPage;
 class LFScrollView;
 class LFText;
 
@@ -24,9 +26,20 @@ public:
             bool mobile,
             std::function<void()> onDismiss = nullptr);
 
+    static void pushMobileOverview(
+            const std::shared_ptr<LFNavigator>& navigator,
+            std::shared_ptr<KodaClientStore> store);
+    static void pushMobileModelEditor(
+            const std::shared_ptr<LFNavigator>& navigator,
+            std::shared_ptr<KodaClientStore> store,
+            const std::string& configID,
+            bool createNew);
+
     void show();
 
 private:
+    class RoutePage;
+
     enum class MobilePage {
         Overview,
         ModelEdit
@@ -60,10 +73,14 @@ private:
             std::function<void()> onDismiss);
 
     void reload();
+    void pageAppeared();
     void selectModelConfig(const std::string& configID);
     void beginCreate();
     void rebuild();
     void rebuildMobileOverview();
+    bool isActive() const;
+    void dismissOrPop();
+    void mountPageRoot(const std::shared_ptr<LFLinear>& root);
     void updateFeedback(const std::string& message, bool error);
     void save();
     void testConnection();
@@ -76,6 +93,12 @@ private:
 
     std::shared_ptr<KodaClientStore> m_store;
     bool m_mobile = false;
+    bool m_pageMode = false;
+    bool m_pageInitialized = false;
+    bool m_pendingCreate = false;
+    std::string m_pendingConfigID;
+    std::weak_ptr<LFNavigator> m_navigator;
+    std::weak_ptr<LFPage> m_pageHost;
     std::shared_ptr<LFOverlay> m_overlay;
     std::function<void()> m_onDismiss;
     std::shared_ptr<LFButton> m_saveButton;

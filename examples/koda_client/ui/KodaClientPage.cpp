@@ -6,6 +6,7 @@
 #include "ClipboardPlugin.h"
 #include "KodaUI.h"
 #include "event/LFEventDispatcher.h"
+#include "view/base/LFNavigator.h"
 #include "text/LFTextLayout.h"
 
 #include <algorithm>
@@ -1484,6 +1485,14 @@ void KodaClientPage::showSessionRename() {
 
 void KodaClientPage::showSettings() {
     LFEventDispatcher::getInstance().clearFocus();
+    if (m_mobile) {
+        if (auto page = m_page.lock()) {
+            AgentSettingsPanel::pushMobileOverview(
+                    page->getNavigator(),
+                    m_store);
+        }
+        return;
+    }
     if (!m_settingsPanel) {
         m_settingsPanel = AgentSettingsPanel::create(
                 m_store,
@@ -1501,6 +1510,14 @@ void KodaClientPage::showSettings() {
 
 void KodaClientPage::showPromptProfiles() {
     LFEventDispatcher::getInstance().clearFocus();
+    if (m_mobile) {
+        if (auto page = m_page.lock()) {
+            AgentPromptProfilesPanel::pushMobileList(
+                    page->getNavigator(),
+                    m_store);
+        }
+        return;
+    }
     if (!m_promptProfilesPanel) {
         m_promptProfilesPanel = AgentPromptProfilesPanel::create(
                 m_store,

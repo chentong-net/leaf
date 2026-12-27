@@ -19,9 +19,23 @@ public:
             bool mobile,
             std::function<void()> onDismiss = nullptr);
 
+    static void pushMobileList(
+            const std::shared_ptr<LFNavigator>& navigator,
+            std::shared_ptr<KodaClientStore> store);
+    static void pushMobileProfile(
+            const std::shared_ptr<LFNavigator>& navigator,
+            std::shared_ptr<KodaClientStore> store,
+            const std::string& profileID,
+            bool readOnly);
+    static void pushMobileCreate(
+            const std::shared_ptr<LFNavigator>& navigator,
+            std::shared_ptr<KodaClientStore> store);
+
     void show();
 
 private:
+    class RoutePage;
+
     enum class Mode {
         List,
         Edit,
@@ -42,9 +56,13 @@ private:
             std::function<void()> onDismiss);
 
     void reload();
+    void pageAppeared();
     void openProfile(const std::string& profileID, bool readOnly);
     void beginCreate();
     void rebuild();
+    bool isActive() const;
+    void dismissOrPop();
+    void mountPageRoot(const std::shared_ptr<LFLinear>& root);
     void save();
     void removeProfile(const std::string& profileID);
     void updateFeedback(const std::string& message, bool error);
@@ -53,6 +71,12 @@ private:
 
     std::shared_ptr<KodaClientStore> m_store;
     bool m_mobile = false;
+    bool m_pageMode = false;
+    bool m_pageInitialized = false;
+    bool m_pendingReadOnly = false;
+    std::string m_pendingProfileID;
+    std::weak_ptr<LFNavigator> m_navigator;
+    std::weak_ptr<LFPage> m_pageHost;
     std::shared_ptr<LFOverlay> m_overlay;
     std::function<void()> m_onDismiss;
     std::shared_ptr<LFText> m_feedback;

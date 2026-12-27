@@ -6,6 +6,8 @@
 #include "LFCheckbox.h"
 #include "LFEngine.h"
 #include "view/base/LFInput.h"
+#include "view/base/LFNavigator.h"
+#include "view/base/LFPage.h"
 #include "view/base/LFTextArea.h"
 #include "view/layout/LFGrid.h"
 #include "view/layout/LFLinear.h"
@@ -23,6 +25,22 @@ namespace koda_client {
 
 using namespace settings_ui;
 using namespace ui;
+
+class AgentSettingsPanel::RoutePage final : public LFPage {
+public:
+    explicit RoutePage(std::shared_ptr<AgentSettingsPanel> controller)
+            : m_controller(std::move(controller)) {
+        initPageStyle();
+        setBackgroundColor(theme::kBackground);
+    }
+
+    void onAppear() override {
+        if (m_controller) m_controller->pageAppeared();
+    }
+
+private:
+    std::shared_ptr<AgentSettingsPanel> m_controller;
+};
 
 std::shared_ptr<AgentSettingsPanel> AgentSettingsPanel::create(
         std::shared_ptr<KodaClientStore> store,
@@ -44,7 +62,43 @@ AgentSettingsPanel::AgentSettingsPanel(
     , m_onDismiss(std::move(onDismiss)) {
 }
 
+void AgentSettingsPanel::pushMobileOverview(
+        const std::shared_ptr<LFNavigator>& navigator,
+        std::shared_ptr<KodaClientStore> store) {
+    if (!navigator || !store) return;
+    auto controller = create(std::move(store), true);
+    controller->m_pageMode = true;
+    controller->m_mobilePage = MobilePage::Overview;
+    controller->m_loading = true;
+    controller->m_navigator = navigator;
+    auto page = std::make_shared<RoutePage>(controller);
+    controller->m_pageHost = page;
+    controller->rebuild();
+    navigator->push(page, true);
+}
+
+void AgentSettingsPanel::pushMobileModelEditor(
+        const std::shared_ptr<LFNavigator>& navigator,
+        std::shared_ptr<KodaClientStore> store,
+        const std::string& configID,
+        bool createNew) {
+    if (!navigator || !store) return;
+    auto controller = create(std::move(store), true);
+    controller->m_pageMode = true;
+    controller->m_mobilePage = MobilePage::ModelEdit;
+    controller->m_pendingCreate = createNew;
+    controller->m_pendingConfigID = configID;
+    controller->m_selectedID = createNew ? std::string() : configID;
+    controller->m_loading = true;
+    controller->m_navigator = navigator;
+    auto page = std::make_shared<RoutePage>(controller);
+    controller->m_pageHost = page;
+    controller->rebuild();
+    navigator->push(page, true);
+}
+
 void AgentSettingsPanel::show() {
+    m_pageMode = false;
     if (!m_overlay) {
         m_overlay = LFOverlay::create();
         m_overlay->setModal(true);
@@ -66,19 +120,66 @@ void AgentSettingsPanel::show() {
     reload();
 }
 
+void AgentSettingsPanel::pageAppeared() {
+    if (!m_pageMode) return;
+    if (m_mobilePage == MobilePage::Overview) {
+        reload();
+        return;
+    }
+    if (m_pageInitialized) return;
+    m_pageInitialized = true;
+    if (m_pendingCreate) {
+        beginCreate();
+    } else {
+        selectModelConfig(m_pendingConfigID);
+    }
+}
+
+bool AgentSettingsPanel::isActive() const {
+    if (m_pageMode) return !m_pageHost.expired();
+    return m_overlay && m_overlay->isShowing();
+}
+
+void AgentSettingsPanel::dismissOrPop() {
+    if (m_pageMode) {
+        auto page = m_pageHost.lock();
+        auto navigator = m_navigator.lock();
+        if (page && navigator && navigator->getCurrentPage() == page) {
+            navigator->pop(true);
+        }
+        return;
+    }
+    if (m_overlay) m_overlay->dismiss();
+}
+
+void AgentSettingsPanel::mountPageRoot(
+        const std::shared_ptr<LFLinear>& root) {
+    auto page = m_pageHost.lock();
+    if (!page || !root) return;
+    const auto children = page->getChildren();
+    for (const LFNode::Ptr& child : children) {
+        page->removeChild(child);
+    }
+    page->addChild(root);
+}
+
 void AgentSettingsPanel::reload() {
     std::weak_ptr<AgentSettingsPanel> weak = weak_from_this();
     m_store->refreshModelConfigs(
             [weak](bool ok, const std::string& message) mutable {
                 auto self = weak.lock();
-                if (!self || !self->m_overlay ||
-                    !self->m_overlay->isShowing()) {
+                if (!self || !self->isActive()) {
                     return;
                 }
                 self->m_loading = false;
                 if (!ok) {
                     self->m_feedbackText = message;
                     self->m_feedbackError = true;
+                    self->rebuild();
+                    return;
+                }
+                if (self->m_pageMode && self->m_mobile &&
+                    self->m_mobilePage == MobilePage::Overview) {
                     self->rebuild();
                     return;
                 }
@@ -118,8 +219,7 @@ void AgentSettingsPanel::selectModelConfig(
                    const ModelConfigDetail& config,
                    const std::string& message) mutable {
                 auto self = weak.lock();
-                if (!self || !self->m_overlay ||
-                    !self->m_overlay->isShowing()) {
+                if (!self || !self->isActive()) {
                     return;
                 }
                 self->m_loading = false;
@@ -375,7 +475,7 @@ void AgentSettingsPanel::addWorkspace(
 }
 
 void AgentSettingsPanel::rebuildMobileOverview() {
-    if (!m_overlay) return;
+    if (!isActive()) return;
     const float windowWidth =
             LFEngine::getInstance().getWindowWidth();
     const float windowHeight =
@@ -395,7 +495,6 @@ void AgentSettingsPanel::rebuildMobileOverview() {
     header->setBackgroundColor(theme::kPanel);
     panel->addChild(header);
 
-    std::weak_ptr<LFOverlay> weakOverlay = m_overlay;
     auto back = makeIconButton(
             "icon_arrow_back.png",
             36.0f,
@@ -404,8 +503,8 @@ void AgentSettingsPanel::rebuildMobileOverview() {
             theme::kBorder,
             theme::kBorder,
             9.0f);
-    back->setOnClick([weakOverlay](LFButton*) {
-        if (auto overlay = weakOverlay.lock()) overlay->dismiss();
+    back->setOnClick([weak = weak_from_this()](LFButton*) {
+        if (auto self = weak.lock()) self->dismissOrPop();
     });
     header->addChild(back);
 
@@ -417,19 +516,24 @@ void AgentSettingsPanel::rebuildMobileOverview() {
     title->setFlexGrow(1.0f);
     header->addChild(title);
 
-    m_saveButton = makeSettingsButton(
-            m_saving ? "保存中…" : "保存配置",
+    auto create = makeSettingsButton(
+            "新建模型配置",
             36.0f,
             theme::kAccentSoft,
             theme::kText);
-    m_saveButton->setBorder(0.0f, theme::kBorder);
-    m_saveButton->setBorderRadius(10.0f);
-    m_saveButton->setFontSize(12.5f);
-    m_saveButton->setEnabled(!m_loading && !m_saving);
-    m_saveButton->setOnClick([weak = weak_from_this()](LFButton*) {
-        if (auto self = weak.lock()) self->save();
+    create->setBorder(0.0f, theme::kBorder);
+    create->setBorderRadius(10.0f);
+    create->setFontSize(12.0f);
+    create->setOnClick([weak = weak_from_this()](LFButton*) {
+        auto self = weak.lock();
+        if (!self) return;
+        pushMobileModelEditor(
+                self->m_navigator.lock(),
+                self->m_store,
+                {},
+                true);
     });
-    header->addChild(m_saveButton);
+    header->addChild(create);
 
     auto headerDivider = LFBox::create();
     headerDivider->matchParentWidth();
@@ -437,12 +541,10 @@ void AgentSettingsPanel::rebuildMobileOverview() {
     headerDivider->setBackgroundColor(theme::kBorder);
     panel->addChild(headerDivider);
 
-    m_feedback = makeText(
+    m_feedback = makeBlockText(
             m_feedbackText,
             11.5f,
             m_feedbackError ? theme::kDanger : theme::kSuccess);
-    m_feedback->matchParentWidth();
-    m_feedback->wrapContentHeight();
     m_feedback->setPadding(LFLayoutEdge::Horizontal, 16.0f);
     m_feedback->setPadding(LFLayoutEdge::Vertical, 8.0f);
     m_feedback->setBackgroundColor(theme::kPanel);
@@ -488,33 +590,6 @@ void AgentSettingsPanel::rebuildMobileOverview() {
     };
 
     auto modelCard = makeCard("模型配置");
-    auto modelHeader = LFLinear::createHorizontal();
-    modelHeader->matchParentWidth();
-    modelHeader->wrapContentHeight();
-    modelHeader->setGravity(LFAlignment::Start, LFAlignment::Center);
-    auto modelTitle = modelHeader->getChildren();
-    if (!modelTitle.empty()) {
-        modelHeader->removeChild(modelTitle.front());
-    }
-    auto modelLabel = makeText(
-            "模型配置",
-            15.0f,
-            theme::kText,
-            LFFontWeight::SemiBold);
-    modelLabel->setFlexGrow(1.0f);
-    modelHeader->addChild(modelLabel);
-    auto create = makeSettingsButton("新建模型配置", 32.0f, theme::kHover, theme::kText);
-    create->setBorder(0.0f, theme::kBorder);
-    create->setFontSize(11.5f);
-    create->setOnClick([weak = weak_from_this()](LFButton*) {
-        if (auto self = weak.lock()) self->beginCreate();
-    });
-    modelHeader->addChild(create);
-    // Replace the plain heading with the action row.
-    auto children = modelCard->getChildren();
-    if (!children.empty()) modelCard->removeChild(children.front());
-    modelCard->addChild(modelHeader);
-
     if (m_loading && m_store->modelConfigs().empty()) {
         modelCard->addChild(makeBlockText(
                 "正在读取模型配置…",
@@ -533,8 +608,9 @@ void AgentSettingsPanel::rebuildMobileOverview() {
                     m_store->modelConfigs()[index];
             auto row = LFLinear::createHorizontal();
             row->matchParentWidth();
-            row->wrapContentHeight();
-            row->setPadding(LFLayoutEdge::All, 12.0f);
+            row->setHeight(50.0f);
+            row->setPadding(LFLayoutEdge::Horizontal, 12.0f);
+            row->setGravity(LFAlignment::Start, LFAlignment::Center);
             row->setSpacing(8.0f);
             row->setBackgroundColor(theme::kHover);
             row->setBorderRadius(10.0f);
@@ -542,25 +618,29 @@ void AgentSettingsPanel::rebuildMobileOverview() {
                     [weak = weak_from_this(), id = config.id](
                             const LFPoint&) {
                         auto self = weak.lock();
-                        if (!self) return;
-                        self->m_mobilePage = MobilePage::ModelEdit;
-                        self->selectModelConfig(id);
+                        if (self) {
+                            pushMobileModelEditor(
+                                    self->m_navigator.lock(),
+                                    self->m_store,
+                                    id,
+                                    false);
+                        }
                     });
-            auto copy = LFLinear::createVertical();
+
+            auto copy = LFLinear::createHorizontal();
             copy->setFlexGrow(1.0f);
             copy->setFlexShrink(1.0f);
             copy->wrapContentHeight();
-            copy->setSpacing(3.0f);
-            auto nameRow = LFLinear::createHorizontal();
-            nameRow->wrapContentWidth();
-            nameRow->wrapContentHeight();
-            nameRow->setGravity(LFAlignment::Start, LFAlignment::Center);
-            nameRow->setSpacing(7.0f);
-            nameRow->addChild(makeText(
+            copy->setGravity(LFAlignment::Start, LFAlignment::Center);
+            copy->setSpacing(7.0f);
+            auto name = makeText(
                     config.name.empty() ? config.model : config.name,
                     14.0f,
                     theme::kText,
-                    LFFontWeight::SemiBold));
+                    LFFontWeight::SemiBold);
+            name->setFlexShrink(1.0f);
+            name->setMaxLines(1);
+            copy->addChild(name);
             if (index == 0) {
                 auto badge = makeText(
                         "默认",
@@ -571,13 +651,8 @@ void AgentSettingsPanel::rebuildMobileOverview() {
                 badge->setBorderRadius(9.0f);
                 badge->setPadding(LFLayoutEdge::Horizontal, 7.0f);
                 badge->setPadding(LFLayoutEdge::Vertical, 3.0f);
-                nameRow->addChild(badge);
+                copy->addChild(badge);
             }
-            copy->addChild(nameRow);
-            copy->addChild(makeBlockText(
-                    config.model,
-                    11.5f,
-                    theme::kTextDim));
             row->addChild(copy);
             row->addChild(makeText(
                     "编辑",
@@ -590,45 +665,7 @@ void AgentSettingsPanel::rebuildMobileOverview() {
     }
     content->addChild(modelCard);
 
-    auto providerName = [](const std::string& provider) {
-        if (provider.empty()) return std::string("不启用");
-        if (provider == "deepseek") return std::string("DeepSeek");
-        if (provider == "glm") return std::string("GLM");
-        if (provider == "tavily") return std::string("Tavily");
-        return provider;
-    };
-    auto webCard = makeCard("网页读取与联网");
-    auto addValueRow = [&webCard](
-                               const std::string& label,
-                               const std::string& value) {
-        auto row = LFLinear::createHorizontal();
-        row->matchParentWidth();
-        row->wrapContentHeight();
-        row->setSpacing(8.0f);
-        auto left = makeText(
-                label,
-                12.0f,
-                theme::kTextDim,
-                LFFontWeight::Medium);
-        left->setFlexGrow(1.0f);
-        row->addChild(left);
-        row->addChild(makeText(
-                value,
-                12.0f,
-                theme::kText,
-                LFFontWeight::Medium));
-        webCard->addChild(row);
-    };
-    addValueRow("网页搜索", providerName(m_form.webSearchProvider));
-    addValueRow("网页读取", providerName(m_form.webFetchProvider));
-    addValueRow("联网超时", m_form.webTimeoutMs + " ms");
-    webCard->addChild(makeBlockText(
-            "服务与对应密钥都配置后，Agent 才会获得相应工具。",
-            11.5f,
-            theme::kTextFaint));
-    content->addChild(webCard);
-
-    auto imageCard = makeCard("图片输入");
+    auto imageCard = makeCard("图片输入平台");
     std::vector<std::pair<std::string, std::string>> platformOptions;
     std::vector<std::string> platformIDs;
     for (const ImagePlatformInfo& platform : m_store->imagePlatforms()) {
@@ -690,18 +727,12 @@ void AgentSettingsPanel::rebuildMobileOverview() {
     serverCard->addChild(serverRow);
     content->addChild(serverCard);
 
-    panel->setOnKeyDown(
-            [weakOverlay](LFKeyEvent& event) {
-                if (event.keyCode != LFKeyCode::Escape) return;
-                if (auto overlay = weakOverlay.lock()) overlay->dismiss();
-                event.stopPropagation();
-            });
-    m_overlay->show(panel, LFBoxAlign::Center);
+    mountPageRoot(panel);
     scroll->scrollTo(0.0f, false);
 }
 
 void AgentSettingsPanel::rebuild() {
-    if (!m_overlay) return;
+    if (!isActive()) return;
     if (m_mobile && m_mobilePage == MobilePage::Overview) {
         rebuildMobileOverview();
         return;
@@ -733,11 +764,7 @@ void AgentSettingsPanel::rebuild() {
         backToOverview->setOnClick(
                 [weak = weak_from_this()](LFButton*) {
                     auto self = weak.lock();
-                    if (!self) return;
-                    self->m_mobilePage = MobilePage::Overview;
-                    self->m_feedbackText.clear();
-                    self->m_feedbackError = false;
-                    self->rebuild();
+                    if (self) self->dismissOrPop();
                 });
         addDialogHeader(
                 panel,
@@ -745,7 +772,11 @@ void AgentSettingsPanel::rebuild() {
                 {},
                 m_overlay,
                 {backToOverview},
-                true);
+                true,
+                [weak = weak_from_this()]() {
+                    auto self = weak.lock();
+                    if (self) self->dismissOrPop();
+                });
     } else {
         addDialogHeader(
                 panel,
@@ -1297,61 +1328,56 @@ void AgentSettingsPanel::rebuild() {
                 10.5f,
                 theme::kTextFaint));
 
-        addDivider(content);
-        auto imageSection = addSection(
-                content,
-                "图片输入",
-                "平台列表由 Koda Server 提供");
-        std::vector<std::pair<std::string, std::string>>
-                platformOptions;
-        std::vector<std::string> platformIDs;
-        for (const ImagePlatformInfo& platform :
-             m_store->imagePlatforms()) {
-            platformOptions.emplace_back(
-                    platform.platform,
-                    platform.displayName);
-            platformIDs.push_back(platform.platform);
-        }
-        if (platformOptions.empty()) {
-            platformOptions.emplace_back("base64", "Base64");
-            platformIDs.push_back("base64");
-        }
-        std::string selectedPlatform =
-                m_store->imagePlatformPreference();
-        if (std::find(
-                    platformIDs.begin(),
-                    platformIDs.end(),
-                    selectedPlatform) == platformIDs.end()) {
-            selectedPlatform = platformIDs.front();
-        }
-        auto platformChoices = makeChoiceRow(
-                platformOptions,
-                selectedPlatform,
-                [weak = weak_from_this()](const std::string& value) {
-                    auto self = weak.lock();
-                    if (!self) return;
-                    self->m_store->setImagePlatformPreference(value);
-                });
-        imageSection->addChild(makeField(
-                "图片发送方式",
-                platformChoices,
-                "该选择只保存在当前客户端；不存在的平台会由服务端回退。"));
+        if (!m_mobile) {
+            addDivider(content);
+            auto imageSection = addSection(
+                    content,
+                    "图片输入",
+                    "平台列表由 Koda Server 提供");
+            std::vector<std::pair<std::string, std::string>>
+                    platformOptions;
+            std::vector<std::string> platformIDs;
+            for (const ImagePlatformInfo& platform :
+                 m_store->imagePlatforms()) {
+                platformOptions.emplace_back(
+                        platform.platform,
+                        platform.displayName);
+                platformIDs.push_back(platform.platform);
+            }
+            if (platformOptions.empty()) {
+                platformOptions.emplace_back("base64", "Base64");
+                platformIDs.push_back("base64");
+            }
+            std::string selectedPlatform =
+                    m_store->imagePlatformPreference();
+            if (std::find(
+                        platformIDs.begin(),
+                        platformIDs.end(),
+                        selectedPlatform) == platformIDs.end()) {
+                selectedPlatform = platformIDs.front();
+            }
+            auto platformChoices = makeChoiceRow(
+                    platformOptions,
+                    selectedPlatform,
+                    [weak = weak_from_this()](const std::string& value) {
+                        auto self = weak.lock();
+                        if (!self) return;
+                        self->m_store->setImagePlatformPreference(value);
+                    });
+            imageSection->addChild(makeField(
+                    "图片发送方式",
+                    platformChoices,
+                    "该选择只保存在当前客户端；不存在的平台会由服务端回退。"));
 
-        addDivider(content);
-        auto serverSection = addSection(
-                content,
-                "Koda Server 与工作区",
-                m_mobile ? "移动端" : "本机服务");
-        serverSection->addChild(makeBlockText(
-                "当前服务：" + m_store->baseUrl(),
-                11.5f,
-                theme::kTextDim));
-        if (m_mobile) {
+            addDivider(content);
+            auto serverSection = addSection(
+                    content,
+                    "Koda Server 与工作区",
+                    "本机服务");
             serverSection->addChild(makeBlockText(
-                    "移动端工作区固定为应用内部项目目录，不支持手动添加。",
+                    "当前服务：" + m_store->baseUrl(),
                     11.5f,
-                    theme::kTextFaint));
-        } else {
+                    theme::kTextDim));
             auto row = LFLinear::createHorizontal();
             row->matchParentWidth();
             row->wrapContentHeight();
@@ -1383,8 +1409,14 @@ void AgentSettingsPanel::rebuild() {
         }
     }
 
-    if (m_mobile) {
-        addActionBar(panel, {m_saveButton});
+    if (m_mobile && !m_loading) {
+        auto actions = LFLinear::createHorizontal();
+        actions->matchParentWidth();
+        actions->wrapContentHeight();
+        actions->setGravity(LFAlignment::End, LFAlignment::Center);
+        actions->setPadding(LFLayoutEdge::Top, 12.0f);
+        actions->addChild(m_saveButton);
+        content->addChild(actions);
     }
 
     panel->setOnKeyDown(
@@ -1394,7 +1426,11 @@ void AgentSettingsPanel::rebuild() {
                 if (auto overlay = weakOverlay.lock()) overlay->dismiss();
                 event.stopPropagation();
             });
-    m_overlay->show(panel, LFBoxAlign::Center);
+    if (m_pageMode) {
+        mountPageRoot(panel);
+    } else {
+        m_overlay->show(panel, LFBoxAlign::Center);
+    }
     if (!m_mobile) {
         std::weak_ptr<LFLinear> weakPanel = panel;
         LFEngine::getInstance().addFrameTask([weakPanel]() {
