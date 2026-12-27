@@ -103,9 +103,8 @@ constexpr float kBookshelfGridPadding = 15.0f;
 
 } // namespace
 
-std::shared_ptr<BookshelfPage> BookshelfPage::create(std::weak_ptr<LFNavigator> nav) {
+std::shared_ptr<BookshelfPage> BookshelfPage::create() {
     auto page = std::make_shared<BookshelfPage>();
-    page->m_navigator = nav;
     page->setBackgroundColor(0xFFF0F0F0);
     page->initUI();
     page->setupStorage();
@@ -337,7 +336,7 @@ void BookshelfPage::openBook(const BookRecord& book) {
 
                 BookRepository::getInstance().touchBook(book.id, nowSeconds());
                 auto readerPage = ReaderPage::create(book.id, book.title, loadResult.content);
-                if (auto nav = self->m_navigator.lock()) {
+                if (auto nav = self->getNavigator()) {
                     nav->push(readerPage);
                     self->setStatusText("已打开：" + book.title, 0xFF52C41A);
                 } else {

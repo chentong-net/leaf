@@ -13,7 +13,7 @@
 
 class BookshelfPage : public LFPage {
 public:
-    static std::shared_ptr<BookshelfPage> create(std::weak_ptr<LFNavigator> nav);
+    static std::shared_ptr<BookshelfPage> create();
 
 protected:
     void onBeforeCalculateLayout(float ownerWidth, float ownerHeight) override;
@@ -36,8 +36,6 @@ private:
     std::string m_booksDirectory;
     bool m_importing = false;
     bool m_openingBook = false;
-
-    std::weak_ptr<LFNavigator> m_navigator;
 };
 
 #endif // BOOKSHELFPAGE_H

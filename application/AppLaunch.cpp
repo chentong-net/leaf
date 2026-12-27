@@ -38,6 +38,9 @@ namespace {
 LFPage::Ptr wrapExampleRoot(
         const LFNode::Ptr& root,
         uint32_t background) {
+    if (auto page = std::dynamic_pointer_cast<LFPage>(root)) {
+        return page;
+    }
     auto page = LFPage::create();
     page->setBackgroundColor(background);
     if (root) page->addChild(root);

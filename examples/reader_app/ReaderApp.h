@@ -13,14 +13,9 @@ public:
 
     /**
      * 启动应用，构建 UI 树
-     * @return 返回根节点 (Navigator)
+     * @return 返回书架页面
      */
     LFNode::Ptr start();
-
-    std::shared_ptr<LFNavigator> getNavigator() const { return m_navigator; }
-
-private:
-    std::shared_ptr<LFNavigator> m_navigator;
 };
 
 #endif // APP_H
