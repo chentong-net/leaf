@@ -2,6 +2,7 @@
 
 #include "AgentTheme.h"
 #include "KodaUi.h"
+#include "event/LFEventDispatcher.h"
 #include "text/LFTextLayout.h"
 #include "view/base/LFImage.h"
 #include "view/base/LFText.h"
@@ -432,6 +433,7 @@ LFNode::Ptr KodaClientPage::createSessionRow(const Session& session) {
 
 void KodaClientPage::showMobileNavigation() {
     if (!m_mobile) return;
+    LFEventDispatcher::getInstance().clearFocus();
 
     if (!m_mobileNavigationOverlay) {
         m_mobileNavigationOverlay = LFOverlay::create();
