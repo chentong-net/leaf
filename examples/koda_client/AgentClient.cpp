@@ -6,6 +6,7 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -21,6 +22,20 @@ bool hasArgument(int argc, char** argv, const char* expected) {
 } // namespace
 
 namespace agent_client {
+
+namespace {
+
+class AgentClientRootPage final : public LFPage {
+public:
+    explicit AgentClientRootPage(std::shared_ptr<AgentClientPage> controller)
+            : m_controller(std::move(controller)) {
+    }
+
+private:
+    std::shared_ptr<AgentClientPage> m_controller;
+};
+
+} // namespace
 
 AgentClientApp::Ptr AgentClientApp::create(bool mobile) {
     return std::shared_ptr<AgentClientApp>(
@@ -48,11 +63,10 @@ LFNode::Ptr AgentClientApp::start() {
     if (server.requested && !server.started) {
         store->reportStartupError(server.error);
     }
-    m_pageController = AgentClientPage::create(store, m_mobile);
-
-    auto page = LFPage::create();
+    auto controller = AgentClientPage::create(store, m_mobile);
+    auto page = std::make_shared<AgentClientRootPage>(controller);
     page->setBackgroundColor(0xFFFFFFFF);
-    m_pageController->mount(page);
+    controller->mount(page);
 
     if (!server.requested || server.started) store->connect();
     return page;

@@ -636,7 +636,9 @@ void AgentClientPage::build() {
     m_statusHost->wrapContentHeight();
     m_mainColumn->addChild(m_statusHost);
 
-    m_page->addChild(m_rootRow);
+    if (auto page = m_page.lock()) {
+        page->addChild(m_rootRow);
+    }
 }
 
 void AgentClientPage::handleStoreChanged(ChangeFlags changes) {

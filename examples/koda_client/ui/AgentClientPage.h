@@ -93,7 +93,7 @@ private:
 
     std::shared_ptr<AgentClientStore> m_store;
     bool m_mobile = false;
-    LFPage::Ptr m_page;
+    std::weak_ptr<LFPage> m_page;
     std::shared_ptr<LFLinear> m_rootRow;
     std::shared_ptr<LFLinear> m_sidebarHost;
     std::shared_ptr<LFLinear> m_mainColumn;

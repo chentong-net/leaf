@@ -19,7 +19,6 @@ private:
     explicit AgentClientApp(bool mobile);
 
     bool m_mobile = false;
-    std::shared_ptr<class AgentClientPage> m_pageController;
 };
 
 } // namespace agent_client
