@@ -44,3 +44,7 @@ void LFPage::initPageStyle() {
         // LF_LOGD("LFPage: Touch intercepted by background.");
     });
 }
+
+void LFPage::applyTransitionOffset(float offsetX) {
+    setTranslate(offsetX, 0);
+}

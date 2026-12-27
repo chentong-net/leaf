@@ -66,6 +66,12 @@ public:
      */
     virtual void onDisappear() {}
 
+    /**
+     * 应用导航转场的水平位移。
+     * 默认移动整个页面；覆盖式页面可以只移动内容层。
+     */
+    virtual void applyTransitionOffset(float offsetX);
+
     // ==========================================
     // 导航控制 (Navigation Control)
     // ==========================================

@@ -66,7 +66,7 @@ void LFNavigator::push(
             oldPage->onDisappear();
         }
         page->setVisible(true);
-        page->setTranslate(0, 0);
+        page->applyTransitionOffset(0);
         page->onAppear();
     }
 }
@@ -90,7 +90,7 @@ void LFNavigator::pop(bool animated) {
         exitPage->onDisappear();
         // The previous page may have been hidden by an earlier animated push.
         enterPage->setVisible(true);
-        enterPage->setTranslate(0, 0);
+        enterPage->applyTransitionOffset(0);
         enterPage->onAppear();
     }
 }
@@ -110,7 +110,7 @@ void LFNavigator::replace(LFPage::Ptr page) {
     LFBox::addChild(page, LFBoxAlign::MatchParent);
     m_stack.push_back({page, LFNavigationTransition{}});
     page->setVisible(true);
-    page->setTranslate(0, 0);
+    page->applyTransitionOffset(0);
     page->onEnter();
     page->onAppear();
 }
@@ -132,8 +132,8 @@ void LFNavigator::animatePush(
                     ? -1.0f
                     : 1.0f;
 
-    enterPage->setTranslate(direction * width, 0);
-    exitPage->setTranslate(0, 0);
+    enterPage->applyTransitionOffset(direction * width);
+    exitPage->applyTransitionOffset(0);
 
     auto anim = LFValueAnimator<float>::of(0.0f, 1.0f);
     anim->setDuration(0.35f);
@@ -148,14 +148,12 @@ void LFNavigator::animatePush(
             [weakExit, weakEnter, width, direction, transition](
                     const float& progress) {
                 if (auto enter = weakEnter.lock()) {
-                    enter->setTranslate(
-                            direction * width * (1.0f - progress),
-                            0);
+                    enter->applyTransitionOffset(
+                            direction * width * (1.0f - progress));
                 }
                 if (auto exit = weakExit.lock()) {
-                    exit->setTranslate(
-                            -width * transition.previousParallax * progress,
-                            0);
+                    exit->applyTransitionOffset(
+                            -width * transition.previousParallax * progress);
                 }
             });
 
@@ -164,14 +162,14 @@ void LFNavigator::animatePush(
             self->m_isTransitioning = false;
 
             if (auto exit = weakExit.lock()) {
-                exit->setTranslate(0, 0);
+                exit->applyTransitionOffset(0);
                 if (!transition.keepPreviousVisible) {
                     exit->setVisible(false);
                     exit->onDisappear();
                 }
             }
             if (auto enter = weakEnter.lock()) {
-                enter->setTranslate(0, 0);
+                enter->applyTransitionOffset(0);
                 enter->onAppear();
             }
         }
@@ -196,9 +194,9 @@ void LFNavigator::animatePop(
     const float enterStartX =
             -width * transition.previousParallax;
 
-    exitPage->setTranslate(0, 0);
+    exitPage->applyTransitionOffset(0);
     enterPage->setVisible(true);
-    enterPage->setTranslate(enterStartX, 0);
+    enterPage->applyTransitionOffset(enterStartX);
 
     auto anim = LFValueAnimator<float>::of(0.0f, 1.0f);
     anim->setDuration(0.35f);
@@ -213,14 +211,12 @@ void LFNavigator::animatePop(
             [weakExit, weakEnter, width, direction, enterStartX](
                     const float& progress) {
                 if (auto exit = weakExit.lock()) {
-                    exit->setTranslate(
-                            direction * width * progress,
-                            0);
+                    exit->applyTransitionOffset(
+                            direction * width * progress);
                 }
                 if (auto enter = weakEnter.lock()) {
-                    enter->setTranslate(
-                            enterStartX * (1.0f - progress),
-                            0);
+                    enter->applyTransitionOffset(
+                            enterStartX * (1.0f - progress));
                 }
             });
 
@@ -233,7 +229,7 @@ void LFNavigator::animatePop(
                 exit->onDisappear();
             }
             if (auto enter = weakEnter.lock()) {
-                enter->setTranslate(0, 0);
+                enter->applyTransitionOffset(0);
                 enter->setVisible(true);
                 enter->onAppear();
             }
