@@ -9,6 +9,17 @@
 #include "view/base/LFPage.h"
 #include <vector>
 
+enum class LFNavigationDirection {
+    Right,
+    Left
+};
+
+struct LFNavigationTransition {
+    LFNavigationDirection direction = LFNavigationDirection::Right;
+    bool keepPreviousVisible = false;
+    float previousParallax = 0.3f;
+};
+
 /**
  * 导航控制器 (Navigation Controller)
  *
@@ -36,6 +47,10 @@ public:
      * @param animated 是否播放从右侧滑入的动画 (默认 true)
      */
     void push(LFPage::Ptr page, bool animated = true);
+    void push(
+            LFPage::Ptr page,
+            const LFNavigationTransition& transition,
+            bool animated = true);
 
     /**
      * 退出当前页面 (Pop)
@@ -61,20 +76,31 @@ public:
     void replace(LFPage::Ptr page);
 
 private:
+    struct Entry {
+        LFPage::Ptr page;
+        LFNavigationTransition transition;
+    };
+
     void initStyle();
 
     // 页面堆栈，back() 为栈顶
-    std::vector<LFPage::Ptr> m_stack;
+    std::vector<Entry> m_stack;
 
     // 动画状态锁，防止转场过程中重复操作
     bool m_isTransitioning = false;
 
     // --- 动画实现 ---
     // Push: enterPage 从右侧进入，exitPage(当前页) 视差左移
-    void animatePush(LFPage::Ptr exitPage, LFPage::Ptr enterPage);
+    void animatePush(
+            LFPage::Ptr exitPage,
+            LFPage::Ptr enterPage,
+            const LFNavigationTransition& transition);
 
     // Pop: exitPage 向右滑出，enterPage(下层页) 从视差位置复位
-    void animatePop(LFPage::Ptr exitPage, LFPage::Ptr enterPage);
+    void animatePop(
+            LFPage::Ptr exitPage,
+            LFPage::Ptr enterPage,
+            const LFNavigationTransition& transition);
 };
 
 #endif // LEAF_LFNAVIGATOR_H

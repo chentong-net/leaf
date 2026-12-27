@@ -28,33 +28,40 @@ void LFNavigator::initStyle() {
 
 LFPage::Ptr LFNavigator::getCurrentPage() const {
     if (m_stack.empty()) return nullptr;
-    return m_stack.back();
+    return m_stack.back().page;
 }
 
 void LFNavigator::push(LFPage::Ptr page, bool animated) {
+    push(page, LFNavigationTransition{}, animated);
+}
+
+void LFNavigator::push(
+        LFPage::Ptr page,
+        const LFNavigationTransition& transition,
+        bool animated) {
     if (!page) return;
     if (m_isTransitioning) return;
-    if (!m_stack.empty() && m_stack.back() == page) return;
+    if (!m_stack.empty() && m_stack.back().page == page) return;
 
     page->setNavigator(std::static_pointer_cast<LFNavigator>(shared_from_this()));
 
     LFPage::Ptr oldPage = nullptr;
     if (!m_stack.empty()) {
-        oldPage = m_stack.back();
+        oldPage = m_stack.back().page;
     }
 
     // 利用 LFBox 的绝对定位堆叠特性
     // MatchParent 会自动设置 Left/Top/Right/Bottom = 0
     LFBox::addChild(page, LFBoxAlign::MatchParent);
 
-    m_stack.push_back(page);
+    m_stack.push_back({page, transition});
     page->onEnter();
 
     if (animated && oldPage) {
         page->setVisible(true);
-        animatePush(oldPage, page);
+        animatePush(oldPage, page, transition);
     } else {
-        if (oldPage) {
+        if (oldPage && !transition.keepPreviousVisible) {
             oldPage->setVisible(false);
             oldPage->onDisappear();
         }
@@ -68,15 +75,16 @@ void LFNavigator::pop(bool animated) {
     if (m_isTransitioning) return;
     if (m_stack.size() <= 1) return;
 
-    auto exitPage = m_stack.back();
-    auto enterPage = m_stack[m_stack.size() - 2];
+    const Entry exitEntry = m_stack.back();
+    auto exitPage = exitEntry.page;
+    auto enterPage = m_stack[m_stack.size() - 2].page;
 
     m_stack.pop_back();
 
     exitPage->onExit();
 
     if (animated) {
-        animatePop(exitPage, enterPage);
+        animatePop(exitPage, enterPage, exitEntry.transition);
     } else {
         removeChild(exitPage);
         exitPage->onDisappear();
@@ -91,7 +99,7 @@ void LFNavigator::replace(LFPage::Ptr page) {
     if (!page || m_isTransitioning) return;
 
     if (!m_stack.empty()) {
-        auto oldPage = m_stack.back();
+        auto oldPage = m_stack.back().page;
         oldPage->onDisappear();
         oldPage->onExit();
         removeChild(oldPage);
@@ -100,7 +108,7 @@ void LFNavigator::replace(LFPage::Ptr page) {
 
     page->setNavigator(std::static_pointer_cast<LFNavigator>(shared_from_this()));
     LFBox::addChild(page, LFBoxAlign::MatchParent);
-    m_stack.push_back(page);
+    m_stack.push_back({page, LFNavigationTransition{}});
     page->setVisible(true);
     page->setTranslate(0, 0);
     page->onEnter();
@@ -111,55 +119,59 @@ void LFNavigator::replace(LFPage::Ptr page) {
 // 动画实现
 // ==========================================
 
-void LFNavigator::animatePush(LFPage::Ptr exitPage, LFPage::Ptr enterPage) {
+void LFNavigator::animatePush(
+        LFPage::Ptr exitPage,
+        LFPage::Ptr enterPage,
+        const LFNavigationTransition& transition) {
     m_isTransitioning = true;
 
     float width = getLayoutWidth();
-    if (width <= 0) width = 1080.0f; // 防御性默认值
+    if (width <= 0) width = 1080.0f;
+    const float direction =
+            transition.direction == LFNavigationDirection::Left
+                    ? -1.0f
+                    : 1.0f;
 
-    // 1. 初始状态
-    enterPage->setTranslate(width, 0); // 新页面在右侧屏幕外
-    exitPage->setTranslate(0, 0);      // 旧页面在原位
+    enterPage->setTranslate(direction * width, 0);
+    exitPage->setTranslate(0, 0);
 
-    // 2. 创建动画
     auto anim = LFValueAnimator<float>::of(0.0f, 1.0f);
     anim->setDuration(0.35f);
-    // 使用 QuadOut (减速) 缓动
     anim->setEasing(LFEasingType::QuadOut);
 
     std::weak_ptr<LFPage> weakExit = exitPage;
     std::weak_ptr<LFPage> weakEnter = enterPage;
-    std::weak_ptr<LFNavigator> weakSelf = std::static_pointer_cast<LFNavigator>(shared_from_this());
+    std::weak_ptr<LFNavigator> weakSelf =
+            std::static_pointer_cast<LFNavigator>(shared_from_this());
 
-    anim->addUpdateListener([weakExit, weakEnter, width](const float& progress) {
-        // 这里的 progress 已经经过 Easing 处理了 (如果 setEasing 生效)
-        // 但为了保险或自定义视差，也可以用 raw fraction 自己算
+    anim->addUpdateListener(
+            [weakExit, weakEnter, width, direction, transition](
+                    const float& progress) {
+                if (auto enter = weakEnter.lock()) {
+                    enter->setTranslate(
+                            direction * width * (1.0f - progress),
+                            0);
+                }
+                if (auto exit = weakExit.lock()) {
+                    exit->setTranslate(
+                            -width * transition.previousParallax * progress,
+                            0);
+                }
+            });
 
-        if (auto enter = weakEnter.lock()) {
-            // 新页面：从 width -> 0
-            float enterX = width * (1.0f - progress);
-            enter->setTranslate(enterX, 0);
-        }
-
-        if (auto exit = weakExit.lock()) {
-            // 旧页面：视差滚动，稍微左移 (0 -> -30%)
-            float exitX = -(width * 0.3f) * progress;
-            exit->setTranslate(exitX, 0);
-        }
-    });
-
-    // [修正] 使用 setOnEnd 而不是 addCompletionListener
-    anim->setOnEnd([weakSelf, weakExit, weakEnter]() {
+    anim->setOnEnd([weakSelf, weakExit, weakEnter, transition]() {
         if (auto self = weakSelf.lock()) {
             self->m_isTransitioning = false;
 
             if (auto exit = weakExit.lock()) {
-                exit->setTranslate(0, 0); // 归位
-                exit->setVisible(false);  // 隐藏不可见的旧页面以优化性能
-                exit->onDisappear();
+                exit->setTranslate(0, 0);
+                if (!transition.keepPreviousVisible) {
+                    exit->setVisible(false);
+                    exit->onDisappear();
+                }
             }
             if (auto enter = weakEnter.lock()) {
-                enter->setTranslate(0, 0); // 修正可能存在的浮点误差
+                enter->setTranslate(0, 0);
                 enter->onAppear();
             }
         }
@@ -169,55 +181,60 @@ void LFNavigator::animatePush(LFPage::Ptr exitPage, LFPage::Ptr enterPage) {
     LFGlobalAnimationManager::getInstance().addAnimator(anim);
 }
 
-void LFNavigator::animatePop(LFPage::Ptr exitPage, LFPage::Ptr enterPage) {
+void LFNavigator::animatePop(
+        LFPage::Ptr exitPage,
+        LFPage::Ptr enterPage,
+        const LFNavigationTransition& transition) {
     m_isTransitioning = true;
 
     float width = getLayoutWidth();
+    if (width <= 0) width = 1080.0f;
+    const float direction =
+            transition.direction == LFNavigationDirection::Left
+                    ? -1.0f
+                    : 1.0f;
+    const float enterStartX =
+            -width * transition.previousParallax;
 
-    // 1. 初始状态
     exitPage->setTranslate(0, 0);
-
-    // 底层页面必须先设为可见，否则画不出来
     enterPage->setVisible(true);
-    enterPage->setTranslate(-(width * 0.3f), 0); // 从视差位置开始
+    enterPage->setTranslate(enterStartX, 0);
 
-    // 2. 创建动画
     auto anim = LFValueAnimator<float>::of(0.0f, 1.0f);
     anim->setDuration(0.35f);
     anim->setEasing(LFEasingType::QuadOut);
 
     std::weak_ptr<LFPage> weakExit = exitPage;
     std::weak_ptr<LFPage> weakEnter = enterPage;
-    std::weak_ptr<LFNavigator> weakSelf = std::static_pointer_cast<LFNavigator>(shared_from_this());
+    std::weak_ptr<LFNavigator> weakSelf =
+            std::static_pointer_cast<LFNavigator>(shared_from_this());
 
-    anim->addUpdateListener([weakExit, weakEnter, width](const float& progress) {
-        if (auto exit = weakExit.lock()) {
-            // 当前页：向右滑出 (0 -> width)
-            float exitX = width * progress;
-            exit->setTranslate(exitX, 0);
-        }
+    anim->addUpdateListener(
+            [weakExit, weakEnter, width, direction, enterStartX](
+                    const float& progress) {
+                if (auto exit = weakExit.lock()) {
+                    exit->setTranslate(
+                            direction * width * progress,
+                            0);
+                }
+                if (auto enter = weakEnter.lock()) {
+                    enter->setTranslate(
+                            enterStartX * (1.0f - progress),
+                            0);
+                }
+            });
 
-        if (auto enter = weakEnter.lock()) {
-            // 底层页：复位 (-30% -> 0)
-            float startX = -(width * 0.3f);
-            float enterX = startX + (0.0f - startX) * progress;
-            enter->setTranslate(enterX, 0);
-        }
-    });
-
-    // [修正] 使用 setOnEnd
     anim->setOnEnd([weakSelf, weakExit, weakEnter]() {
         if (auto self = weakSelf.lock()) {
             self->m_isTransitioning = false;
 
-            // 物理移除
             if (auto exit = weakExit.lock()) {
                 self->removeChild(exit);
                 exit->onDisappear();
             }
-
             if (auto enter = weakEnter.lock()) {
                 enter->setTranslate(0, 0);
+                enter->setVisible(true);
                 enter->onAppear();
             }
         }
