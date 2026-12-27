@@ -97,8 +97,7 @@ LFNode::Ptr createAppRoot() {
             index->addEntry(
                     "examples.entry.koda",
                     "icon_smart_toy.png",
-                    [weakNavigator]() { openKoda(weakNavigator.lock()); },
-                    true);
+                    [weakNavigator]() { openKoda(weakNavigator.lock()); });
         }
         index->addEntry(
                 "examples.entry.components",

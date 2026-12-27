@@ -63,8 +63,7 @@ IndexPage::Ptr IndexPage::create() {
 void IndexPage::addEntry(
         const std::string& labelKey,
         const std::string& iconPath,
-        Action action,
-        bool featured) {
+        Action action) {
     auto button = LFButton::create();
     button->matchParentWidth();
     button->setHeight(76.0f);
@@ -119,15 +118,6 @@ void IndexPage::addEntry(
 
     auto label = makeText(labelKey, 16.0f, kText, LFFontWeight::SemiBold);
     titleRow->addChild(label);
-    if (featured) {
-        auto dot = LFBox::create();
-        dot->setWidth(7.0f);
-        dot->setHeight(7.0f);
-        dot->setBorderRadius(4.0f);
-        dot->setBackgroundColor(kText);
-        titleRow->addChild(dot);
-    }
-
     row->addChild(makeIcon("icon_chevron_right.png", 18.0f));
 
     m_entriesHost->addChild(button);
@@ -253,12 +243,12 @@ void IndexPage::build() {
     product->setFlexGrow(1.0f);
     footerRow->addChild(product);
 
-    m_footerCount = makeText(
-            "0",
+    m_footerCredits = makeText(
+            "Powered by C++",
             11.5f,
             kTextMuted,
             LFFontWeight::Medium);
-    footerRow->addChild(m_footerCount);
+    footerRow->addChild(m_footerCredits);
 
     std::weak_ptr<LFNode> weakSelf = weak_from_this();
     LFI18n::initialize([weakSelf](bool ready) {
@@ -281,8 +271,7 @@ void IndexPage::refreshTexts() {
     for (EntryView& entry : m_entries) {
         entry.label->setText(LFI18n::get(entry.labelKey));
     }
-    if (m_footerCount) {
-        m_footerCount->setText(
-                std::to_string(m_entries.size()) + " Modules");
+    if (m_footerCredits) {
+        m_footerCredits->setText("Powered by C++");
     }
 }

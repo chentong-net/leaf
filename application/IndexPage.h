@@ -24,8 +24,7 @@ public:
     void addEntry(
             const std::string& labelKey,
             const std::string& iconPath,
-            Action action,
-            bool featured = false);
+            Action action);
     void onAppear() override;
 
 private:
@@ -42,7 +41,7 @@ private:
     std::shared_ptr<LFLinear> m_content;
     std::shared_ptr<LFLinear> m_entriesHost;
     std::shared_ptr<LFText> m_title;
-    std::shared_ptr<LFText> m_footerCount;
+    std::shared_ptr<LFText> m_footerCredits;
     std::vector<EntryView> m_entries;
 };
 
