@@ -51,5 +51,5 @@ target_link_libraries(leaf-application
         audio-player
         markdown
         markdown-app
-        agent-client
+        koda-client
 )

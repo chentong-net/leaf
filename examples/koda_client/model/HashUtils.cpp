@@ -7,7 +7,7 @@
 #include <sstream>
 #include <vector>
 
-namespace agent_client {
+namespace koda_client {
 namespace {
 
 constexpr std::array<std::uint32_t, 64> kRoundConstants = {
@@ -136,4 +136,4 @@ std::string sha256Hex(std::string_view value) {
     return output.str();
 }
 
-} // namespace agent_client
+} // namespace koda_client

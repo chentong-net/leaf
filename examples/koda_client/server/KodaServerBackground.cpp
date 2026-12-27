@@ -26,7 +26,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace agent_client {
+namespace koda_client {
 
 namespace {
 
@@ -410,4 +410,4 @@ KodaServerBackgroundStatus kodaServerBackgroundStatus() {
     return backgroundState().status;
 }
 
-} // namespace agent_client
+} // namespace koda_client

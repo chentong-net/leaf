@@ -9,7 +9,7 @@
 #include <thread>
 #include <utility>
 
-namespace agent_client {
+namespace koda_client {
 
 namespace {
 
@@ -279,4 +279,4 @@ std::shared_ptr<NetworkTask> HttplibNetworkClient::openStream(
     return task;
 }
 
-} // namespace agent_client
+} // namespace koda_client

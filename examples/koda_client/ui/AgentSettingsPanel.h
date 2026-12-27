@@ -1,7 +1,7 @@
-#ifndef AGENT_CLIENT_SETTINGS_PANEL_H
-#define AGENT_CLIENT_SETTINGS_PANEL_H
+#ifndef KODA_CLIENT_SETTINGS_PANEL_H
+#define KODA_CLIENT_SETTINGS_PANEL_H
 
-#include "AgentClientStore.h"
+#include "KodaClientStore.h"
 
 #include <functional>
 #include <memory>
@@ -14,13 +14,13 @@ class LFOverlay;
 class LFScrollView;
 class LFText;
 
-namespace agent_client {
+namespace koda_client {
 
 class AgentSettingsPanel final
         : public std::enable_shared_from_this<AgentSettingsPanel> {
 public:
     static std::shared_ptr<AgentSettingsPanel> create(
-            std::shared_ptr<AgentClientStore> store,
+            std::shared_ptr<KodaClientStore> store,
             bool mobile,
             std::function<void()> onDismiss = nullptr);
 
@@ -50,7 +50,7 @@ private:
     };
 
     AgentSettingsPanel(
-            std::shared_ptr<AgentClientStore> store,
+            std::shared_ptr<KodaClientStore> store,
             bool mobile,
             std::function<void()> onDismiss);
 
@@ -68,7 +68,7 @@ private:
     void applyModelConfig(const ModelConfigDetail& config);
     bool validate(ModelConfigDraft& draft) const;
 
-    std::shared_ptr<AgentClientStore> m_store;
+    std::shared_ptr<KodaClientStore> m_store;
     bool m_mobile = false;
     std::shared_ptr<LFOverlay> m_overlay;
     std::function<void()> m_onDismiss;
@@ -93,7 +93,7 @@ class AgentPromptProfilesPanel final
         : public std::enable_shared_from_this<AgentPromptProfilesPanel> {
 public:
     static std::shared_ptr<AgentPromptProfilesPanel> create(
-            std::shared_ptr<AgentClientStore> store,
+            std::shared_ptr<KodaClientStore> store,
             bool mobile,
             std::function<void()> onDismiss = nullptr);
 
@@ -115,7 +115,7 @@ private:
     };
 
     AgentPromptProfilesPanel(
-            std::shared_ptr<AgentClientStore> store,
+            std::shared_ptr<KodaClientStore> store,
             bool mobile,
             std::function<void()> onDismiss);
 
@@ -129,7 +129,7 @@ private:
     PromptProfileDraft draftFromForm() const;
     bool validate() const;
 
-    std::shared_ptr<AgentClientStore> m_store;
+    std::shared_ptr<KodaClientStore> m_store;
     bool m_mobile = false;
     std::shared_ptr<LFOverlay> m_overlay;
     std::function<void()> m_onDismiss;
@@ -144,6 +144,6 @@ private:
     bool m_deleting = false;
 };
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_SETTINGS_PANEL_H
+#endif // KODA_CLIENT_SETTINGS_PANEL_H

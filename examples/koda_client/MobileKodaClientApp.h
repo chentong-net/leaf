@@ -1,19 +1,19 @@
-#ifndef AGENT_CLIENT_MOBILE_APP_H
-#define AGENT_CLIENT_MOBILE_APP_H
+#ifndef KODA_CLIENT_MOBILE_APP_H
+#define KODA_CLIENT_MOBILE_APP_H
 
 #include "LFEngine.h"
 
 #include <functional>
 #include <memory>
 
-namespace agent_client {
+namespace koda_client {
 
-class AgentClientApp;
+class KodaClientApp;
 
-class MobileAgentClientApp
-        : public std::enable_shared_from_this<MobileAgentClientApp> {
+class MobileKodaClientApp
+        : public std::enable_shared_from_this<MobileKodaClientApp> {
 public:
-    using Ptr = std::shared_ptr<MobileAgentClientApp>;
+    using Ptr = std::shared_ptr<MobileKodaClientApp>;
 
     static Ptr create();
     LFNode::Ptr start();
@@ -29,11 +29,11 @@ private:
             const std::string& detail);
     bool notifyReady(LFNode::Ptr root);
 
-    std::shared_ptr<AgentClientApp> m_app;
+    std::shared_ptr<KodaClientApp> m_app;
     LFNode::Ptr m_root;
     std::function<void(LFNode::Ptr)> m_onReady;
 };
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_MOBILE_APP_H
+#endif // KODA_CLIENT_MOBILE_APP_H

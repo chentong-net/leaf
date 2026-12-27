@@ -1,6 +1,6 @@
-#include "MobileAgentClientApp.h"
+#include "MobileKodaClientApp.h"
 
-#include "AgentClient.h"
+#include "KodaClient.h"
 #include "AgentTheme.h"
 #include "KodaServerBackground.h"
 #include "LFMainDispatcher.h"
@@ -13,15 +13,15 @@
 #include <string>
 #include <thread>
 
-namespace agent_client {
+namespace koda_client {
 
-MobileAgentClientApp::Ptr MobileAgentClientApp::create() {
-    auto app = std::make_shared<MobileAgentClientApp>();
-    app->m_app = AgentClientApp::create(true);
+MobileKodaClientApp::Ptr MobileKodaClientApp::create() {
+    auto app = std::make_shared<MobileKodaClientApp>();
+    app->m_app = KodaClientApp::create(true);
     return app;
 }
 
-LFNode::Ptr MobileAgentClientApp::createStatusPage(
+LFNode::Ptr MobileKodaClientApp::createStatusPage(
         const std::string& title,
         const std::string& detail,
         uint32_t detailColor) {
@@ -56,7 +56,7 @@ LFNode::Ptr MobileAgentClientApp::createStatusPage(
     return page;
 }
 
-void MobileAgentClientApp::showFailure(
+void MobileKodaClientApp::showFailure(
         const std::string& title,
         const std::string& detail) {
     m_root = createStatusPage(
@@ -68,7 +68,7 @@ void MobileAgentClientApp::showFailure(
     }
 }
 
-bool MobileAgentClientApp::notifyReady(LFNode::Ptr root) {
+bool MobileKodaClientApp::notifyReady(LFNode::Ptr root) {
     if (!m_onReady) return false;
     auto callback = std::move(m_onReady);
     m_onReady = nullptr;
@@ -76,13 +76,13 @@ bool MobileAgentClientApp::notifyReady(LFNode::Ptr root) {
     return true;
 }
 
-LFNode::Ptr MobileAgentClientApp::start() {
+LFNode::Ptr MobileKodaClientApp::start() {
     return start([](LFNode::Ptr root) {
         LFEngine::getInstance().setRoot(root);
     });
 }
 
-LFNode::Ptr MobileAgentClientApp::start(
+LFNode::Ptr MobileKodaClientApp::start(
         std::function<void(LFNode::Ptr)> onReady) {
     if (m_root) return m_root;
     m_onReady = std::move(onReady);
@@ -92,7 +92,7 @@ LFNode::Ptr MobileAgentClientApp::start(
             "正在准备应用目录…",
             theme::kTextFaint);
 
-    std::weak_ptr<MobileAgentClientApp> weak = weak_from_this();
+    std::weak_ptr<MobileKodaClientApp> weak = weak_from_this();
     LFPathProvider::getApplicationSupportPath(
             [weak](
                     const LFPathProviderResult& result) {
@@ -141,4 +141,4 @@ LFNode::Ptr MobileAgentClientApp::start(
     return m_root;
 }
 
-} // namespace agent_client
+} // namespace koda_client

@@ -1,5 +1,5 @@
-#ifndef AGENT_CLIENT_KODA_SERVER_API_H
-#define AGENT_CLIENT_KODA_SERVER_API_H
+#ifndef KODA_CLIENT_KODA_SERVER_API_H
+#define KODA_CLIENT_KODA_SERVER_API_H
 
 #include "AgentModels.h"
 #include "NetworkClient.h"
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace agent_client {
+namespace koda_client {
 
 struct ApiResponse {
     bool ok = false;
@@ -145,6 +145,6 @@ private:
     std::string m_baseUrl;
 };
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_KODA_SERVER_API_H
+#endif // KODA_CLIENT_KODA_SERVER_API_H

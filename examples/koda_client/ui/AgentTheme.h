@@ -1,9 +1,9 @@
-#ifndef AGENT_CLIENT_THEME_H
-#define AGENT_CLIENT_THEME_H
+#ifndef KODA_CLIENT_THEME_H
+#define KODA_CLIENT_THEME_H
 
 #include <cstdint>
 
-namespace agent_client::theme {
+namespace koda_client::theme {
 
 inline constexpr uint32_t kBackground = 0xFFFFFFFF;
 inline constexpr uint32_t kPanel = 0xFFFAFAFA;
@@ -22,6 +22,6 @@ inline constexpr float kSidebarWidth = 264.0f;
 inline constexpr float kHeaderHeight = 52.0f;
 inline constexpr float kContentPadding = 24.0f;
 
-} // namespace agent_client::theme
+} // namespace koda_client::theme
 
-#endif // AGENT_CLIENT_THEME_H
+#endif // KODA_CLIENT_THEME_H

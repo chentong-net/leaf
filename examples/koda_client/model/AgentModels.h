@@ -1,5 +1,5 @@
-#ifndef AGENT_CLIENT_MODELS_H
-#define AGENT_CLIENT_MODELS_H
+#ifndef KODA_CLIENT_MODELS_H
+#define KODA_CLIENT_MODELS_H
 
 #include "LFJSONParser.h"
 
@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace agent_client {
+namespace koda_client {
 
 struct Usage {
     long long input = 0;
@@ -289,6 +289,6 @@ std::vector<PermissionRequest> parsePermissions(const LFJSONValue& value);
 std::vector<QuestionRequest> parseQuestions(const LFJSONValue& value);
 std::optional<TaskState> parseTask(const LFJSONValue& value);
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_MODELS_H
+#endif // KODA_CLIENT_MODELS_H

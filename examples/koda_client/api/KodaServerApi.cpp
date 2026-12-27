@@ -10,7 +10,7 @@
 #include <sstream>
 #include <utility>
 
-namespace agent_client {
+namespace koda_client {
 
 namespace {
 
@@ -770,4 +770,4 @@ std::string KodaServerApi::encodedSessionPath(
     return "/api/sessions/" + encodePathComponent(sessionID);
 }
 
-} // namespace agent_client
+} // namespace koda_client

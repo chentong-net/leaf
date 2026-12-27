@@ -1,4 +1,4 @@
-#include "AgentClientPage.h"
+#include "KodaClientPage.h"
 
 #include "AgentSettingsPanel.h"
 #include "AgentTheme.h"
@@ -15,7 +15,7 @@
 #include <sstream>
 #include <utility>
 
-namespace agent_client {
+namespace koda_client {
 
 namespace {
 
@@ -168,22 +168,22 @@ std::string toolOutputText(const ToolState& state) {
 
 LFMarkdownTheme markdownTheme() {
     LFMarkdownTheme theme;
-    theme.backgroundColor = agent_client::theme::kBackground;
-    theme.textColor = agent_client::theme::kText;
-    theme.boldTextColor = agent_client::theme::kText;
-    theme.italicTextColor = agent_client::theme::kTextDim;
-    theme.headingColor = agent_client::theme::kText;
+    theme.backgroundColor = koda_client::theme::kBackground;
+    theme.textColor = koda_client::theme::kText;
+    theme.boldTextColor = koda_client::theme::kText;
+    theme.italicTextColor = koda_client::theme::kTextDim;
+    theme.headingColor = koda_client::theme::kText;
     theme.linkColor = kLinkBlue;
-    theme.codeTextColor = agent_client::theme::kText;
+    theme.codeTextColor = koda_client::theme::kText;
     theme.inlineCodeTextColor = 0xFFBE123C;
-    theme.inlineCodeBackgroundColor = agent_client::theme::kCodeBackground;
-    theme.codeBlockBackgroundColor = agent_client::theme::kCodeBackground;
-    theme.quoteBackgroundColor = agent_client::theme::kPanel;
-    theme.quoteBarColor = agent_client::theme::kBorderStrong;
-    theme.tableBorderColor = agent_client::theme::kBorder;
-    theme.tableHeaderBackgroundColor = agent_client::theme::kPanel;
-    theme.tableBodyBackgroundColor = agent_client::theme::kBackground;
-    theme.dividerColor = agent_client::theme::kBorder;
+    theme.inlineCodeBackgroundColor = koda_client::theme::kCodeBackground;
+    theme.codeBlockBackgroundColor = koda_client::theme::kCodeBackground;
+    theme.quoteBackgroundColor = koda_client::theme::kPanel;
+    theme.quoteBarColor = koda_client::theme::kBorderStrong;
+    theme.tableBorderColor = koda_client::theme::kBorder;
+    theme.tableHeaderBackgroundColor = koda_client::theme::kPanel;
+    theme.tableBodyBackgroundColor = koda_client::theme::kBackground;
+    theme.dividerColor = koda_client::theme::kBorder;
     theme.headingFontSizes = {20.0f, 17.0f, 15.0f, 14.0f, 14.0f, 14.0f};
     theme.bodyFontSize = 14.0f;
     theme.codeFontSize = 12.5f;
@@ -244,24 +244,24 @@ std::string taskOutcomeLabel(const std::string& status) {
 
 } // namespace
 
-std::shared_ptr<AgentClientPage> AgentClientPage::create(
-        std::shared_ptr<AgentClientStore> store,
+std::shared_ptr<KodaClientPage> KodaClientPage::create(
+        std::shared_ptr<KodaClientStore> store,
         bool mobile) {
-    return std::shared_ptr<AgentClientPage>(
-            new AgentClientPage(std::move(store), mobile));
+    return std::shared_ptr<KodaClientPage>(
+            new KodaClientPage(std::move(store), mobile));
 }
 
-AgentClientPage::AgentClientPage(
-        std::shared_ptr<AgentClientStore> store,
+KodaClientPage::KodaClientPage(
+        std::shared_ptr<KodaClientStore> store,
         bool mobile)
     : m_store(std::move(store)), m_mobile(mobile) {
 }
 
-void AgentClientPage::mount(const LFPage::Ptr& page) {
+void KodaClientPage::mount(const LFPage::Ptr& page) {
     m_page = page;
     build();
 
-    std::weak_ptr<AgentClientPage> weak = weak_from_this();
+    std::weak_ptr<KodaClientPage> weak = weak_from_this();
     m_store->setChangeHandler([weak](ChangeFlags changes) {
         if (auto self = weak.lock()) {
             self->handleStoreChanged(changes);
@@ -270,7 +270,7 @@ void AgentClientPage::mount(const LFPage::Ptr& page) {
     refreshAll();
 }
 
-void AgentClientPage::build() {
+void KodaClientPage::build() {
     m_rootRow = LFLinear::createHorizontal();
     m_rootRow->matchParentWidth();
     m_rootRow->matchParentHeight();
@@ -436,7 +436,7 @@ void AgentClientPage::build() {
     m_input->setCursorColor(theme::kText);
     m_input->setPlaceholder(
             m_mobile ? "发消息…" : "发消息…（Enter 发送，Shift+Enter 换行）");
-    std::weak_ptr<AgentClientPage> weak = weak_from_this();
+    std::weak_ptr<KodaClientPage> weak = weak_from_this();
     std::weak_ptr<LFLinear> weakComposer = composer;
     m_input->setOnFocusChange(
             [weakComposer](bool focused) {
@@ -641,7 +641,7 @@ void AgentClientPage::build() {
     }
 }
 
-void AgentClientPage::handleStoreChanged(ChangeFlags changes) {
+void KodaClientPage::handleStoreChanged(ChangeFlags changes) {
     if ((changes & static_cast<ChangeFlags>(Change::Connection)) != 0 ||
         (changes & static_cast<ChangeFlags>(Change::Sidebar)) != 0) {
         scheduleSidebarRefresh();
@@ -663,10 +663,10 @@ void AgentClientPage::handleStoreChanged(ChangeFlags changes) {
     }
 }
 
-void AgentClientPage::scheduleSidebarRefresh() {
+void KodaClientPage::scheduleSidebarRefresh() {
     if (m_sidebarRefreshQueued) return;
     m_sidebarRefreshQueued = true;
-    std::weak_ptr<AgentClientPage> weak = weak_from_this();
+    std::weak_ptr<KodaClientPage> weak = weak_from_this();
     LFEngine::getInstance().addFrameTask([weak]() {
         auto self = weak.lock();
         if (!self) return false;
@@ -676,10 +676,10 @@ void AgentClientPage::scheduleSidebarRefresh() {
     });
 }
 
-void AgentClientPage::scheduleThreadRefresh() {
+void KodaClientPage::scheduleThreadRefresh() {
     if (m_threadRefreshQueued) return;
     m_threadRefreshQueued = true;
-    std::weak_ptr<AgentClientPage> weak = weak_from_this();
+    std::weak_ptr<KodaClientPage> weak = weak_from_this();
     LFEngine::getInstance().addFrameTask([weak]() {
         auto self = weak.lock();
         if (!self) return false;
@@ -696,9 +696,9 @@ void AgentClientPage::scheduleThreadRefresh() {
     });
 }
 
-void AgentClientPage::scheduleThreadScrollToBottom() {
+void KodaClientPage::scheduleThreadScrollToBottom() {
     if (!m_threadPinnedToBottom) return;
-    std::weak_ptr<AgentClientPage> weak = weak_from_this();
+    std::weak_ptr<KodaClientPage> weak = weak_from_this();
     LFEngine::getInstance().addFrameTask([weak]() {
         auto self = weak.lock();
         if (self && self->m_threadScroll) {
@@ -708,7 +708,7 @@ void AgentClientPage::scheduleThreadScrollToBottom() {
     });
 }
 
-void AgentClientPage::refreshAll() {
+void KodaClientPage::refreshAll() {
     refreshSidebar();
     refreshHeader();
     refreshThread();
@@ -717,7 +717,7 @@ void AgentClientPage::refreshAll() {
     refreshStatus();
 }
 
-void AgentClientPage::refreshSidebar() {
+void KodaClientPage::refreshSidebar() {
     if (!m_sidebarHost) return;
     clearChildren(m_sidebarHost);
 
@@ -852,7 +852,7 @@ void AgentClientPage::refreshSidebar() {
     }
 }
 
-LFNode::Ptr AgentClientPage::createWorkspaceRow(const Workspace& workspace) {
+LFNode::Ptr KodaClientPage::createWorkspaceRow(const Workspace& workspace) {
     auto group = LFLinear::createVertical();
     group->matchParentWidth();
     group->wrapContentHeight();
@@ -911,7 +911,7 @@ LFNode::Ptr AgentClientPage::createWorkspaceRow(const Workspace& workspace) {
     return group;
 }
 
-LFNode::Ptr AgentClientPage::createSessionRow(const Session& session) {
+LFNode::Ptr KodaClientPage::createSessionRow(const Session& session) {
     const bool active = session.id == m_store->currentSessionID();
     auto row = LFLinear::createHorizontal();
     row->matchParentWidth();
@@ -951,7 +951,7 @@ LFNode::Ptr AgentClientPage::createSessionRow(const Session& session) {
     return row;
 }
 
-void AgentClientPage::refreshHeader() {
+void KodaClientPage::refreshHeader() {
     clearChildren(m_headerHost);
     auto row = LFLinear::createHorizontal();
     row->matchParentWidth();
@@ -1030,7 +1030,7 @@ void AgentClientPage::refreshHeader() {
     }
 }
 
-void AgentClientPage::refreshThread() {
+void KodaClientPage::refreshThread() {
     if (m_scrollSessionID != m_store->currentSessionID()) {
         m_scrollSessionID = m_store->currentSessionID();
         m_threadPinnedToBottom = true;
@@ -1192,7 +1192,7 @@ void AgentClientPage::refreshThread() {
     scheduleThreadScrollToBottom();
 }
 
-void AgentClientPage::clearMessageViews() {
+void KodaClientPage::clearMessageViews() {
     if (m_threadContent) {
         clearChildren(m_threadContent);
     }
@@ -1201,7 +1201,7 @@ void AgentClientPage::clearMessageViews() {
     m_messageViewSessionID.clear();
 }
 
-AgentClientPage::MessageViewState AgentClientPage::createMessageViewState(
+KodaClientPage::MessageViewState KodaClientPage::createMessageViewState(
         const Message& message) {
     MessageViewState state;
     if (message.role == "user") {
@@ -1339,7 +1339,7 @@ AgentClientPage::MessageViewState AgentClientPage::createMessageViewState(
     return state;
 }
 
-AgentClientPage::PartViewState AgentClientPage::createAssistantPartState(
+KodaClientPage::PartViewState KodaClientPage::createAssistantPartState(
         const Part& part,
         const std::string& key) {
     PartViewState state;
@@ -1349,7 +1349,7 @@ AgentClientPage::PartViewState AgentClientPage::createAssistantPartState(
     return state;
 }
 
-void AgentClientPage::updateMessageViewState(
+void KodaClientPage::updateMessageViewState(
         MessageViewState& state,
         const Message& message) {
     if (!state.assistant || message.role != "assistant") {
@@ -1446,7 +1446,7 @@ void AgentClientPage::updateMessageViewState(
     }
 }
 
-LFNode::Ptr AgentClientPage::createAssistantPart(
+LFNode::Ptr KodaClientPage::createAssistantPart(
         const Part& part,
         const std::string& key,
         std::weak_ptr<LFText>* reasoningBody) {
@@ -1475,7 +1475,7 @@ LFNode::Ptr AgentClientPage::createAssistantPart(
     return LFBox::create();
 }
 
-LFNode::Ptr AgentClientPage::createReasoningCard(
+LFNode::Ptr KodaClientPage::createReasoningCard(
         const Part& part,
         const std::string& key,
         std::weak_ptr<LFText>* reasoningBody) {
@@ -1572,7 +1572,7 @@ LFNode::Ptr AgentClientPage::createReasoningCard(
     return card;
 }
 
-LFNode::Ptr AgentClientPage::createToolCard(
+LFNode::Ptr KodaClientPage::createToolCard(
         const Part& part,
         const std::string& key) {
     auto card = LFLinear::createVertical();
@@ -1706,7 +1706,7 @@ LFNode::Ptr AgentClientPage::createToolCard(
     return card;
 }
 
-void AgentClientPage::refreshInteractions() {
+void KodaClientPage::refreshInteractions() {
     clearChildren(m_interactionHost);
     clearChildren(m_taskHost);
     bool hasTaskContent = false;
@@ -1754,7 +1754,7 @@ void AgentClientPage::refreshInteractions() {
     m_composerHost->setVisible(!hasQuestions);
 }
 
-LFNode::Ptr AgentClientPage::createTaskCard() {
+LFNode::Ptr KodaClientPage::createTaskCard() {
     const Session* session = m_store->currentSession();
     const std::optional<TaskState>& task = m_store->task();
 
@@ -1926,7 +1926,7 @@ LFNode::Ptr AgentClientPage::createTaskCard() {
     return card;
 }
 
-LFNode::Ptr AgentClientPage::createPermissionCard(
+LFNode::Ptr KodaClientPage::createPermissionCard(
         const PermissionRequest& request) {
     auto card = LFLinear::createVertical();
     card->matchParentWidth();
@@ -2004,7 +2004,7 @@ LFNode::Ptr AgentClientPage::createPermissionCard(
     return card;
 }
 
-LFNode::Ptr AgentClientPage::createQuestionCard(
+LFNode::Ptr KodaClientPage::createQuestionCard(
         const QuestionRequest& request) {
     struct Draft {
         std::vector<std::string> selected;
@@ -2232,7 +2232,7 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
             };
     (*refreshSubmitState)();
     std::weak_ptr<LFButton> weakSubmitForResponse = submit;
-    std::weak_ptr<AgentClientStore> weakStore = m_store;
+    std::weak_ptr<KodaClientStore> weakStore = m_store;
     submit->setOnClick(
             [store = m_store,
              requestID = request.id,
@@ -2288,7 +2288,7 @@ LFNode::Ptr AgentClientPage::createQuestionCard(
     return card;
 }
 
-void AgentClientPage::refreshComposer() {
+void KodaClientPage::refreshComposer() {
     if (!m_modelDropdown || !m_profileDropdown || !m_reasoningDropdown) {
         return;
     }
@@ -2467,7 +2467,7 @@ void AgentClientPage::refreshComposer() {
         (!m_initialFocusApplied || sessionKey != m_focusedSessionID)) {
         m_initialFocusApplied = true;
         m_focusedSessionID = sessionKey;
-        std::weak_ptr<AgentClientPage> weak = weak_from_this();
+        std::weak_ptr<KodaClientPage> weak = weak_from_this();
         LFEngine::getInstance().addFrameTask([weak]() {
             auto self = weak.lock();
             if (self && self->m_input && self->m_store->questions().empty()) {
@@ -2478,7 +2478,7 @@ void AgentClientPage::refreshComposer() {
     }
 }
 
-void AgentClientPage::refreshComposerImages() {
+void KodaClientPage::refreshComposerImages() {
     if (!m_attachmentHost) return;
     clearChildren(m_attachmentHost);
     const auto& images = m_store->composerImages();
@@ -2487,7 +2487,7 @@ void AgentClientPage::refreshComposerImages() {
     m_attachmentHost->setVisible(!images.empty());
     if (images.empty()) return;
 
-    std::weak_ptr<AgentClientPage> weak = weak_from_this();
+    std::weak_ptr<KodaClientPage> weak = weak_from_this();
     for (const ComposerImage& image : images) {
         auto chip = LFBox::create();
         chip->setWidth(64.0f);
@@ -2569,7 +2569,7 @@ void AgentClientPage::refreshComposerImages() {
     }
 }
 
-void AgentClientPage::updateSendEnabled() {
+void KodaClientPage::updateSendEnabled() {
     if (!m_sendButton || !m_input) return;
     const bool hasText = !trimmed(m_input->getText()).empty();
     const bool hasImages = m_store->hasReadyComposerImages();
@@ -2591,7 +2591,7 @@ void AgentClientPage::updateSendEnabled() {
             canSend ? theme::kText : theme::kTextFaint);
 }
 
-void AgentClientPage::updateInputHeight() {
+void KodaClientPage::updateInputHeight() {
     if (!m_input) return;
     const float preferred = std::clamp(
             m_input->getPreferredHeight(),
@@ -2600,7 +2600,7 @@ void AgentClientPage::updateInputHeight() {
     m_input->setHeight(preferred);
 }
 
-void AgentClientPage::submitCurrentInput() {
+void KodaClientPage::submitCurrentInput() {
     if (!m_input ||
         m_store->submitting() ||
         m_store->loadingConversation() ||
@@ -2612,7 +2612,7 @@ void AgentClientPage::submitCurrentInput() {
     if (trimmed(text).empty() && !m_store->hasReadyComposerImages()) return;
     m_threadPinnedToBottom = true;
 
-    std::weak_ptr<AgentClientPage> weak = weak_from_this();
+    std::weak_ptr<KodaClientPage> weak = weak_from_this();
     m_store->submitPrompt(
             text,
             [weak](bool accepted) {
@@ -2624,7 +2624,7 @@ void AgentClientPage::submitCurrentInput() {
             });
 }
 
-void AgentClientPage::refreshStatus() {
+void KodaClientPage::refreshStatus() {
     clearChildren(m_statusHost);
 
     auto line = LFBox::create();
@@ -2737,7 +2737,7 @@ void AgentClientPage::refreshStatus() {
     connectionIndicator->addChild(connectionText);
 }
 
-void AgentClientPage::showSessionActions() {
+void KodaClientPage::showSessionActions() {
     const Session* session = m_store->currentSession();
     if (!session) return;
 
@@ -2949,7 +2949,7 @@ void AgentClientPage::showSessionActions() {
     });
 }
 
-void AgentClientPage::showMobileNavigation() {
+void KodaClientPage::showMobileNavigation() {
     if (!m_mobile) return;
 
     if (!m_mobileNavigationOverlay) {
@@ -3089,7 +3089,7 @@ void AgentClientPage::showMobileNavigation() {
     m_mobileNavigationOverlay->show(panel, LFBoxAlign::Center);
 }
 
-void AgentClientPage::showSessionRename() {
+void KodaClientPage::showSessionRename() {
     const Session* session = m_store->currentSession();
     if (!session) return;
 
@@ -3234,7 +3234,7 @@ void AgentClientPage::showSessionRename() {
     });
 }
 
-void AgentClientPage::showSettings() {
+void KodaClientPage::showSettings() {
     LFEventDispatcher::getInstance().clearFocus();
     if (!m_settingsPanel) {
         m_settingsPanel = AgentSettingsPanel::create(
@@ -3251,7 +3251,7 @@ void AgentClientPage::showSettings() {
     m_settingsPanel->show();
 }
 
-void AgentClientPage::showPromptProfiles() {
+void KodaClientPage::showPromptProfiles() {
     LFEventDispatcher::getInstance().clearFocus();
     if (!m_promptProfilesPanel) {
         m_promptProfilesPanel = AgentPromptProfilesPanel::create(
@@ -3268,4 +3268,4 @@ void AgentClientPage::showPromptProfiles() {
     m_promptProfilesPanel->show();
 }
 
-} // namespace agent_client
+} // namespace koda_client

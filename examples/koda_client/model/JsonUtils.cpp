@@ -5,7 +5,7 @@
 #include <sstream>
 #include <utility>
 
-namespace agent_client {
+namespace koda_client {
 
 namespace {
 
@@ -210,4 +210,4 @@ JsonWriter& JsonWriter::raw(std::string_view value) {
     return *this;
 }
 
-} // namespace agent_client
+} // namespace koda_client

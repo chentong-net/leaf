@@ -66,5 +66,5 @@ Server 工作目录为：
 - `http_client_plugin/` 按平台提供 Server 出站 HTTP 实现；Android 使用
   `HttpURLConnection`，iOS 使用 `NSURLSession`，macOS 使用默认 `cpp-httplib`。
 - `model/` 保存协议对象和 JSON 工具，不包含 UI 或图形 API。
-- `state/AgentClientStore.*` 负责后台回调编排、主线程切换、事件去重和重连。
-- `ui/AgentClientPage.*` 只组合 Leaf 组件，不直接调用图形绘制 API。
+- `state/KodaClientStore.*` 负责后台回调编排、主线程切换、事件去重和重连。
+- `ui/KodaClientPage.*` 只组合 Leaf 组件，不直接调用图形绘制 API。

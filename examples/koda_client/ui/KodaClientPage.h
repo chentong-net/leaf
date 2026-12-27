@@ -1,7 +1,7 @@
-#ifndef AGENT_CLIENT_PAGE_H
-#define AGENT_CLIENT_PAGE_H
+#ifndef KODA_CLIENT_PAGE_H
+#define KODA_CLIENT_PAGE_H
 
-#include "AgentClientStore.h"
+#include "KodaClientStore.h"
 #include "LFEngine.h"
 
 #include <memory>
@@ -10,23 +10,23 @@
 #include <unordered_set>
 #include <vector>
 
-namespace agent_client {
+namespace koda_client {
 
 class AgentPromptProfilesPanel;
 class AgentSettingsPanel;
 
-class AgentClientPage final
-        : public std::enable_shared_from_this<AgentClientPage> {
+class KodaClientPage final
+        : public std::enable_shared_from_this<KodaClientPage> {
 public:
-    static std::shared_ptr<AgentClientPage> create(
-            std::shared_ptr<AgentClientStore> store,
+    static std::shared_ptr<KodaClientPage> create(
+            std::shared_ptr<KodaClientStore> store,
             bool mobile = false);
 
     void mount(const LFPage::Ptr& page);
 
 private:
-    AgentClientPage(
-            std::shared_ptr<AgentClientStore> store,
+    KodaClientPage(
+            std::shared_ptr<KodaClientStore> store,
             bool mobile);
 
     struct PartViewState {
@@ -91,7 +91,7 @@ private:
     LFNode::Ptr createQuestionCard(const QuestionRequest& request);
     LFNode::Ptr createTaskCard();
 
-    std::shared_ptr<AgentClientStore> m_store;
+    std::shared_ptr<KodaClientStore> m_store;
     bool m_mobile = false;
     std::weak_ptr<LFPage> m_page;
     std::shared_ptr<LFLinear> m_rootRow;
@@ -143,6 +143,6 @@ private:
     bool m_threadRefreshQueued = false;
 };
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_PAGE_H
+#endif // KODA_CLIENT_PAGE_H

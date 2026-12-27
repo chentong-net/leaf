@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace agent_client {
+namespace koda_client {
 
 SseParser::SseParser(EventHandler handler)
     : m_handler(std::move(handler)) {
@@ -71,4 +71,4 @@ void SseParser::emitEvent() {
     if (m_handler) m_handler(std::move(event));
 }
 
-} // namespace agent_client
+} // namespace koda_client

@@ -1,5 +1,5 @@
-#ifndef AGENT_CLIENT_CLIPBOARD_PLUGIN_H
-#define AGENT_CLIENT_CLIPBOARD_PLUGIN_H
+#ifndef KODA_CLIENT_CLIPBOARD_PLUGIN_H
+#define KODA_CLIENT_CLIPBOARD_PLUGIN_H
 
 #include <cstdint>
 #include <functional>
@@ -38,4 +38,4 @@ public:
 
 } // namespace clipboard_plugin
 
-#endif // AGENT_CLIENT_CLIPBOARD_PLUGIN_H
+#endif // KODA_CLIENT_CLIPBOARD_PLUGIN_H

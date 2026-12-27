@@ -6,7 +6,7 @@
 #include <cmath>
 #include <string_view>
 
-namespace agent_client {
+namespace koda_client {
 
 namespace {
 
@@ -509,4 +509,4 @@ std::optional<TaskState> parseTask(const LFJSONValue& value) {
     return task;
 }
 
-} // namespace agent_client
+} // namespace koda_client

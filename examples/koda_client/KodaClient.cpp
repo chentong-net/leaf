@@ -1,13 +1,13 @@
-#include "AgentClient.h"
+#include "KodaClient.h"
 
-#include "AgentClientPage.h"
-#include "AgentClientStore.h"
+#include "KodaClientPage.h"
+#include "KodaClientStore.h"
 #include "KodaServerBackground.h"
 
 #if defined(LEAF_PLATFORM_ANDROID) || \
         defined(LEAF_PLATFORM_IOS) || \
         defined(LEAF_PLATFORM_OHOS)
-#include "MobileAgentClientApp.h"
+#include "MobileKodaClientApp.h"
 #endif
 
 #include <string>
@@ -27,18 +27,18 @@ bool hasArgument(int argc, char** argv, const char* expected) {
 
 } // namespace
 
-namespace agent_client {
+namespace koda_client {
 
 namespace {
 
-class AgentClientRootPage final : public LFPage {
+class KodaClientRootPage final : public LFPage {
 public:
-    explicit AgentClientRootPage(std::shared_ptr<AgentClientPage> controller)
+    explicit KodaClientRootPage(std::shared_ptr<KodaClientPage> controller)
             : m_controller(std::move(controller)) {
     }
 
 private:
-    std::shared_ptr<AgentClientPage> m_controller;
+    std::shared_ptr<KodaClientPage> m_controller;
 };
 
 } // namespace
@@ -59,7 +59,7 @@ LFNode::Ptr start(ReadyCallback onReady) {
 #if defined(LEAF_PLATFORM_ANDROID) || \
         defined(LEAF_PLATFORM_IOS) || \
         defined(LEAF_PLATFORM_OHOS)
-    auto app = MobileAgentClientApp::create();
+    auto app = MobileKodaClientApp::create();
     return app->start(
             [app, onReady = std::move(onReady)](LFNode::Ptr root) {
                 (void)app;
@@ -67,7 +67,7 @@ LFNode::Ptr start(ReadyCallback onReady) {
             });
 #elif defined(LEAF_PLATFORM_MACOS) || defined(LEAF_PLATFORM_WINDOWS)
     (void)onReady;
-    auto app = AgentClientApp::create();
+    auto app = KodaClientApp::create();
     return app->start();
 #else
     (void)onReady;
@@ -81,28 +81,28 @@ void initializeFromCommandLine(int argc, char** argv) {
     (void)startServerInBackground(error);
 }
 
-AgentClientApp::Ptr AgentClientApp::create(bool mobile) {
-    return std::shared_ptr<AgentClientApp>(
-            new AgentClientApp(mobile));
+KodaClientApp::Ptr KodaClientApp::create(bool mobile) {
+    return std::shared_ptr<KodaClientApp>(
+            new KodaClientApp(mobile));
 }
 
-AgentClientApp::AgentClientApp(bool mobile)
+KodaClientApp::KodaClientApp(bool mobile)
         : m_mobile(mobile) {
 }
 
-LFNode::Ptr AgentClientApp::start() {
+LFNode::Ptr KodaClientApp::start() {
     const KodaServerBackgroundStatus server =
             kodaServerBackgroundStatus();
     const std::string baseUrl = server.baseUrl.empty()
             ? std::string("http://127.0.0.1:8080")
             : server.baseUrl;
-    auto store = AgentClientStore::create(
+    auto store = KodaClientStore::create(
             baseUrl);
     if (server.requested && !server.started) {
         store->reportStartupError(server.error);
     }
-    auto controller = AgentClientPage::create(store, m_mobile);
-    auto page = std::make_shared<AgentClientRootPage>(controller);
+    auto controller = KodaClientPage::create(store, m_mobile);
+    auto page = std::make_shared<KodaClientRootPage>(controller);
     page->setBackgroundColor(0xFFFFFFFF);
     controller->mount(page);
 
@@ -110,4 +110,4 @@ LFNode::Ptr AgentClientApp::start() {
     return page;
 }
 
-} // namespace agent_client
+} // namespace koda_client

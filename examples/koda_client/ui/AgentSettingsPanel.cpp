@@ -17,7 +17,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace agent_client {
+namespace koda_client {
 
 namespace {
 
@@ -420,7 +420,7 @@ std::shared_ptr<LFLinear> makeReadonlyBlock(const std::string& value) {
 } // namespace
 
 std::shared_ptr<AgentSettingsPanel> AgentSettingsPanel::create(
-        std::shared_ptr<AgentClientStore> store,
+        std::shared_ptr<KodaClientStore> store,
         bool mobile,
         std::function<void()> onDismiss) {
     return std::shared_ptr<AgentSettingsPanel>(
@@ -431,7 +431,7 @@ std::shared_ptr<AgentSettingsPanel> AgentSettingsPanel::create(
 }
 
 AgentSettingsPanel::AgentSettingsPanel(
-        std::shared_ptr<AgentClientStore> store,
+        std::shared_ptr<KodaClientStore> store,
         bool mobile,
         std::function<void()> onDismiss)
     : m_store(std::move(store))
@@ -744,7 +744,7 @@ void AgentSettingsPanel::addWorkspace(
         status->setText("正在添加工作区…");
         status->setTextColor(theme::kTextDim);
     }
-    std::weak_ptr<AgentClientStore> weakStore = m_store;
+    std::weak_ptr<KodaClientStore> weakStore = m_store;
     std::weak_ptr<LFText> weakStatus = status;
     m_store->addWorkspace(
             trimmed(directory),
@@ -1435,7 +1435,7 @@ void AgentSettingsPanel::rebuild() {
 }
 
 std::shared_ptr<AgentPromptProfilesPanel> AgentPromptProfilesPanel::create(
-        std::shared_ptr<AgentClientStore> store,
+        std::shared_ptr<KodaClientStore> store,
         bool mobile,
         std::function<void()> onDismiss) {
     return std::shared_ptr<AgentPromptProfilesPanel>(
@@ -1446,7 +1446,7 @@ std::shared_ptr<AgentPromptProfilesPanel> AgentPromptProfilesPanel::create(
 }
 
 AgentPromptProfilesPanel::AgentPromptProfilesPanel(
-        std::shared_ptr<AgentClientStore> store,
+        std::shared_ptr<KodaClientStore> store,
         bool mobile,
         std::function<void()> onDismiss)
     : m_store(std::move(store))
@@ -2004,4 +2004,4 @@ void AgentPromptProfilesPanel::rebuild() {
     scroll->scrollTo(0.0f, false);
 }
 
-} // namespace agent_client
+} // namespace koda_client

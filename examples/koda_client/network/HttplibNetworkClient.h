@@ -1,12 +1,12 @@
-#ifndef AGENT_CLIENT_HTTPLIB_NETWORK_CLIENT_H
-#define AGENT_CLIENT_HTTPLIB_NETWORK_CLIENT_H
+#ifndef KODA_CLIENT_HTTPLIB_NETWORK_CLIENT_H
+#define KODA_CLIENT_HTTPLIB_NETWORK_CLIENT_H
 
 #include "NetworkClient.h"
 
 #include <mutex>
 #include <string>
 
-namespace agent_client {
+namespace koda_client {
 
 class HttplibNetworkClient final : public NetworkClient {
 public:
@@ -38,6 +38,6 @@ private:
     std::string m_baseUrl;
 };
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_HTTPLIB_NETWORK_CLIENT_H
+#endif // KODA_CLIENT_HTTPLIB_NETWORK_CLIENT_H

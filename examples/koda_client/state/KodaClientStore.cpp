@@ -1,4 +1,4 @@
-#include "AgentClientStore.h"
+#include "KodaClientStore.h"
 
 #include "ClipboardPlugin.h"
 #include "JsonUtils.h"
@@ -17,7 +17,7 @@
 #include <fstream>
 #include <utility>
 
-namespace agent_client {
+namespace koda_client {
 
 namespace {
 
@@ -165,44 +165,44 @@ void sortPromptProfiles(std::vector<PromptProfileSummary>& profiles) {
 
 } // namespace
 
-std::shared_ptr<AgentClientStore> AgentClientStore::create(
+std::shared_ptr<KodaClientStore> KodaClientStore::create(
         std::string baseUrl) {
-    return std::shared_ptr<AgentClientStore>(
-            new AgentClientStore(std::move(baseUrl)));
+    return std::shared_ptr<KodaClientStore>(
+            new KodaClientStore(std::move(baseUrl)));
 }
 
-AgentClientStore::AgentClientStore(std::string baseUrl)
+KodaClientStore::KodaClientStore(std::string baseUrl)
     : m_baseUrl(std::move(baseUrl))
     , m_api(std::make_shared<KodaServerApi>(
               std::make_shared<HttplibNetworkClient>())) {
     m_api->setEndpoint(m_baseUrl);
 }
 
-AgentClientStore::~AgentClientStore() {
+KodaClientStore::~KodaClientStore() {
     ++m_sessionGeneration;
     clearEventStream();
 }
 
-void AgentClientStore::setChangeHandler(ChangeHandler handler) {
+void KodaClientStore::setChangeHandler(ChangeHandler handler) {
     m_onChange = std::move(handler);
 }
 
-void AgentClientStore::notify(ChangeFlags changes) {
+void KodaClientStore::notify(ChangeFlags changes) {
     if (m_onChange) m_onChange(changes);
 }
 
-void AgentClientStore::clearError() {
+void KodaClientStore::clearError() {
     if (m_error.empty()) return;
     m_error.clear();
     notify(Change::Status);
 }
 
-void AgentClientStore::setError(std::string message, ChangeFlags changes) {
+void KodaClientStore::setError(std::string message, ChangeFlags changes) {
     m_error = std::move(message);
     notify(changes | Change::Status);
 }
 
-ConversationInvalidation AgentClientStore::takeConversationInvalidation() {
+ConversationInvalidation KodaClientStore::takeConversationInvalidation() {
     ConversationInvalidation result;
     result.full = m_conversationInvalidated;
     if (!result.full) {
@@ -215,17 +215,17 @@ ConversationInvalidation AgentClientStore::takeConversationInvalidation() {
     return result;
 }
 
-void AgentClientStore::invalidateConversation() {
+void KodaClientStore::invalidateConversation() {
     m_conversationInvalidated = true;
     m_changedMessageIDs.clear();
 }
 
-void AgentClientStore::invalidateMessage(const std::string& messageID) {
+void KodaClientStore::invalidateMessage(const std::string& messageID) {
     if (m_conversationInvalidated || messageID.empty()) return;
     m_changedMessageIDs.insert(messageID);
 }
 
-void AgentClientStore::connect() {
+void KodaClientStore::connect() {
     clearEventStream();
     ++m_sessionGeneration;
     const std::uint64_t generation = ++m_bootstrapGeneration;
@@ -261,7 +261,7 @@ void AgentClientStore::connect() {
     notify(Change::Connection | Change::Sidebar | Change::Conversation |
            Change::Composer | Change::Status | Change::Permissions | Change::Task);
 
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->checkConnection([weak, generation](ApiResponse response) mutable {
         postToMain([weak, generation, response = std::move(response)]() mutable {
             auto self = weak.lock();
@@ -285,12 +285,12 @@ void AgentClientStore::connect() {
     });
 }
 
-void AgentClientStore::reconnect(std::string baseUrl) {
+void KodaClientStore::reconnect(std::string baseUrl) {
     m_baseUrl = std::move(baseUrl);
     connect();
 }
 
-void AgentClientStore::reportStartupError(std::string message) {
+void KodaClientStore::reportStartupError(std::string message) {
     m_loading = false;
     m_serverConnected = false;
     setError(
@@ -303,8 +303,8 @@ void AgentClientStore::reportStartupError(std::string message) {
             Change::Task);
 }
 
-void AgentClientStore::loadWorkspaces(std::uint64_t generation) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+void KodaClientStore::loadWorkspaces(std::uint64_t generation) {
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->getWorkspaces(
             [weak, generation](ApiResponse response) mutable {
                 postToMain(
@@ -332,8 +332,8 @@ void AgentClientStore::loadWorkspaces(std::uint64_t generation) {
             });
 }
 
-void AgentClientStore::loadCollections(std::uint64_t generation) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+void KodaClientStore::loadCollections(std::uint64_t generation) {
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->getSessions([weak, generation](ApiResponse response) mutable {
         postToMain([weak, generation, response = std::move(response)]() mutable {
             auto self = weak.lock();
@@ -414,7 +414,7 @@ void AgentClientStore::loadCollections(std::uint64_t generation) {
     });
 }
 
-void AgentClientStore::finishBootstrap(std::uint64_t generation) {
+void KodaClientStore::finishBootstrap(std::uint64_t generation) {
     if (generation != m_bootstrapGeneration) return;
     m_loading = false;
     if (m_promptProfileID.empty() && !m_promptProfiles.empty()) {
@@ -450,7 +450,7 @@ void AgentClientStore::finishBootstrap(std::uint64_t generation) {
            Change::Composer | Change::Status | Change::Permissions | Change::Task);
 }
 
-const Workspace* AgentClientStore::activeWorkspace() const {
+const Workspace* KodaClientStore::activeWorkspace() const {
     auto it = std::find_if(
             m_workspaces.begin(),
             m_workspaces.end(),
@@ -460,7 +460,7 @@ const Workspace* AgentClientStore::activeWorkspace() const {
     return it == m_workspaces.end() ? nullptr : &*it;
 }
 
-const ModelConfigSummary* AgentClientStore::selectedModelConfig() const {
+const ModelConfigSummary* KodaClientStore::selectedModelConfig() const {
     if (m_modelConfigID.empty()) return nullptr;
     auto it = std::find_if(
             m_modelConfigs.configs.begin(),
@@ -471,7 +471,7 @@ const ModelConfigSummary* AgentClientStore::selectedModelConfig() const {
     return it == m_modelConfigs.configs.end() ? nullptr : &*it;
 }
 
-const Session* AgentClientStore::currentSession() const {
+const Session* KodaClientStore::currentSession() const {
     if (m_currentSessionID.empty()) return nullptr;
     auto it = std::find_if(
             m_sessions.begin(),
@@ -482,11 +482,11 @@ const Session* AgentClientStore::currentSession() const {
     return it == m_sessions.end() ? nullptr : &*it;
 }
 
-Session* AgentClientStore::mutableCurrentSession() {
+Session* KodaClientStore::mutableCurrentSession() {
     return const_cast<Session*>(currentSession());
 }
 
-Session* AgentClientStore::findSession(const std::string& sessionID) {
+Session* KodaClientStore::findSession(const std::string& sessionID) {
     auto it = std::find_if(
             m_sessions.begin(),
             m_sessions.end(),
@@ -496,7 +496,7 @@ Session* AgentClientStore::findSession(const std::string& sessionID) {
     return it == m_sessions.end() ? nullptr : &*it;
 }
 
-ComposerImage* AgentClientStore::findComposerImage(
+ComposerImage* KodaClientStore::findComposerImage(
         const std::string& imageID) {
     auto iterator = std::find_if(
             m_composerImages.begin(),
@@ -507,8 +507,8 @@ ComposerImage* AgentClientStore::findComposerImage(
     return iterator == m_composerImages.end() ? nullptr : &*iterator;
 }
 
-void AgentClientStore::initializeImagePreviewCache() {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+void KodaClientStore::initializeImagePreviewCache() {
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     LFPathProvider::getApplicationSupportPath(
             [weak](const LFPathProviderResult& result) {
                 auto self = weak.lock();
@@ -548,7 +548,7 @@ void AgentClientStore::initializeImagePreviewCache() {
             });
 }
 
-bool AgentClientStore::hasReadyComposerImages() const {
+bool KodaClientStore::hasReadyComposerImages() const {
     return std::any_of(
             m_composerImages.begin(),
             m_composerImages.end(),
@@ -558,7 +558,7 @@ bool AgentClientStore::hasReadyComposerImages() const {
             });
 }
 
-bool AgentClientStore::composerImagesReady() const {
+bool KodaClientStore::composerImagesReady() const {
     return std::all_of(
             m_composerImages.begin(),
             m_composerImages.end(),
@@ -568,7 +568,7 @@ bool AgentClientStore::composerImagesReady() const {
             });
 }
 
-std::string AgentClientStore::previewPathForContentJson(
+std::string KodaClientStore::previewPathForContentJson(
         const std::string& contentJson) const {
     if (contentJson.empty() || m_imagePreviewRoot.empty()) return {};
     const std::string hash = sha256Hex(contentJson);
@@ -581,7 +581,7 @@ std::string AgentClientStore::previewPathForContentJson(
             : std::string();
 }
 
-std::string AgentClientStore::imagePlatformForSelection() const {
+std::string KodaClientStore::imagePlatformForSelection() const {
     if (!m_imagePlatformPreference.empty()) {
         const auto preferred = std::find_if(
                 m_imagePlatforms.platforms.begin(),
@@ -619,7 +619,7 @@ std::string AgentClientStore::imagePlatformForSelection() const {
             : m_imagePlatforms.platforms.front().platform;
 }
 
-std::optional<Usage> AgentClientStore::contextUsage() const {
+std::optional<Usage> KodaClientStore::contextUsage() const {
     for (auto it = m_messages.rbegin(); it != m_messages.rend(); ++it) {
         if (it->role == "assistant" && it->hasUsage) {
             return it->usage;
@@ -628,7 +628,7 @@ std::optional<Usage> AgentClientStore::contextUsage() const {
     return std::nullopt;
 }
 
-bool AgentClientStore::configurationComplete() const {
+bool KodaClientStore::configurationComplete() const {
     const ModelConfigSummary* model = selectedModelConfig();
     if (!model) return false;
     if (m_promptProfileID.empty()) return false;
@@ -650,7 +650,7 @@ bool AgentClientStore::configurationComplete() const {
     return true;
 }
 
-long long AgentClientStore::contextWindow() const {
+long long KodaClientStore::contextWindow() const {
     const ModelConfigSummary* model = selectedModelConfig();
     if (model && model->contextWindow > 0) {
         return model->contextWindow;
@@ -658,7 +658,7 @@ long long AgentClientStore::contextWindow() const {
     return 0;
 }
 
-long long AgentClientStore::maxOutputTokens() const {
+long long KodaClientStore::maxOutputTokens() const {
     const ModelConfigSummary* model = selectedModelConfig();
     if (model && model->maxOutputTokens > 0) {
         return model->maxOutputTokens;
@@ -666,7 +666,7 @@ long long AgentClientStore::maxOutputTokens() const {
     return 0;
 }
 
-void AgentClientStore::syncComposerFromCurrentSession() {
+void KodaClientStore::syncComposerFromCurrentSession() {
     const Session* session = currentSession();
     if (session) {
         m_modelConfigID = session->modelConfigID.value_or(std::string());
@@ -690,7 +690,7 @@ void AgentClientStore::syncComposerFromCurrentSession() {
     }
 }
 
-void AgentClientStore::selectWorkspace(const std::string& workspaceID) {
+void KodaClientStore::selectWorkspace(const std::string& workspaceID) {
     if (m_promptSubmitting) return;
     auto workspace = std::find_if(
             m_workspaces.begin(),
@@ -716,7 +716,7 @@ void AgentClientStore::selectWorkspace(const std::string& workspaceID) {
     notify(Change::Sidebar);
 }
 
-void AgentClientStore::selectSession(const std::string& sessionID) {
+void KodaClientStore::selectSession(const std::string& sessionID) {
     if (m_promptSubmitting) return;
     const Session* session = findSession(sessionID);
     if (!session || sessionID == m_currentSessionID) return;
@@ -752,11 +752,11 @@ void AgentClientStore::selectSession(const std::string& sessionID) {
     loadSessionConversation();
 }
 
-void AgentClientStore::loadSessionConversation() {
+void KodaClientStore::loadSessionConversation() {
     if (m_currentSessionID.empty()) return;
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
 
     m_api->getMessages(
             sessionID,
@@ -843,7 +843,7 @@ void AgentClientStore::loadSessionConversation() {
             });
 }
 
-void AgentClientStore::startNewSession() {
+void KodaClientStore::startNewSession() {
     if (m_promptSubmitting) return;
     ++m_sessionGeneration;
     clearEventStream();
@@ -870,14 +870,14 @@ void AgentClientStore::startNewSession() {
            Change::Status | Change::Permissions | Change::Task);
 }
 
-void AgentClientStore::pickImages() {
+void KodaClientStore::pickImages() {
     if (m_pickingImages || m_promptSubmitting) return;
     m_pickingImages = true;
     notify(Change::Composer);
 
     LFImagePickerOptions options;
     options.maxSelection = 6;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     LFImagePicker::pickImages(
             options,
             [weak](const LFImagePickResult& result) mutable {
@@ -920,9 +920,9 @@ void AgentClientStore::pickImages() {
             });
 }
 
-void AgentClientStore::pasteImages() {
+void KodaClientStore::pasteImages() {
     if (m_promptSubmitting) return;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     clipboard_plugin::ClipboardPlugin::readImages(
             [weak](const clipboard_plugin::ClipboardImageReadResult& result) {
                 postToMain([weak, result]() mutable {
@@ -967,7 +967,7 @@ void AgentClientStore::pasteImages() {
             });
 }
 
-void AgentClientStore::appendComposerImages(
+void KodaClientStore::appendComposerImages(
         const std::string& selectionID,
         std::vector<std::string> imagePaths,
         std::function<void()> release) {
@@ -1006,7 +1006,7 @@ void AgentClientStore::appendComposerImages(
     }
 }
 
-void AgentClientStore::processComposerImage(
+void KodaClientStore::processComposerImage(
         const std::string& imageID,
         const std::string& selectionID) {
     ComposerImage* image = findComposerImage(imageID);
@@ -1020,7 +1020,7 @@ void AgentClientStore::processComposerImage(
     options.maxHeight = 256;
     options.format = LFImageThumbnailFormat::Png;
     options.applyOrientation = true;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     LFImageThumbnail::generate(
             image->sourcePath,
             options,
@@ -1052,7 +1052,7 @@ void AgentClientStore::processComposerImage(
             });
 }
 
-void AgentClientStore::prepareComposerImageContent(
+void KodaClientStore::prepareComposerImageContent(
         const std::string& imageID,
         const std::string& selectionID) {
     ComposerImage* image = findComposerImage(imageID);
@@ -1063,7 +1063,7 @@ void AgentClientStore::prepareComposerImageContent(
 
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->prepareImage(
             image->sourcePath,
             imagePlatformForSelection(),
@@ -1176,7 +1176,7 @@ void AgentClientStore::prepareComposerImageContent(
             });
 }
 
-void AgentClientStore::finishComposerSelection(
+void KodaClientStore::finishComposerSelection(
         const std::string& imageID,
         const std::string& selectionID) {
     (void)imageID;
@@ -1190,7 +1190,7 @@ void AgentClientStore::finishComposerSelection(
     }
 }
 
-void AgentClientStore::removeComposerImage(const std::string& imageID) {
+void KodaClientStore::removeComposerImage(const std::string& imageID) {
     auto iterator = std::find_if(
             m_composerImages.begin(),
             m_composerImages.end(),
@@ -1213,7 +1213,7 @@ void AgentClientStore::removeComposerImage(const std::string& imageID) {
     notify(Change::Composer);
 }
 
-void AgentClientStore::clearComposerImages(bool keepPreviews) {
+void KodaClientStore::clearComposerImages(bool keepPreviews) {
     if (!keepPreviews) {
         for (const ComposerImage& image : m_composerImages) {
             if (image.previewPath.empty()) continue;
@@ -1231,7 +1231,7 @@ void AgentClientStore::clearComposerImages(bool keepPreviews) {
     m_composerImages.clear();
 }
 
-void AgentClientStore::clearEventStream() {
+void KodaClientStore::clearEventStream() {
     if (m_eventTask) {
         m_eventTask->cancel();
         m_eventTask.reset();
@@ -1240,12 +1240,12 @@ void AgentClientStore::clearEventStream() {
     m_reconnectScheduled = false;
 }
 
-void AgentClientStore::connectEvents(std::uint64_t generation) {
+void KodaClientStore::connectEvents(std::uint64_t generation) {
     if (m_currentSessionID.empty() || generation != m_sessionGeneration) return;
     clearEventStream();
 
     const std::string sessionID = m_currentSessionID;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     SessionEventHandlers handlers;
     handlers.onConnected = [weak, generation]() {
         postToMain([weak, generation]() {
@@ -1290,11 +1290,11 @@ void AgentClientStore::connectEvents(std::uint64_t generation) {
             std::move(handlers));
 }
 
-void AgentClientStore::scheduleReconnect(std::uint64_t generation) {
+void KodaClientStore::scheduleReconnect(std::uint64_t generation) {
     if (m_reconnectScheduled || m_currentSessionID.empty()) return;
     m_reconnectScheduled = true;
     const double reconnectAt = LFEngine::getInstance().getElapsedTime() + 1.5;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     LFEngine::getInstance().addFrameTask(
             [weak, generation, reconnectAt]() mutable {
                 auto self = weak.lock();
@@ -1312,7 +1312,7 @@ void AgentClientStore::scheduleReconnect(std::uint64_t generation) {
             });
 }
 
-void AgentClientStore::handleEvent(
+void KodaClientStore::handleEvent(
         AgentEvent event,
         std::uint64_t generation) {
     if (generation != m_sessionGeneration) return;
@@ -1509,7 +1509,7 @@ void AgentClientStore::handleEvent(
     if (changes) notify(changes);
 }
 
-void AgentClientStore::updateSessionFromEvent(const AgentEvent& event) {
+void KodaClientStore::updateSessionFromEvent(const AgentEvent& event) {
     Session* session = mutableCurrentSession();
     if (!session) return;
     if (event.timestamp > 0) {
@@ -1560,7 +1560,7 @@ void AgentClientStore::updateSessionFromEvent(const AgentEvent& event) {
     }
 }
 
-Message* AgentClientStore::findMessage(const std::string& messageID) {
+Message* KodaClientStore::findMessage(const std::string& messageID) {
     auto it = std::find_if(
             m_messages.begin(),
             m_messages.end(),
@@ -1570,7 +1570,7 @@ Message* AgentClientStore::findMessage(const std::string& messageID) {
     return it == m_messages.end() ? nullptr : &*it;
 }
 
-Part* AgentClientStore::ensurePart(
+Part* KodaClientStore::ensurePart(
         Message& message,
         long long index,
         const std::string& type) {
@@ -1584,11 +1584,11 @@ Part* AgentClientStore::ensurePart(
     return &part;
 }
 
-void AgentClientStore::refreshPermissions() {
+void KodaClientStore::refreshPermissions() {
     if (m_currentSessionID.empty()) return;
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->getPermissions(
             sessionID,
             [weak, sessionID, generation](ApiResponse response) mutable {
@@ -1611,11 +1611,11 @@ void AgentClientStore::refreshPermissions() {
             });
 }
 
-void AgentClientStore::refreshQuestions() {
+void KodaClientStore::refreshQuestions() {
     if (m_currentSessionID.empty()) return;
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->getQuestions(
             sessionID,
             [weak, sessionID, generation](ApiResponse response) mutable {
@@ -1637,11 +1637,11 @@ void AgentClientStore::refreshQuestions() {
             });
 }
 
-void AgentClientStore::refreshMessagesAndTask() {
+void KodaClientStore::refreshMessagesAndTask() {
     if (m_currentSessionID.empty()) return;
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
 
     m_api->getMessages(
             sessionID,
@@ -1682,7 +1682,7 @@ void AgentClientStore::refreshMessagesAndTask() {
             });
 }
 
-void AgentClientStore::createSessionAndSubmit(
+void KodaClientStore::createSessionAndSubmit(
         const std::string& text,
         ActionResult callback) {
     const Workspace* workspace = activeWorkspace();
@@ -1696,7 +1696,7 @@ void AgentClientStore::createSessionAndSubmit(
     m_promptSubmitting = true;
     const std::uint64_t generation = m_sessionGeneration;
     notify(Change::Composer);
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->createSession(
             workspace->directory,
             "新会话",
@@ -1759,7 +1759,7 @@ void AgentClientStore::createSessionAndSubmit(
             });
 }
 
-void AgentClientStore::submitPrompt(
+void KodaClientStore::submitPrompt(
         const std::string& text,
         ActionResult callback) {
     const std::string trimmed = [&text]() {
@@ -1803,7 +1803,7 @@ void AgentClientStore::submitPrompt(
     notify(Change::Composer);
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->sendPrompt(
             sessionID,
             trimmed,
@@ -1842,11 +1842,11 @@ void AgentClientStore::submitPrompt(
             });
 }
 
-void AgentClientStore::interrupt() {
+void KodaClientStore::interrupt() {
     if (m_currentSessionID.empty()) return;
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->interrupt(
             sessionID,
             [weak, sessionID, generation](ApiResponse response) mutable {
@@ -1870,14 +1870,14 @@ void AgentClientStore::interrupt() {
             });
 }
 
-void AgentClientStore::replyPermission(
+void KodaClientStore::replyPermission(
         const std::string& requestID,
         const std::string& reply,
         const std::string& feedback) {
     if (m_currentSessionID.empty()) return;
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->replyPermission(
             sessionID,
             requestID,
@@ -1900,7 +1900,7 @@ void AgentClientStore::replyPermission(
             });
 }
 
-void AgentClientStore::replyQuestion(
+void KodaClientStore::replyQuestion(
         const std::string& requestID,
         const std::vector<QuestionAnswer>& answers,
         ActionResult callback) {
@@ -1910,7 +1910,7 @@ void AgentClientStore::replyQuestion(
     }
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->replyQuestion(
             sessionID,
             requestID,
@@ -1942,7 +1942,7 @@ void AgentClientStore::replyQuestion(
             });
 }
 
-void AgentClientStore::requestSessionConfiguration(
+void KodaClientStore::requestSessionConfiguration(
         const std::string& modelConfigID,
         const std::string& promptProfileID,
         const std::string& reasoningEffort,
@@ -1957,7 +1957,7 @@ void AgentClientStore::requestSessionConfiguration(
     notify(Change::Composer);
     const std::string sessionID = m_currentSessionID;
     const std::uint64_t generation = m_sessionGeneration;
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->updateSessionConfiguration(
             sessionID,
             modelConfigID,
@@ -1996,7 +1996,7 @@ void AgentClientStore::requestSessionConfiguration(
             });
 }
 
-void AgentClientStore::setModelConfigID(const std::string& configID) {
+void KodaClientStore::setModelConfigID(const std::string& configID) {
     if (configID == m_modelConfigID) return;
     if (configurationLocked()) {
         setError("会话运行期间不能修改模型配置", Change::Composer);
@@ -2025,7 +2025,7 @@ void AgentClientStore::setModelConfigID(const std::string& configID) {
     }
 }
 
-void AgentClientStore::setPromptProfileID(const std::string& profileID) {
+void KodaClientStore::setPromptProfileID(const std::string& profileID) {
     if (profileID == m_promptProfileID) return;
     if (configurationLocked()) {
         setError("会话运行期间不能修改提示配置", Change::Composer);
@@ -2038,7 +2038,7 @@ void AgentClientStore::setPromptProfileID(const std::string& profileID) {
     }
 }
 
-void AgentClientStore::setReasoningEffort(const std::string& effort) {
+void KodaClientStore::setReasoningEffort(const std::string& effort) {
     if (effort == m_reasoningEffort) return;
     if (configurationLocked()) {
         setError("会话运行期间不能修改思考强度", Change::Composer);
@@ -2065,7 +2065,7 @@ void AgentClientStore::setReasoningEffort(const std::string& effort) {
     }
 }
 
-void AgentClientStore::setImagePlatformPreference(const std::string& platform) {
+void KodaClientStore::setImagePlatformPreference(const std::string& platform) {
     const bool available = std::any_of(
             m_imagePlatforms.platforms.begin(),
             m_imagePlatforms.platforms.end(),
@@ -2088,9 +2088,9 @@ void AgentClientStore::setImagePlatformPreference(const std::string& platform) {
     }
 }
 
-void AgentClientStore::refreshModelConfigs(
+void KodaClientStore::refreshModelConfigs(
         ConfigurationListCallback callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->getModelConfigs(
             [weak, callback = std::move(callback)](
                     ApiResponse response) mutable {
@@ -2136,10 +2136,10 @@ void AgentClientStore::refreshModelConfigs(
             });
 }
 
-void AgentClientStore::loadModelConfig(
+void KodaClientStore::loadModelConfig(
         const std::string& configID,
         ModelConfigCallback callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->getModelConfig(
             configID,
             [weak, callback = std::move(callback)](
@@ -2169,11 +2169,11 @@ void AgentClientStore::loadModelConfig(
             });
 }
 
-void AgentClientStore::saveModelConfig(
+void KodaClientStore::saveModelConfig(
         const std::string& configID,
         const ModelConfigDraft& draft,
         ModelConfigCallback callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     auto finish =
             [weak, callback = std::move(callback)](
                     ApiResponse response) mutable {
@@ -2237,10 +2237,10 @@ void AgentClientStore::saveModelConfig(
     }
 }
 
-void AgentClientStore::deleteModelConfig(
+void KodaClientStore::deleteModelConfig(
         const std::string& configID,
         ActionResult callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->deleteModelConfig(
             configID,
             [weak, configID, callback = std::move(callback)](
@@ -2284,11 +2284,11 @@ void AgentClientStore::deleteModelConfig(
             });
 }
 
-void AgentClientStore::testModelConfig(
+void KodaClientStore::testModelConfig(
         const std::string& configID,
         const ModelConfigDraft& draft,
         ModelConnectionTestCallback callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     auto finish =
             [weak, callback = std::move(callback)](
                     ApiResponse response) mutable {
@@ -2323,9 +2323,9 @@ void AgentClientStore::testModelConfig(
     }
 }
 
-void AgentClientStore::refreshPromptProfiles(
+void KodaClientStore::refreshPromptProfiles(
         ConfigurationListCallback callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->getPromptProfiles(
             [weak, callback = std::move(callback)](
                     ApiResponse response) mutable {
@@ -2368,10 +2368,10 @@ void AgentClientStore::refreshPromptProfiles(
             });
 }
 
-void AgentClientStore::loadPromptProfile(
+void KodaClientStore::loadPromptProfile(
         const std::string& profileID,
         PromptProfileCallback callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->getPromptProfile(
             profileID,
             [weak, callback = std::move(callback)](
@@ -2402,11 +2402,11 @@ void AgentClientStore::loadPromptProfile(
             });
 }
 
-void AgentClientStore::savePromptProfile(
+void KodaClientStore::savePromptProfile(
         const std::string& profileID,
         const PromptProfileDraft& draft,
         PromptProfileCallback callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     auto finish =
             [weak, callback = std::move(callback)](
                     ApiResponse response) mutable {
@@ -2467,10 +2467,10 @@ void AgentClientStore::savePromptProfile(
     }
 }
 
-void AgentClientStore::deletePromptProfile(
+void KodaClientStore::deletePromptProfile(
         const std::string& profileID,
         ActionResult callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->deletePromptProfile(
             profileID,
             [weak, profileID, callback = std::move(callback)](
@@ -2513,10 +2513,10 @@ void AgentClientStore::deletePromptProfile(
             });
 }
 
-void AgentClientStore::addWorkspace(
+void KodaClientStore::addWorkspace(
         const std::string& directory,
         ActionResult callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->addWorkspace(
             directory,
             [weak, callback](ApiResponse response) mutable {
@@ -2554,11 +2554,11 @@ void AgentClientStore::addWorkspace(
             });
 }
 
-void AgentClientStore::renameSession(
+void KodaClientStore::renameSession(
         const std::string& sessionID,
         const std::string& title,
         ActionResult callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->renameSession(
             sessionID,
             title,
@@ -2591,11 +2591,11 @@ void AgentClientStore::renameSession(
             });
 }
 
-void AgentClientStore::pinSession(
+void KodaClientStore::pinSession(
         const std::string& sessionID,
         bool pinned,
         ActionResult callback) {
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->pinSession(
             sessionID,
             pinned,
@@ -2628,7 +2628,7 @@ void AgentClientStore::pinSession(
             });
 }
 
-void AgentClientStore::deleteSession(
+void KodaClientStore::deleteSession(
         const std::string& sessionID,
         ActionResult callback) {
     if (sessionID == m_currentSessionID && m_running) {
@@ -2636,7 +2636,7 @@ void AgentClientStore::deleteSession(
         if (callback) callback(false);
         return;
     }
-    std::weak_ptr<AgentClientStore> weak = weak_from_this();
+    std::weak_ptr<KodaClientStore> weak = weak_from_this();
     m_api->deleteSession(
             sessionID,
             [weak, sessionID, callback](ApiResponse response) mutable {
@@ -2674,4 +2674,4 @@ void AgentClientStore::deleteSession(
             });
 }
 
-} // namespace agent_client
+} // namespace koda_client

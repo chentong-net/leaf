@@ -1,9 +1,9 @@
-#ifndef AGENT_CLIENT_KODA_SERVER_BACKGROUND_H
-#define AGENT_CLIENT_KODA_SERVER_BACKGROUND_H
+#ifndef KODA_CLIENT_KODA_SERVER_BACKGROUND_H
+#define KODA_CLIENT_KODA_SERVER_BACKGROUND_H
 
 #include <string>
 
-namespace agent_client {
+namespace koda_client {
 
 struct KodaServerBackgroundStatus {
     bool requested = false;
@@ -15,6 +15,6 @@ struct KodaServerBackgroundStatus {
 bool startServerInBackground(std::string& error);
 KodaServerBackgroundStatus kodaServerBackgroundStatus();
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_KODA_SERVER_BACKGROUND_H
+#endif // KODA_CLIENT_KODA_SERVER_BACKGROUND_H

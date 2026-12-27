@@ -1,11 +1,11 @@
-#ifndef AGENT_CLIENT_SSE_PARSER_H
-#define AGENT_CLIENT_SSE_PARSER_H
+#ifndef KODA_CLIENT_SSE_PARSER_H
+#define KODA_CLIENT_SSE_PARSER_H
 
 #include <functional>
 #include <string>
 #include <string_view>
 
-namespace agent_client {
+namespace koda_client {
 
 struct SseEvent {
     std::string event;
@@ -31,6 +31,6 @@ private:
     std::string m_data;
 };
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_SSE_PARSER_H
+#endif // KODA_CLIENT_SSE_PARSER_H

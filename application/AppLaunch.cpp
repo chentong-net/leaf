@@ -1,4 +1,4 @@
-#include "AgentClient.h"
+#include "KodaClient.h"
 #include "ComponentLab.h"
 #include "IndexPage.h"
 #include "LFEngine.h"
@@ -10,7 +10,7 @@
 #include <memory>
 
 void cmdArgs(int argc, char** argv) {
-    agent_client::initializeFromCommandLine(argc, argv);
+    koda_client::initializeFromCommandLine(argc, argv);
 }
 
 namespace {
@@ -37,7 +37,7 @@ void openKoda(const std::shared_ptr<LFNavigator>& navigator) {
 
     auto pending = std::make_shared<PendingPage>();
     pending->navigator = navigator;
-    LFNode::Ptr loadingRoot = agent_client::start(
+    LFNode::Ptr loadingRoot = koda_client::start(
             [pending](LFNode::Ptr root) {
                 auto page = asPage(root, 0xFFFFFFFF);
                 LFEngine::getInstance().addFrameTask([pending, page]() {
@@ -93,7 +93,7 @@ LFNode::Ptr createAppRoot() {
         auto navigator = LFNavigator::create();
         auto index = IndexPage::create();
         std::weak_ptr<LFNavigator> weakNavigator = navigator;
-        if (agent_client::isAvailable()) {
+        if (koda_client::isAvailable()) {
             index->addEntry("examples.entry.koda", [weakNavigator]() {
                 openKoda(weakNavigator.lock());
             });

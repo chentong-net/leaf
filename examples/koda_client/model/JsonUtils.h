@@ -1,5 +1,5 @@
-#ifndef AGENT_CLIENT_JSON_UTILS_H
-#define AGENT_CLIENT_JSON_UTILS_H
+#ifndef KODA_CLIENT_JSON_UTILS_H
+#define KODA_CLIENT_JSON_UTILS_H
 
 #include "LFJSONParser.h"
 
@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-namespace agent_client {
+namespace koda_client {
 
 std::string jsonQuote(std::string_view value);
 std::string compactJson(const LFJSONValue& value, size_t maxLength = 0);
@@ -38,6 +38,6 @@ private:
     bool m_afterKey = false;
 };
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_JSON_UTILS_H
+#endif // KODA_CLIENT_JSON_UTILS_H

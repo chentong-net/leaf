@@ -1,5 +1,5 @@
-#ifndef AGENT_CLIENT_STORE_H
-#define AGENT_CLIENT_STORE_H
+#ifndef KODA_CLIENT_STORE_H
+#define KODA_CLIENT_STORE_H
 
 #include "AgentModels.h"
 #include "KodaServerApi.h"
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace agent_client {
+namespace koda_client {
 
 enum class Change : std::uint32_t {
     Connection = 1u << 0,
@@ -82,13 +82,13 @@ inline ChangeFlags& operator|=(ChangeFlags& lhs, Change rhs) {
     return lhs;
 }
 
-class AgentClientStore final
-        : public std::enable_shared_from_this<AgentClientStore> {
+class KodaClientStore final
+        : public std::enable_shared_from_this<KodaClientStore> {
 public:
-    static std::shared_ptr<AgentClientStore> create(
+    static std::shared_ptr<KodaClientStore> create(
             std::string baseUrl);
 
-    ~AgentClientStore();
+    ~KodaClientStore();
 
     void setChangeHandler(ChangeHandler handler);
     void connect();
@@ -223,7 +223,7 @@ public:
             ActionResult callback = nullptr);
 
 private:
-    AgentClientStore(std::string baseUrl);
+    KodaClientStore(std::string baseUrl);
 
     void notify(Change change) {
         notify(static_cast<ChangeFlags>(change));
@@ -330,6 +330,6 @@ private:
 
 };
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_STORE_H
+#endif // KODA_CLIENT_STORE_H

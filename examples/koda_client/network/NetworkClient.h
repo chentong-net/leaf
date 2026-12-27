@@ -1,5 +1,5 @@
-#ifndef AGENT_CLIENT_NETWORK_CLIENT_H
-#define AGENT_CLIENT_NETWORK_CLIENT_H
+#ifndef KODA_CLIENT_NETWORK_CLIENT_H
+#define KODA_CLIENT_NETWORK_CLIENT_H
 
 #include <functional>
 #include <memory>
@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace agent_client {
+namespace koda_client {
 
 enum class HttpMethod {
     Get,
@@ -79,6 +79,6 @@ public:
             NetworkStreamCompleteHandler onComplete) = 0;
 };
 
-} // namespace agent_client
+} // namespace koda_client
 
-#endif // AGENT_CLIENT_NETWORK_CLIENT_H
+#endif // KODA_CLIENT_NETWORK_CLIENT_H
