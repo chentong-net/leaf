@@ -671,7 +671,9 @@ void AgentSettingsPanel::rebuildMobileOverview() {
     address->setFlexShrink(1.0f);
     address->setMaxLines(1);
     serverRow->addChild(address);
-    const uint32_t connectionColor = m_store->connected()
+    const bool connected =
+            m_store->connected() || m_store->serverConnected();
+    const uint32_t connectionColor = connected
             ? theme::kSuccess
             : theme::kDanger;
     auto dot = LFBox::create();
@@ -681,7 +683,7 @@ void AgentSettingsPanel::rebuildMobileOverview() {
     dot->setBackgroundColor(connectionColor);
     serverRow->addChild(dot);
     serverRow->addChild(makeText(
-            m_store->connected() ? "已连接" : "未连接",
+            connected ? "已连接" : "未连接",
             11.5f,
             connectionColor,
             LFFontWeight::Medium));
@@ -767,11 +769,14 @@ void AgentSettingsPanel::rebuild() {
         loading->setMargin(LFLayoutEdge::Top, 56.0f);
         content->addChild(loading);
     } else {
-        auto modelSection = addSection(
-                content,
-                "模型配置",
-                "新会话默认使用列表第一项");
+        auto modelSection = m_mobile
+                ? addSection(content, "模型信息")
+                : addSection(
+                          content,
+                          "模型配置",
+                          "新会话默认使用列表第一项");
 
+        if (!m_mobile) {
         auto actions = LFLinear::createHorizontal();
         actions->matchParentWidth();
         actions->wrapContentHeight();
@@ -847,6 +852,7 @@ void AgentSettingsPanel::rebuild() {
                     11.5f,
                     theme::kTextDim,
                     LFFontWeight::Medium));
+        }
         }
 
         auto modelGrid = makeGrid(m_mobile);
