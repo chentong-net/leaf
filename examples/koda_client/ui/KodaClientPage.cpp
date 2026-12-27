@@ -920,10 +920,14 @@ void KodaClientPage::updateSendEnabled() {
     m_sendButton->setEnabled(canSend);
     m_sendButton->setBackgroundColor(
             LFButtonState::Normal,
-            canSend ? theme::kText : theme::kBorderStrong);
+            canSend ? theme::kAccentSoft : theme::kHover);
+    m_sendButton->setBackgroundColor(
+            LFButtonState::Pressed,
+            theme::kBorderStrong);
     m_sendButton->setBackgroundColor(
             LFButtonState::Disabled,
-            canSend ? theme::kText : theme::kTextFaint);
+            theme::kHover);
+    m_sendButton->setTextColor(theme::kText);
 }
 
 void KodaClientPage::updateInputHeight() {
