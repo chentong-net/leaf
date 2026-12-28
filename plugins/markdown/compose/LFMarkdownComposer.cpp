@@ -4,6 +4,7 @@
 #include "view/base/LFImage.h"
 #include "view/base/LFText.h"
 #include "view/layout/LFBox.h"
+#include "text/LFTextLayout.h"
 
 #include <algorithm>
 #include <functional>
@@ -45,6 +46,33 @@ bool containsImage(const std::vector<LFMarkdownInline>& inlines) {
         }
     }
     return false;
+}
+
+std::vector<std::string> flexibleTextTokens(std::string_view text) {
+    std::vector<std::string> tokens;
+    std::string current;
+    size_t begin = 0;
+    while (begin < text.size()) {
+        size_t end = LFNextGraphemeBoundary(text, begin);
+        if (end <= begin) end = begin + 1;
+        const std::string_view grapheme = text.substr(begin, end - begin);
+        const unsigned char first = static_cast<unsigned char>(grapheme.front());
+        if (grapheme.size() == 1 &&
+            (grapheme.front() == ' ' || grapheme.front() == '\t')) {
+            current.append(grapheme);
+        } else if (first >= 0x80) {
+            if (!current.empty()) {
+                tokens.push_back(std::move(current));
+                current.clear();
+            }
+            tokens.emplace_back(grapheme);
+        } else {
+            current.append(grapheme);
+        }
+        begin = end;
+    }
+    if (!current.empty()) tokens.push_back(std::move(current));
+    return tokens;
 }
 
 void appendBlock(const std::shared_ptr<LFLinear>& parent,
@@ -643,12 +671,23 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeFlexibleInlineFlow(
                 ? value.size() - begin
                 : end - begin;
             const std::string segment = value.substr(begin, length);
-            appendSegment(
-                segment,
-                style,
-                compressTrailingPunctuation &&
-                    endsWithIdeographicComma(segment)
-            );
+            if (style.code) {
+                appendSegment(
+                    segment,
+                    style,
+                    compressTrailingPunctuation &&
+                        endsWithIdeographicComma(segment)
+                );
+            } else {
+                for (const std::string& token : flexibleTextTokens(segment)) {
+                    appendSegment(
+                        token,
+                        style,
+                        compressTrailingPunctuation &&
+                            endsWithIdeographicComma(token)
+                    );
+                }
+            }
             if (end == std::string::npos) break;
             row.reset();
             begin = end + 1;
