@@ -29,5 +29,6 @@ target_link_libraries(reader-app
         leaf-core
         file-picker
         path-provider
+        local-time
         my-profile
 )

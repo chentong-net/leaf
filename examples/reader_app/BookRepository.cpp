@@ -449,7 +449,6 @@ bool BookRepository::upsertBook(const BookRecord& incoming) {
     auto sameBook = [&book](const BookRecord& item) {
         if (!book.id.empty() && item.id == book.id) return true;
         if (!book.filePath.empty() && item.filePath == book.filePath) return true;
-        if (!book.title.empty() && item.title == book.title && book.size > 0 && item.size == book.size) return true;
         return false;
     };
 

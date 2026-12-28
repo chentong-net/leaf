@@ -5,10 +5,10 @@
 #include "BookImportService.h"
 
 #include "BookRepository.h"
+#include "LFLocalTime.h"
 #include "LFMainDispatcher.h"
 
 #include <algorithm>
-#include <atomic>
 #include <chrono>
 #include <cctype>
 #include <filesystem>
@@ -104,11 +104,30 @@ std::string sanitizeFileName(const std::string& fileName) {
     return out;
 }
 
-std::string makeUniquePrefix() {
-    static std::atomic<uint64_t> counter{1};
-    const auto now = std::chrono::system_clock::now().time_since_epoch();
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
-    return std::to_string(ms) + "_" + std::to_string(counter.fetch_add(1));
+std::string makeBookId(const std::string& stem) {
+    return "book_" + stem;
+}
+
+bool isBookStemAvailable(const std::string& booksDirectory,
+                         const std::string& stem,
+                         const std::string& extension) {
+    if (fileExists(joinPath(booksDirectory, stem + extension))) {
+        return false;
+    }
+
+    BookRecord existingBook;
+    return !BookRepository::getInstance().findBook(makeBookId(stem), existingBook);
+}
+
+std::string makeUniqueBookStem(const std::string& booksDirectory,
+                               const std::string& extension) {
+    const std::string timestamp = std::to_string(LFLocalTime::nowMillis());
+    std::string stem = timestamp;
+    uint64_t suffix = 2;
+    while (!isBookStemAvailable(booksDirectory, stem, extension)) {
+        stem = timestamp + "_" + std::to_string(suffix++);
+    }
+    return stem;
 }
 
 double nowSeconds() {
@@ -162,6 +181,7 @@ void persistImportedBook(BookImportResult& result) {
 struct FdCopyContext {
     LFFileInfo source;
     std::string destPath;
+    std::string bookId;
     std::string safeTitle;
     std::string mimeType;
     size_t offset = 0;
@@ -200,7 +220,7 @@ void finishFdCopySuccess(const std::shared_ptr<FdCopyContext>& context) {
 
     BookImportResult result;
     result.ok = true;
-    result.book.id = "book_" + makeUniquePrefix();
+    result.book.id = context->bookId;
     result.book.title = context->safeTitle;
     result.book.filePath = context->destPath;
     result.book.mimeType = context->mimeType;
@@ -295,22 +315,18 @@ void BookImportService::importPickedFile(const LFFileInfo& sourceFile,
         return;
     }
 
-    const std::string sourceName = !sourceFile.name.empty() ? sourceFile.name : fileNameFromPath(sourceFile.path);
-    const std::string safeName = sanitizeFileName(sourceName);
-    const std::string title = trimExtension(safeName);
-    std::string destPath = joinPath(booksDirectory, safeName);
-    if (fileExists(destPath)) {
-        std::string baseName;
-        std::string extension;
-        splitFileNameAndExtension(safeName, &baseName, &extension);
-        if (baseName.empty()) {
-            baseName = "book";
-        }
+    const std::string sourceName = !sourceFile.name.empty() ? sourceFile.name : sourceFile.path;
+    const std::string originalName = fileNameFromPath(sourceName);
+    const std::string safeName = sanitizeFileName(originalName);
+    std::string safeBaseName;
+    std::string extension;
+    splitFileNameAndExtension(safeName, &safeBaseName, &extension);
 
-        do {
-            destPath = joinPath(booksDirectory, baseName + "_" + makeUniquePrefix() + extension);
-        } while (fileExists(destPath));
-    }
+    const std::string originalTitle = trimExtension(originalName);
+    const std::string title = originalTitle.empty() ? safeBaseName : originalTitle;
+    const std::string stem = makeUniqueBookStem(booksDirectory, extension);
+    const std::string bookId = makeBookId(stem);
+    const std::string destPath = joinPath(booksDirectory, stem + extension);
 
     auto outFile = std::make_shared<std::ofstream>(std::filesystem::u8path(destPath), std::ios::binary | std::ios::trunc);
     if (!outFile->is_open()) {
@@ -341,7 +357,7 @@ void BookImportService::importPickedFile(const LFFileInfo& sourceFile,
 
         BookImportResult result;
         result.ok = true;
-        result.book.id = "book_" + makeUniquePrefix();
+        result.book.id = bookId;
         result.book.title = title;
         result.book.filePath = destPath;
         result.book.mimeType = sourceFile.mimeType;
@@ -364,6 +380,7 @@ void BookImportService::importPickedFile(const LFFileInfo& sourceFile,
     auto context = std::make_shared<FdCopyContext>();
     context->source = sourceFile;
     context->destPath = destPath;
+    context->bookId = bookId;
     context->safeTitle = title;
     context->mimeType = sourceFile.mimeType;
     context->outFile = outFile;
