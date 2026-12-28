@@ -27,13 +27,17 @@ private:
     void addBookEntry(const BookRecord& book, int index);
     void startImportBook();
     void openBook(const BookRecord& book);
+    void showDeleteConfirmation(const std::string& bookId);
+    void deleteBook(const std::string& bookId);
     void setStatusText(const std::string& text, uint32_t color);
 
     std::shared_ptr<LFText> m_statusText;
     std::shared_ptr<LFGrid> m_grid;
+    std::shared_ptr<LFOverlay> m_deleteOverlay;
     std::vector<LFNode::Ptr> m_gridItems;
     std::vector<BookRecord> m_books;
     std::string m_booksDirectory;
+    std::string m_pendingDeleteBookId;
     bool m_importing = false;
     bool m_openingBook = false;
 };

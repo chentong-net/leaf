@@ -243,6 +243,27 @@ bool resolveStoredBookPath(const std::string& rootDirectory,
     return true;
 }
 
+bool makeDeletionPath(const std::filesystem::path& filePath,
+                      std::filesystem::path* deletionPath) {
+    if (!deletionPath || filePath.empty()) {
+        return false;
+    }
+
+    std::filesystem::path candidate = filePath;
+    candidate += ".deleting";
+    std::error_code ec;
+    for (uint64_t suffix = 2; std::filesystem::exists(candidate, ec) && !ec; ++suffix) {
+        candidate = filePath;
+        candidate += ".deleting." + std::to_string(suffix);
+    }
+    if (ec) {
+        return false;
+    }
+
+    *deletionPath = std::move(candidate);
+    return true;
+}
+
 std::string joinPath(const std::string& base, const std::string& child) {
     if (base.empty()) return child;
     if (child.empty()) return base;
@@ -461,22 +482,51 @@ bool BookRepository::removeBook(const std::string& bookId) {
         return false;
     }
 
-    const std::vector<BookRecord> previousBooks = m_books;
-    const auto oldSize = m_books.size();
-    m_books.erase(
-        std::remove_if(m_books.begin(), m_books.end(), [&bookId](const BookRecord& book) {
-            return book.id == bookId;
-        }),
-        m_books.end()
-    );
-
-    if (m_books.size() == oldSize) {
+    const auto bookIt = std::find_if(m_books.begin(), m_books.end(), [&bookId](const BookRecord& book) {
+        return book.id == bookId;
+    });
+    if (bookIt == m_books.end()) {
         return false;
     }
 
+    std::filesystem::path storedPath;
+    if (!makeStoredBookPath(m_rootDirectory, bookIt->filePath, &storedPath)) {
+        return false;
+    }
+
+    const std::filesystem::path filePath =
+            (std::filesystem::u8path(m_rootDirectory) / storedPath).lexically_normal();
+    std::error_code ec;
+    const bool fileExists = std::filesystem::exists(filePath, ec);
+    if (ec) {
+        return false;
+    }
+
+    std::filesystem::path deletionPath;
+    if (fileExists) {
+        if (!makeDeletionPath(filePath, &deletionPath)) {
+            return false;
+        }
+        std::filesystem::rename(filePath, deletionPath, ec);
+        if (ec) {
+            return false;
+        }
+    }
+
+    const std::vector<BookRecord> previousBooks = m_books;
+    m_books.erase(bookIt);
     if (!persistToDiskLocked()) {
         m_books = previousBooks;
+        if (fileExists) {
+            std::error_code rollbackError;
+            std::filesystem::rename(deletionPath, filePath, rollbackError);
+        }
         return false;
+    }
+
+    if (fileExists) {
+        std::error_code cleanupError;
+        std::filesystem::remove(deletionPath, cleanupError);
     }
     return true;
 }
