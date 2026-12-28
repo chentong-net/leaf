@@ -667,7 +667,6 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
                     maximumFittingEnd = low;
                 }
 
-                bool forcedWithoutRule = false;
                 if (maximumFittingEnd == paragraphEnd) {
                     chosenRawEnd = paragraphEnd;
                 } else {
@@ -702,7 +701,6 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
                         chosenRawEnd = maximumFittingEnd > cursor
                                 ? maximumFittingEnd
                                 : std::min(cursor + 1, paragraphEnd);
-                        forcedWithoutRule = true;
                     }
                 }
 
@@ -715,15 +713,15 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
                 );
                 foundFit = true;
 
-                if (forcedWithoutRule) {
-                    while (chosenRawEnd < paragraphEnd &&
-                           units[chosenRawEnd].closingPunctuation) {
-                        ++chosenRawEnd;
-                        chosenDrawEnd = chosenRawEnd;
-                        chosenLine = makeLine(
-                            text, units, cursor, chosenDrawEnd, measureLine
-                        );
-                    }
+                // 闭合标点不能作为自动换行后的首字；即使规则允许该边界，也将其
+                // 悬挂在前一行末尾，与默认断行路径和应急断行路径保持一致。
+                while (chosenRawEnd < paragraphEnd &&
+                       units[chosenRawEnd].closingPunctuation) {
+                    ++chosenRawEnd;
+                    chosenDrawEnd = chosenRawEnd;
+                    chosenLine = makeLine(
+                        text, units, cursor, chosenDrawEnd, measureLine
+                    );
                 }
             } else {
                 for (size_t candidateEnd = cursor + 1;
