@@ -1,21 +1,20 @@
-//
-// Cross-platform Markdown view composed from existing Leaf components.
-//
-
-#ifndef LEAF_LFMARKDOWNVIEW_H
-#define LEAF_LFMARKDOWNVIEW_H
+#ifndef LEAF_LFMARKDOWNTHEME_H
+#define LEAF_LFMARKDOWNTHEME_H
 
 #include "text/LFFont.h"
-#include "view/layout/LFBox.h"
 
 #include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
 
-class LFLinear;
-class LFScrollView;
+using LFMarkdownLinkCallback = std::function<void(const std::string&)>;
 
+/**
+ * Markdown 展示配置。
+ *
+ * 主题只描述颜色、字体和间距，不保存组件状态，也不参与语法解析。
+ */
 struct LFMarkdownTheme {
     uint32_t backgroundColor = 0xFFFFFFFF;
     uint32_t textColor = 0xFF1F2937;
@@ -61,32 +60,4 @@ struct LFMarkdownTheme {
     float cjkPunctuationCompression = 0.2f;
 };
 
-class LFMarkdownView : public LFBox {
-public:
-    using Ptr = std::shared_ptr<LFMarkdownView>;
-    using LinkCallback = std::function<void(const std::string&)>;
-
-    static Ptr create();
-
-    LFMarkdownView();
-    ~LFMarkdownView() override = default;
-
-    void setMarkdown(const std::string& markdown);
-    const std::string& getMarkdown() const { return m_markdown; }
-
-    void setTheme(const LFMarkdownTheme& theme);
-    const LFMarkdownTheme& getTheme() const { return m_theme; }
-
-    void setOnLinkTap(LinkCallback callback);
-
-private:
-    void rebuild();
-
-    std::string m_markdown;
-    LFMarkdownTheme m_theme;
-    LinkCallback m_onLinkTap;
-    std::shared_ptr<LFScrollView> m_scrollView;
-    std::shared_ptr<LFLinear> m_content;
-};
-
-#endif // LEAF_LFMARKDOWNVIEW_H
+#endif // LEAF_LFMARKDOWNTHEME_H

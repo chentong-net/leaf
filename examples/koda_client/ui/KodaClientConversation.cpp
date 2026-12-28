@@ -2,8 +2,8 @@
 
 #include "AgentTheme.h"
 #include "KodaUI.h"
-#include "LFMarkdownParser.h"
-#include "LFMarkdownRenderer.h"
+#include "compose/LFMarkdownComposer.h"
+#include "parser/LFMarkdownParser.h"
 #include "text/LFTextLayout.h"
 
 #include <algorithm>
@@ -91,13 +91,13 @@ LFNode::Ptr createMarkdown(const std::string& markdown) {
     host->matchParentWidth();
     host->wrapContentHeight();
 
-    LFMarkdownView::LinkCallback onLinkTap =
+    LFMarkdownLinkCallback onLinkTap =
             [](const std::string& destination) {
                 LF_LOGI("Agent client link: %s", destination.c_str());
             };
     LFMarkdownTheme markdownThemeValue = markdownTheme();
-    LFMarkdownRenderer renderer(markdownThemeValue, onLinkTap);
-    host->addChild(renderer.render(LFMarkdownParser::parse(markdown)));
+    LFMarkdownComposer composer(markdownThemeValue, onLinkTap);
+    host->addChild(composer.compose(LFMarkdownParser::parse(markdown)));
     return host;
 }
 

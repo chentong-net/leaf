@@ -5,7 +5,7 @@
 #ifndef LEAF_LFMARKDOWNPARSER_H
 #define LEAF_LFMARKDOWNPARSER_H
 
-#include "LFMarkdownDocument.h"
+#include "model/LFMarkdownDocument.h"
 
 #include <string>
 

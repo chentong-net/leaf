@@ -1,7 +1,6 @@
-#include "LFMarkdownRenderer.h"
+#include "LFMarkdownComposer.h"
 
-#include "LFMarkdownInlineView.h"
-#include "event/LFEvent.h"
+#include "view/base/LFRichText.h"
 #include "view/base/LFImage.h"
 #include "view/base/LFText.h"
 #include "view/layout/LFBox.h"
@@ -15,6 +14,11 @@ namespace {
 
 constexpr std::string_view kIdeographicComma = "\xE3\x80\x81";
 constexpr float kNominalLineHeight = 1.2f;
+constexpr float kInlineCodeFontScale = 0.92f;
+constexpr float kInlineCodePaddingX = 4.0f;
+constexpr float kInlineCodePaddingY = 1.0f;
+constexpr float kInlineCodeCornerRadius = 3.0f;
+constexpr char kEmptyLinkAction[] = "\x1Fleaf-markdown-empty-link";
 
 bool endsWithIdeographicComma(const std::string& text) {
     return text.size() >= kIdeographicComma.size() &&
@@ -53,32 +57,32 @@ void appendBlock(const std::shared_ptr<LFLinear>& parent,
 
 } // namespace
 
-LFMarkdownRenderer::LFMarkdownRenderer(
+LFMarkdownComposer::LFMarkdownComposer(
         const LFMarkdownTheme& theme,
-        const LFMarkdownView::LinkCallback& onLinkTap)
+        const LFMarkdownLinkCallback& onLinkTap)
     : m_theme(theme)
     , m_onLinkTap(onLinkTap) {
 }
 
-std::shared_ptr<LFLinear> LFMarkdownRenderer::render(
+std::shared_ptr<LFLinear> LFMarkdownComposer::compose(
         const LFMarkdownDocument& document) const {
     auto root = LFLinear::createVertical();
     root->matchParentWidth();
     root->wrapContentHeight();
     root->setPadding(LFLayoutEdge::All, m_theme.contentPadding);
 
-    renderBlocks(document.blocks, root, m_theme.blockSpacing);
+    composeBlocks(document.blocks, root, m_theme.blockSpacing);
     return root;
 }
 
-void LFMarkdownRenderer::renderBlocks(
+void LFMarkdownComposer::composeBlocks(
         const std::vector<LFMarkdownBlock>& blocks,
         const std::shared_ptr<LFLinear>& parent,
         float defaultGap) const {
     for (size_t index = 0; index < blocks.size(); ++index) {
         const LFMarkdownBlock* next =
             index + 1 < blocks.size() ? &blocks[index + 1] : nullptr;
-        renderBlock(
+        composeBlock(
             blocks[index],
             parent,
             spacingAfterBlock(blocks[index], next, defaultGap)
@@ -86,39 +90,39 @@ void LFMarkdownRenderer::renderBlocks(
     }
 }
 
-void LFMarkdownRenderer::renderBlock(
+void LFMarkdownComposer::composeBlock(
         const LFMarkdownBlock& block,
         const std::shared_ptr<LFLinear>& parent,
         float blockGap) const {
     switch (block.type) {
         case LFMarkdownBlockType::Paragraph:
-            renderParagraph(block, parent, blockGap);
+            composeParagraph(block, parent, blockGap);
             break;
         case LFMarkdownBlockType::Heading:
-            renderHeading(block, parent);
+            composeHeading(block, parent);
             break;
         case LFMarkdownBlockType::Quote:
-            renderQuote(block, parent, blockGap);
+            composeQuote(block, parent, blockGap);
             break;
         case LFMarkdownBlockType::UnorderedList:
         case LFMarkdownBlockType::OrderedList:
-            renderList(block, parent, blockGap);
+            composeList(block, parent, blockGap);
             break;
         case LFMarkdownBlockType::CodeBlock:
-            renderCodeBlock(block, parent, blockGap);
+            composeCodeBlock(block, parent, blockGap);
             break;
         case LFMarkdownBlockType::ThematicBreak:
-            renderThematicBreak(parent, blockGap);
+            composeThematicBreak(parent, blockGap);
             break;
         case LFMarkdownBlockType::Table:
-            renderTable(block, parent, blockGap);
+            composeTable(block, parent, blockGap);
             break;
         case LFMarkdownBlockType::ListItem:
             break;
     }
 }
 
-void LFMarkdownRenderer::renderParagraph(
+void LFMarkdownComposer::composeParagraph(
         const LFMarkdownBlock& block,
         const std::shared_ptr<LFLinear>& parent,
         float bottomSpacing) const {
@@ -137,18 +141,18 @@ void LFMarkdownRenderer::renderParagraph(
         break;
     }
     if (standaloneImage && !hasOtherContent) {
-        renderImageBlock(*standaloneImage, parent);
+        composeImageBlock(*standaloneImage, parent);
         return;
     }
 
     appendBlock(
         parent,
-        renderInlineFlow(block.inlines, m_theme.bodyFontSize, m_theme.textColor),
+        composeInlineFlow(block.inlines, m_theme.bodyFontSize, m_theme.textColor),
         bottomSpacing
     );
 }
 
-void LFMarkdownRenderer::renderHeading(
+void LFMarkdownComposer::composeHeading(
         const LFMarkdownBlock& block,
         const std::shared_ptr<LFLinear>& parent) const {
     const int index = std::clamp(block.level - 1, 0, 5);
@@ -164,7 +168,7 @@ void LFMarkdownRenderer::renderHeading(
     appendBlock(parent, text, m_theme.headingSpacing);
 }
 
-void LFMarkdownRenderer::renderQuote(
+void LFMarkdownComposer::composeQuote(
         const LFMarkdownBlock& block,
         const std::shared_ptr<LFLinear>& parent,
         float blockGap) const {
@@ -188,13 +192,13 @@ void LFMarkdownRenderer::renderQuote(
     content->setPadding(LFLayoutEdge::Top, m_theme.quoteVerticalPadding);
     content->setPadding(LFLayoutEdge::Bottom, m_theme.quoteVerticalPadding);
     content->setBackgroundColor(m_theme.quoteBackgroundColor);
-    renderBlocks(block.children, content, m_theme.quoteBlockSpacing);
+    composeBlocks(block.children, content, m_theme.quoteBlockSpacing);
     row->addChild(content);
 
     appendBlock(parent, row, blockGap);
 }
 
-void LFMarkdownRenderer::renderList(
+void LFMarkdownComposer::composeList(
         const LFMarkdownBlock& block,
         const std::shared_ptr<LFLinear>& parent,
         float bottomSpacing) const {
@@ -232,7 +236,7 @@ void LFMarkdownRenderer::renderList(
         content->setFlexGrow(1.0f);
         content->setFlexShrink(1.0f);
         content->wrapContentHeight();
-        renderBlocks(item.children, content, m_theme.listItemSpacing);
+        composeBlocks(item.children, content, m_theme.listItemSpacing);
         row->addChild(content);
         if (index + 1 < block.children.size()) {
             row->setMargin(LFLayoutEdge::Bottom, m_theme.listItemSpacing);
@@ -243,7 +247,7 @@ void LFMarkdownRenderer::renderList(
     appendBlock(parent, list, bottomSpacing);
 }
 
-float LFMarkdownRenderer::spacingAfterBlock(
+float LFMarkdownComposer::spacingAfterBlock(
         const LFMarkdownBlock& current,
         const LFMarkdownBlock* next,
         float defaultGap) const {
@@ -264,7 +268,7 @@ float LFMarkdownRenderer::spacingAfterBlock(
     return defaultGap;
 }
 
-void LFMarkdownRenderer::renderCodeBlock(
+void LFMarkdownComposer::composeCodeBlock(
         const LFMarkdownBlock& block,
         const std::shared_ptr<LFLinear>& parent,
         float blockGap) const {
@@ -287,7 +291,7 @@ void LFMarkdownRenderer::renderCodeBlock(
     appendBlock(parent, box, blockGap);
 }
 
-void LFMarkdownRenderer::renderThematicBreak(
+void LFMarkdownComposer::composeThematicBreak(
         const std::shared_ptr<LFLinear>& parent,
         float blockGap) const {
     auto divider = LFBox::create();
@@ -298,7 +302,7 @@ void LFMarkdownRenderer::renderThematicBreak(
     appendBlock(parent, divider, blockGap);
 }
 
-void LFMarkdownRenderer::renderTable(
+void LFMarkdownComposer::composeTable(
         const LFMarkdownBlock& block,
         const std::shared_ptr<LFLinear>& parent,
         float blockGap) const {
@@ -392,7 +396,7 @@ void LFMarkdownRenderer::renderTable(
     appendBlock(parent, table, blockGap);
 }
 
-void LFMarkdownRenderer::renderImageBlock(
+void LFMarkdownComposer::composeImageBlock(
         const LFMarkdownInline& imageValue,
         const std::shared_ptr<LFLinear>& parent) const {
     auto image = std::make_shared<LFImage>();
@@ -405,33 +409,124 @@ void LFMarkdownRenderer::renderImageBlock(
     appendBlock(parent, image, m_theme.blockSpacing);
 }
 
-std::shared_ptr<LFNode> LFMarkdownRenderer::renderInlineFlow(
+std::shared_ptr<LFNode> LFMarkdownComposer::composeInlineFlow(
         const std::vector<LFMarkdownInline>& inlines,
         float fontSize,
         uint32_t textColor,
         LFMarkdownTextAlign align) const {
     if (containsImage(inlines)) {
-        return renderFlexibleInlineFlow(inlines, fontSize, textColor, align);
+        return composeFlexibleInlineFlow(inlines, fontSize, textColor, align);
     }
-    return LFMarkdownInlineView::create(
-        inlines,
-        m_theme.fontFamily,
-        m_theme.codeFontFamily,
-        m_theme.boldWeight,
-        fontSize,
-        m_theme.lineHeight,
-        textColor,
-        m_theme.boldTextColor,
-        m_theme.italicTextColor,
-        m_theme.linkColor,
-        m_theme.inlineCodeTextColor,
-        m_theme.inlineCodeBackgroundColor,
-        align,
-        m_onLinkTap
+
+    std::vector<LFRichTextRun> runs;
+    struct Style {
+        bool bold = false;
+        bool italic = false;
+        bool code = false;
+        bool link = false;
+        std::string destination;
+    };
+
+    auto append = [&](const std::string& value, const Style& style) {
+        if (value.empty()) return;
+
+        LFRichTextStyle richStyle;
+        richStyle.fontFamily = style.code
+                ? m_theme.codeFontFamily
+                : m_theme.fontFamily;
+        richStyle.fontSize = style.code
+                ? std::max(1.0f, fontSize * kInlineCodeFontScale)
+                : fontSize;
+        richStyle.fontWeight = style.bold
+                ? m_theme.boldWeight
+                : LFFontWeight::Regular;
+        richStyle.italic = style.italic;
+        richStyle.hoverUnderline = style.link;
+        richStyle.textColor = textColor;
+        if (style.link) {
+            richStyle.textColor = m_theme.linkColor;
+        } else if (style.code) {
+            richStyle.textColor = m_theme.inlineCodeTextColor;
+        } else if (style.bold) {
+            richStyle.textColor = m_theme.boldTextColor;
+        } else if (style.italic) {
+            richStyle.textColor = m_theme.italicTextColor;
+        }
+        if (style.code) {
+            richStyle.backgroundColor = m_theme.inlineCodeBackgroundColor;
+            richStyle.backgroundPaddingX = kInlineCodePaddingX;
+            richStyle.backgroundPaddingY = kInlineCodePaddingY;
+            richStyle.backgroundCornerRadius = kInlineCodeCornerRadius;
+        }
+
+        LFRichTextRun run;
+        run.text = value;
+        run.style = std::move(richStyle);
+        if (style.link) {
+            run.action = style.destination.empty()
+                    ? std::string(kEmptyLinkAction)
+                    : style.destination;
+        }
+        runs.push_back(std::move(run));
+    };
+
+    std::function<void(const std::vector<LFMarkdownInline>&, const Style&)> visit;
+    visit = [&](const std::vector<LFMarkdownInline>& values, const Style& style) {
+        for (const LFMarkdownInline& value : values) {
+            Style childStyle = style;
+            switch (value.type) {
+                case LFMarkdownInlineType::Text:
+                    append(value.text, childStyle);
+                    break;
+                case LFMarkdownInlineType::Bold:
+                    childStyle.bold = true;
+                    visit(value.children, childStyle);
+                    break;
+                case LFMarkdownInlineType::Italic:
+                    childStyle.italic = true;
+                    visit(value.children, childStyle);
+                    break;
+                case LFMarkdownInlineType::Code:
+                    childStyle.code = true;
+                    append(value.text, childStyle);
+                    break;
+                case LFMarkdownInlineType::Link:
+                    childStyle.link = true;
+                    childStyle.destination = value.destination;
+                    visit(value.children, childStyle);
+                    break;
+                case LFMarkdownInlineType::Image:
+                    break;
+            }
+        }
+    };
+    visit(inlines, Style{});
+
+    auto text = LFRichText::create(std::move(runs));
+    text->matchParentWidth();
+    text->wrapContentHeight();
+    text->setLineHeight(m_theme.lineHeight);
+    text->setTextHAlign(
+        align == LFMarkdownTextAlign::Center
+                ? LFTextHAlign::Center
+                : (align == LFMarkdownTextAlign::Right
+                    ? LFTextHAlign::Right
+                    : LFTextHAlign::Left)
     );
+    if (m_onLinkTap) {
+        const LFMarkdownLinkCallback onLinkTap = m_onLinkTap;
+        text->setOnAction([onLinkTap](const std::string& action) {
+            if (action == kEmptyLinkAction) {
+                onLinkTap(std::string{});
+            } else {
+                onLinkTap(action);
+            }
+        });
+    }
+    return text;
 }
 
-std::shared_ptr<LFNode> LFMarkdownRenderer::renderFlexibleInlineFlow(
+std::shared_ptr<LFNode> LFMarkdownComposer::composeFlexibleInlineFlow(
         const std::vector<LFMarkdownInline>& inlines,
         float fontSize,
         uint32_t textColor,
@@ -444,7 +539,7 @@ std::shared_ptr<LFNode> LFMarkdownRenderer::renderFlexibleInlineFlow(
     );
 
     std::shared_ptr<LFLinear> row;
-    const LFMarkdownView::LinkCallback onLinkTap = m_onLinkTap;
+    const LFMarkdownLinkCallback onLinkTap = m_onLinkTap;
 
     auto ensureRow = [&]() {
         if (row) return;
@@ -602,7 +697,7 @@ std::shared_ptr<LFNode> LFMarkdownRenderer::renderFlexibleInlineFlow(
     return flow;
 }
 
-std::string LFMarkdownRenderer::flattenInline(
+std::string LFMarkdownComposer::flattenInline(
         const std::vector<LFMarkdownInline>& inlines) const {
     std::string result;
     for (const LFMarkdownInline& value : inlines) {

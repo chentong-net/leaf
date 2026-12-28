@@ -3,11 +3,10 @@ if (NOT TARGET leaf-core)
 endif()
 
 add_library(markdown STATIC
-        LFMarkdownInlineParser.cpp
-        LFMarkdownInlineView.cpp
-        LFMarkdownParser.cpp
-        LFMarkdownRenderer.cpp
-        LFMarkdownView.cpp
+        compose/LFMarkdownComposer.cpp
+        parser/LFMarkdownInlineParser.cpp
+        parser/LFMarkdownParser.cpp
+        view/LFMarkdownView.cpp
 )
 
 set_target_properties(markdown PROPERTIES POSITION_INDEPENDENT_CODE ON)

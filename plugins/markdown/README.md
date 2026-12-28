@@ -1,8 +1,10 @@
 # Leaf Markdown
 
-`LFMarkdownView` 是使用现有 Leaf UI 组件组合实现的跨平台 Markdown 渲染组件。
+`LFMarkdownView` 是使用现有 Leaf UI 组件组合实现的跨平台 Markdown 展示组件。
 
-组件不直接调用 NanoVG、OpenGL 或 Metal，也不使用 `LFTexture`。文本、图片、表格、引用和列表分别由 `LFText`、`LFImage`、`LFBox`、`LFLinear` 与 `LFScrollView` 组合而成。
+Markdown 插件分为四个领域：`model/` 保存语法树，`parser/` 从源码构建语法树，`compose/` 把语法树组合成 Leaf 组件树，`view/` 提供应用直接使用的展示门面。
+
+插件不引用或调用 `LFRenderer`、`LFPaint`、NanoVG、OpenGL 或 Metal，也不使用 `LFTexture`。无图片的多样式行内内容由 Core 的 `LFRichText` 统一排版；图片、表格、引用、列表和滚动容器分别由 `LFImage`、`LFText`、`LFBox`、`LFLinear` 与 `LFScrollView` 组合。
 
 ## 使用方式
 

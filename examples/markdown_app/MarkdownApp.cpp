@@ -1,6 +1,6 @@
 #include "MarkdownApp.h"
 
-#include "LFMarkdownView.h"
+#include "view/LFMarkdownView.h"
 
 namespace {
 
