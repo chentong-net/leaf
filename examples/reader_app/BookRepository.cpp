@@ -140,6 +140,109 @@ bool isAbsolutePath(const std::string& path) {
     return path.size() > 1 && std::isalpha(static_cast<unsigned char>(path[0])) && path[1] == ':';
 }
 
+bool hasParentComponent(const std::filesystem::path& path) {
+    for (const auto& component : path) {
+        if (component == "..") {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool normalizeStoredBookPath(const std::filesystem::path& storedPath,
+                             std::filesystem::path* normalizedPath) {
+    if (!normalizedPath || storedPath.empty() || storedPath.is_absolute() ||
+        storedPath.has_root_name() || storedPath.has_root_directory()) {
+        return false;
+    }
+
+    const std::filesystem::path normalized = storedPath.lexically_normal();
+    auto component = normalized.begin();
+    if (component == normalized.end() || *component != std::filesystem::path("books")) {
+        return false;
+    }
+    ++component;
+    if (component == normalized.end() || normalized.filename().empty() ||
+        hasParentComponent(normalized)) {
+        return false;
+    }
+
+    *normalizedPath = normalized;
+    return true;
+}
+
+bool makeRuntimeBookPath(const std::string& rootDirectory,
+                         const std::filesystem::path& storedPath,
+                         std::string* runtimePath) {
+    if (!runtimePath || rootDirectory.empty()) {
+        return false;
+    }
+
+    const std::filesystem::path normalizedRoot =
+            std::filesystem::u8path(rootDirectory).lexically_normal();
+    *runtimePath = (normalizedRoot / storedPath).lexically_normal().generic_u8string();
+    return true;
+}
+
+bool makeStoredBookPath(const std::string& rootDirectory,
+                        const std::string& filePath,
+                        std::filesystem::path* storedPath) {
+    if (!storedPath || rootDirectory.empty() || filePath.empty()) {
+        return false;
+    }
+
+    const std::filesystem::path relativePath =
+            std::filesystem::u8path(filePath).lexically_normal().lexically_relative(
+                    std::filesystem::u8path(rootDirectory).lexically_normal()
+            );
+    return normalizeStoredBookPath(relativePath, storedPath);
+}
+
+bool migrateLegacyBookPath(const std::filesystem::path& filePath,
+                           std::filesystem::path* storedPath) {
+    if (!storedPath || !filePath.is_absolute()) {
+        return false;
+    }
+
+    const std::filesystem::path normalized = filePath.lexically_normal();
+    const std::filesystem::path fileName = normalized.filename();
+    const std::filesystem::path booksDirectory = normalized.parent_path();
+    const std::filesystem::path rootDirectory = booksDirectory.parent_path();
+    if (fileName.empty() || booksDirectory.filename() != std::filesystem::path("books") ||
+        rootDirectory.filename() != std::filesystem::path("reader_app")) {
+        return false;
+    }
+
+    *storedPath = std::filesystem::path("books") / fileName;
+    return true;
+}
+
+bool resolveStoredBookPath(const std::string& rootDirectory,
+                           const std::string& storedPath,
+                           std::string* runtimePath,
+                           bool* migrated) {
+    if (!runtimePath || !migrated) {
+        return false;
+    }
+
+    *migrated = false;
+    if (!isAbsolutePath(storedPath)) {
+        std::filesystem::path normalizedPath;
+        if (!normalizeStoredBookPath(std::filesystem::u8path(storedPath), &normalizedPath)) {
+            return false;
+        }
+        return makeRuntimeBookPath(rootDirectory, normalizedPath, runtimePath);
+    }
+
+    std::filesystem::path migratedPath;
+    if (!migrateLegacyBookPath(std::filesystem::u8path(storedPath), &migratedPath) ||
+        !makeRuntimeBookPath(rootDirectory, migratedPath, runtimePath)) {
+        return false;
+    }
+    *migrated = true;
+    return true;
+}
+
 std::string joinPath(const std::string& base, const std::string& child) {
     if (base.empty()) return child;
     if (child.empty()) return base;
@@ -309,6 +412,11 @@ bool BookRepository::upsertBook(const BookRecord& incoming) {
     book.title = normalizeUtf8(book.title);
     book.filePath = normalizeUtf8(book.filePath);
     book.mimeType = normalizeUtf8(book.mimeType);
+    std::filesystem::path storedPath;
+    if (!makeStoredBookPath(m_rootDirectory, book.filePath, &storedPath) ||
+        !makeRuntimeBookPath(m_rootDirectory, storedPath, &book.filePath)) {
+        return false;
+    }
     if (book.title.empty()) {
         const size_t slash = book.filePath.find_last_of("/\\");
         const std::string fileName = slash == std::string::npos ? book.filePath : book.filePath.substr(slash + 1);
@@ -426,6 +534,7 @@ bool BookRepository::loadFromDiskLocked() {
     }
 
     bool migratedEncoding = false;
+    bool migratedPaths = false;
     if (!isValidUtf8(raw)) {
         const std::string converted = normalizeUtf8(raw);
         if (converted != raw) {
@@ -453,7 +562,9 @@ bool BookRepository::loadFromDiskLocked() {
             BookRecord book;
             if (item->contains("id")) book.id = normalizeUtf8(item->at("id").asString());
             if (item->contains("title")) book.title = normalizeUtf8(item->at("title").asString());
-            if (item->contains("filePath")) book.filePath = normalizeUtf8(item->at("filePath").asString());
+            const std::string storedFilePath = item->contains("filePath")
+                                               ? normalizeUtf8(item->at("filePath").asString())
+                                               : "";
             if (item->contains("mimeType")) book.mimeType = normalizeUtf8(item->at("mimeType").asString());
             if (item->contains("size")) {
                 const double size = item->at("size").asDouble();
@@ -468,12 +579,23 @@ bool BookRepository::loadFromDiskLocked() {
                 book.lastReadAt = sanitizeTimestamp(item->at("lastReadAt").asDouble());
             }
 
-            if (!book.id.empty() && !book.filePath.empty()) {
-                m_books.push_back(std::move(book));
+            if (!book.id.empty() && !storedFilePath.empty()) {
+                bool pathMigrated = false;
+                std::string runtimeFilePath;
+                if (resolveStoredBookPath(
+                            m_rootDirectory,
+                            storedFilePath,
+                            &runtimeFilePath,
+                            &pathMigrated
+                    )) {
+                    book.filePath = std::move(runtimeFilePath);
+                    migratedPaths = migratedPaths || pathMigrated;
+                    m_books.push_back(std::move(book));
+                }
             }
         }
 
-        if (migratedEncoding) {
+        if (migratedEncoding || migratedPaths) {
             return persistToDiskLocked();
         }
         return true;
@@ -485,12 +607,16 @@ bool BookRepository::loadFromDiskLocked() {
 
 bool BookRepository::persistToDiskLocked() const {
     std::ostringstream oss;
-    oss << "{\"version\":1,\"books\":[";
+    oss << "{\"version\":2,\"books\":[";
 
     bool first = true;
     for (const auto& book : m_books) {
         if (book.id.empty() || book.filePath.empty()) {
             continue;
+        }
+        std::filesystem::path storedPath;
+        if (!makeStoredBookPath(m_rootDirectory, book.filePath, &storedPath)) {
+            return false;
         }
         if (!first) {
             oss << ',';
@@ -500,7 +626,7 @@ bool BookRepository::persistToDiskLocked() const {
         oss << '{'
             << "\"id\":\"" << escapeJson(book.id) << "\","
             << "\"title\":\"" << escapeJson(book.title) << "\","
-            << "\"filePath\":\"" << escapeJson(book.filePath) << "\","
+            << "\"filePath\":\"" << escapeJson(storedPath.generic_u8string()) << "\","
             << "\"mimeType\":\"" << escapeJson(book.mimeType) << "\","
             << "\"size\":" << static_cast<long long>(book.size) << ','
             << "\"createdAt\":" << book.createdAt << ','
