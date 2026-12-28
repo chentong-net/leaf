@@ -5,6 +5,8 @@
 #include "view/base/LFText.h"
 #include "view/layout/LFBox.h"
 #include "text/LFTextLayout.h"
+#include "text/LFTextWrap.h"
+#include "text/LFTextWrapRules.h"
 
 #include <algorithm>
 #include <functional>
@@ -48,7 +50,44 @@ bool containsImage(const std::vector<LFMarkdownInline>& inlines) {
     return false;
 }
 
-std::vector<std::string> flexibleTextTokens(std::string_view text) {
+std::vector<std::string> flexibleTextTokens(
+        std::string_view text,
+        const std::shared_ptr<const LFTextWrap>& rules) {
+    if (rules) {
+        std::vector<std::pair<size_t, size_t>> graphemes;
+        for (size_t begin = 0; begin < text.size();) {
+            size_t end = LFNextGraphemeBoundary(text, begin);
+            if (end <= begin) end = begin + 1;
+            graphemes.emplace_back(begin, end);
+            begin = end;
+        }
+
+        std::vector<std::string> tokens;
+        size_t tokenBegin = 0;
+        for (size_t index = 0; index + 1 < graphemes.size(); ++index) {
+            const auto [previousBegin, previousEnd] = graphemes[index];
+            const auto [nextBegin, nextEnd] = graphemes[index + 1];
+            const LFTextWrapContext context{
+                text,
+                text.substr(previousBegin, previousEnd - previousBegin),
+                text.substr(nextBegin, nextEnd - nextBegin),
+                nextBegin,
+                previousBegin,
+                previousEnd,
+                nextBegin,
+                nextEnd
+            };
+            if (rules->canWrap(context) == LFTextWrapDecision::Allow) {
+                tokens.emplace_back(text.substr(tokenBegin, nextBegin - tokenBegin));
+                tokenBegin = nextBegin;
+            }
+        }
+        if (tokenBegin < text.size()) {
+            tokens.emplace_back(text.substr(tokenBegin));
+        }
+        return tokens;
+    }
+
     std::vector<std::string> tokens;
     std::string current;
     size_t begin = 0;
@@ -90,6 +129,9 @@ LFMarkdownComposer::LFMarkdownComposer(
         const LFMarkdownLinkCallback& onLinkTap)
     : m_theme(theme)
     , m_onLinkTap(onLinkTap) {
+    auto rules = std::make_shared<LFTextWrapRules>();
+    rules->setFallbackDecision(LFTextWrapDecision::Allow);
+    m_wrapRules = std::move(rules);
 }
 
 std::shared_ptr<LFLinear> LFMarkdownComposer::compose(
@@ -193,6 +235,7 @@ void LFMarkdownComposer::composeHeading(
     text->setLineHeight(1.25f);
     text->setTextColor(m_theme.headingColor);
     text->setText(flattenInline(block.inlines));
+    text->setWrapRules(m_wrapRules);
     appendBlock(parent, text, m_theme.headingSpacing);
 }
 
@@ -316,6 +359,7 @@ void LFMarkdownComposer::composeCodeBlock(
     code->setLineHeight(1.45f);
     code->setTextColor(m_theme.codeTextColor);
     code->setText(block.literal);
+    code->setWrapRules(m_wrapRules);
     box->addChild(code);
     appendBlock(parent, box, blockGap);
 }
@@ -416,6 +460,7 @@ void LFMarkdownComposer::composeTable(
                 value = flattenInline(tableRow.cells[column].inlines);
             }
             text->setText(value.empty() ? " " : value);
+            text->setWrapRules(m_wrapRules);
             cell->addChild(text);
             row->addChild(cell);
         }
@@ -535,6 +580,7 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeInlineFlow(
     text->matchParentWidth();
     text->wrapContentHeight();
     text->setLineHeight(m_theme.lineHeight);
+    text->setWrapRules(m_wrapRules);
     text->setTextHAlign(
         align == LFMarkdownTextAlign::Center
                 ? LFTextHAlign::Center
@@ -628,6 +674,7 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeFlexibleInlineFlow(
         text->setLineHeight(m_theme.lineHeight);
         text->setTextColor(color);
         text->setText(value);
+        text->setWrapRules(m_wrapRules);
         if (compressTrailingSpace) {
             text->setMargin(
                 LFLayoutEdge::Right,
@@ -679,7 +726,7 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeFlexibleInlineFlow(
                         endsWithIdeographicComma(segment)
                 );
             } else {
-                for (const std::string& token : flexibleTextTokens(segment)) {
+                for (const std::string& token : flexibleTextTokens(segment, m_wrapRules)) {
                     appendSegment(
                         token,
                         style,

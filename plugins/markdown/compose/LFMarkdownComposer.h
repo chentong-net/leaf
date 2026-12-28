@@ -5,6 +5,8 @@
 #include "model/LFMarkdownDocument.h"
 #include "view/layout/LFLinear.h"
 
+class LFTextWrap;
+
 /**
  * 将 Markdown 语法树组合为 Leaf 核心组件树。
  *
@@ -66,6 +68,7 @@ private:
 
     const LFMarkdownTheme& m_theme;
     const LFMarkdownLinkCallback& m_onLinkTap;
+    std::shared_ptr<const LFTextWrap> m_wrapRules;
 };
 
 #endif // LEAF_LFMARKDOWNCOMPOSER_H

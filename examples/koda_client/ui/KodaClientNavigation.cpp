@@ -4,6 +4,7 @@
 #include "KodaUI.h"
 #include "event/LFEventDispatcher.h"
 #include "text/LFTextLayout.h"
+#include "text/LFTextWrapRules.h"
 #include "view/base/LFImage.h"
 #include "view/base/LFNavigator.h"
 #include "view/base/LFPage.h"
@@ -573,6 +574,9 @@ void KodaClientPage::showMobileNavigation() {
                 workspace->directory,
                 11.5f,
                 theme::kTextDim);
+        auto pathWrapRules = std::make_shared<LFTextWrapRules>();
+        pathWrapRules->setFallbackDecision(LFTextWrapDecision::Allow);
+        workspacePath->setWrapRules(std::move(pathWrapRules));
         workspaceCard->addChild(workspacePath);
         panel->addChild(workspaceCard);
 
