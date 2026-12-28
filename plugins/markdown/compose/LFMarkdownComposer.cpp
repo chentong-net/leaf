@@ -371,7 +371,8 @@ void LFMarkdownComposer::composeThematicBreak(
     divider->matchParentWidth();
     divider->setHeight(1.0f);
     divider->setBackgroundColor(m_theme.dividerColor);
-    divider->setMargin(LFLayoutEdge::Vertical, 6.0f);
+    // 上下间距由相邻块的 bottom margin 提供；仅设置 bottom，避免覆盖后形成
+    // top 6、bottom blockGap 的不对称分隔线间距。
     appendBlock(parent, divider, blockGap);
 }
 
