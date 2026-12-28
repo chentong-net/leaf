@@ -294,7 +294,8 @@ LFRichText::ResolvedStyle LFRichText::resolveStyle(
 LFTextLineMetrics LFRichText::measureRange(
         LFRenderer* renderer,
         size_t rangeBegin,
-        size_t rangeEnd) const {
+        size_t rangeEnd,
+        float virtualBaseline) const {
     LFTextLineMetrics result;
     if (!renderer || rangeBegin >= rangeEnd || rangeEnd > m_text.size()) {
         return result;
@@ -330,14 +331,26 @@ LFTextLineMetrics LFRichText::measureRange(
             m_lineHeight,
             fragment
         );
+        const LFFontMetrics metrics = renderer->measureFontMetrics(
+            style.font,
+            style.fontSize,
+            m_lineHeight
+        );
+        float ascender = metrics.ascender;
+        if (!std::isfinite(ascender) || ascender <= 0.0f) {
+            ascender = style.fontSize;
+        }
         const float textAdvance = sanitizeAdvance(bounds.advance);
         const float paddingX = style.backgroundPaddingX;
         const float paddingY = style.backgroundPaddingY;
         const float fragmentX = cursorX + paddingX;
         const float minX = fragmentX + bounds.minX;
         const float maxX = fragmentX + bounds.maxX;
-        const float minY = bounds.minY - paddingY;
-        const float maxY = bounds.maxY + paddingY;
+        // 不同字体的 top-origin 墨迹边界具有不同基线。先减去各自 ascender
+        // 转成真实基线相对坐标，再平移到布局器统一的虚拟基线，避免较小字体
+        // 在混合字号段落中被按最大字体的基线错误放置。
+        const float minY = bounds.minY - ascender + virtualBaseline - paddingY;
+        const float maxY = bounds.maxY - ascender + virtualBaseline + paddingY;
 
         if (hasInk) {
             result.inkMinX = std::min(result.inkMinX, minX);
@@ -429,8 +442,8 @@ LFRichText::LineLayout LFRichText::buildLineLayout(
 
         const float minX = fragmentLayout.textX + bounds.minX;
         const float maxX = fragmentLayout.textX + bounds.maxX;
-        const float minY = bounds.minY - style.backgroundPaddingY;
-        const float maxY = bounds.maxY + style.backgroundPaddingY;
+        const float minY = fragmentLayout.inkMinY - style.backgroundPaddingY;
+        const float maxY = fragmentLayout.inkMaxY + style.backgroundPaddingY;
         if (hasInk) {
             line.inkMinX = std::min(line.inkMinX, minX);
             line.inkMaxX = std::max(line.inkMaxX, maxX);
@@ -494,13 +507,13 @@ std::shared_ptr<const LFRichText::Layout> LFRichText::buildLayout(
     const LFTextLayout baseLayout = LFTextLayoutBuilder::build(
         m_text,
         options,
-        [this, renderer](std::string_view range) {
+        [this, renderer, virtualBaseline = firstBaseline](std::string_view range) {
             if (range.data() < m_text.data() || range.data() > m_text.data() + m_text.size()) {
                 return LFTextLineMetrics{};
             }
             const size_t begin = static_cast<size_t>(range.data() - m_text.data());
             const size_t end = std::min(m_text.size(), begin + range.size());
-            return measureRange(renderer, begin, end);
+            return measureRange(renderer, begin, end, virtualBaseline);
         }
     );
 

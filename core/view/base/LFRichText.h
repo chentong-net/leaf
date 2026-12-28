@@ -198,7 +198,8 @@ private:
     LFTextLineMetrics measureRange(
             LFRenderer* renderer,
             size_t begin,
-            size_t end) const;
+            size_t end,
+            float virtualBaseline) const;
     LineLayout buildLineLayout(
             LFRenderer* renderer,
             size_t begin,
