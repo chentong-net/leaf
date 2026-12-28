@@ -405,7 +405,7 @@ void BookshelfPage::showDeleteConfirmation(const std::string& bookId) {
     question->setLineHeight(1.4f);
     card->addChild(question);
 
-    auto description = AppUtils::createLabel("应用内保存的副本和阅读进度将被删除，原始文件不受影响。", 13, 0xFF666666);
+    auto description = AppUtils::createLabel("应用内保存的副本和阅读进度将被删除，原始文件不受影响", 13, 0xFF666666);
     description->matchParentWidth();
     description->wrapContentHeight();
     description->setTextHAlign(LFTextHAlign::Left);
