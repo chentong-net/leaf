@@ -6,6 +6,7 @@
 
 #include "LFEngine.h"
 #include "text/LFTextLayout.h"
+#include "text/LFTextWrap.h"
 
 #include <algorithm>
 #include <cmath>
@@ -35,6 +36,8 @@ struct LayoutCacheKey {
     float wrapWidth = 0.0f;
     float pixelRatio = 1.0f;
     int maxLines = 0;
+    const LFTextWrap* wrapRules = nullptr;
+    uint64_t wrapRulesRevision = 0;
 
     bool operator==(const LayoutCacheKey& other) const {
         return text == other.text &&
@@ -43,7 +46,9 @@ struct LayoutCacheKey {
                lineHeight == other.lineHeight &&
                wrapWidth == other.wrapWidth &&
                pixelRatio == other.pixelRatio &&
-               maxLines == other.maxLines;
+               maxLines == other.maxLines &&
+               wrapRules == other.wrapRules &&
+               wrapRulesRevision == other.wrapRulesRevision;
     }
 };
 
@@ -60,6 +65,8 @@ struct LayoutCacheKeyHash {
         hashCombine(seed, std::hash<float>{}(key.wrapWidth));
         hashCombine(seed, std::hash<float>{}(key.pixelRatio));
         hashCombine(seed, std::hash<int>{}(key.maxLines));
+        hashCombine(seed, std::hash<const LFTextWrap*>{}(key.wrapRules));
+        hashCombine(seed, std::hash<uint64_t>{}(key.wrapRulesRevision));
         return seed;
     }
 };
@@ -247,7 +254,8 @@ std::shared_ptr<const LFTextLayout> getTextLayout(
         float fontSize,
         float lineHeight,
         float wrapWidth,
-        int maxLines) {
+        int maxLines,
+        const std::shared_ptr<const LFTextWrap>& wrapRules) {
     if (!renderer || text.empty()) {
         return nullptr;
     }
@@ -268,6 +276,8 @@ std::shared_ptr<const LFTextLayout> getTextLayout(
     key.wrapWidth = effectiveWrapWidth;
     key.pixelRatio = pixelRatio;
     key.maxLines = std::max(0, maxLines);
+    key.wrapRules = wrapRules.get();
+    key.wrapRulesRevision = wrapRules ? wrapRules->revision() : 0;
 
     auto& cache = getTextLayoutCache();
     if (auto cached = cache.get(key)) {
@@ -295,6 +305,7 @@ std::shared_ptr<const LFTextLayout> getTextLayout(
     options.lineAdvance = std::max(1.0f, naturalLineHeight * key.lineHeight);
     options.naturalLineHeight = naturalLineHeight;
     options.firstBaseline = ascender;
+    options.wrapRules = wrapRules;
 
     auto layout = std::make_shared<LFTextLayout>(
         LFTextLayoutBuilder::build(
@@ -424,6 +435,13 @@ void LFText::setHoverUnderline(bool enabled) {
     markDirty();
 }
 
+void LFText::setWrapRules(std::shared_ptr<const LFTextWrap> rules) {
+    if (!m_wrapRules && !rules) return;
+    m_wrapRules = std::move(rules);
+    invalidateTextLayoutCache();
+    invalidateLayout();
+}
+
 void LFText::invalidateTextLayoutCache() {
     ++m_layoutGeneration;
 }
@@ -447,6 +465,8 @@ std::shared_ptr<const LFTextLayout> LFText::resolveTextLayout(
     const float effectiveWrapWidth = canonicalizeWidth(wrapWidth, pixelRatio);
     const float effectiveLineHeight = sanitizeLineHeight(m_lineHeight);
     const int effectiveMaxLines = std::max(0, m_maxLines);
+    const uint64_t effectiveWrapRulesRevision =
+            m_wrapRules ? m_wrapRules->revision() : 0;
 
     for (const CachedTextLayout& cached : m_layoutCache) {
         if (cached.layout &&
@@ -457,7 +477,9 @@ std::shared_ptr<const LFTextLayout> LFText::resolveTextLayout(
             cached.lineHeight == effectiveLineHeight &&
             cached.wrapWidth == effectiveWrapWidth &&
             cached.pixelRatio == pixelRatio &&
-            cached.maxLines == effectiveMaxLines) {
+            cached.maxLines == effectiveMaxLines &&
+            cached.wrapRules == m_wrapRules.get() &&
+            cached.wrapRulesRevision == effectiveWrapRulesRevision) {
             return cached.layout;
         }
     }
@@ -469,7 +491,8 @@ std::shared_ptr<const LFTextLayout> LFText::resolveTextLayout(
         m_fontSize,
         effectiveLineHeight,
         effectiveWrapWidth,
-        effectiveMaxLines
+        effectiveMaxLines,
+        m_wrapRules
     );
     if (!layout) {
         return nullptr;
@@ -486,6 +509,8 @@ std::shared_ptr<const LFTextLayout> LFText::resolveTextLayout(
     slot.wrapWidth = effectiveWrapWidth;
     slot.pixelRatio = pixelRatio;
     slot.maxLines = effectiveMaxLines;
+    slot.wrapRules = m_wrapRules.get();
+    slot.wrapRulesRevision = effectiveWrapRulesRevision;
     slot.generation = m_layoutGeneration;
     return layout;
 }

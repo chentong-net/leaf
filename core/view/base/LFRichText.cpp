@@ -2,6 +2,7 @@
 
 #include "LFEngine.h"
 #include "text/LFTextLayout.h"
+#include "text/LFTextWrap.h"
 
 #include <algorithm>
 #include <cmath>
@@ -254,6 +255,13 @@ void LFRichText::setOnAction(ActionCallback callback) {
     m_onAction = std::move(callback);
 }
 
+void LFRichText::setWrapRules(std::shared_ptr<const LFTextWrap> rules) {
+    if (!m_wrapRules && !rules) return;
+    m_wrapRules = std::move(rules);
+    invalidateRichLayoutCache();
+    invalidateLayout();
+}
+
 void LFRichText::invalidateRichLayoutCache() {
     ++m_layoutGeneration;
     m_actionRegions.clear();
@@ -503,6 +511,7 @@ std::shared_ptr<const LFRichText::Layout> LFRichText::buildLayout(
     options.lineAdvance = std::max(1.0f, naturalLineHeight * m_lineHeight);
     options.naturalLineHeight = naturalLineHeight;
     options.firstBaseline = firstBaseline;
+    options.wrapRules = m_wrapRules;
 
     const LFTextLayout baseLayout = LFTextLayoutBuilder::build(
         m_text,
@@ -551,13 +560,17 @@ std::shared_ptr<const LFRichText::Layout> LFRichText::resolveLayout(
         LFEngine::getInstance().getPixelRatio()
     );
     const float effectiveWrapWidth = canonicalizeWidth(wrapWidth, pixelRatio);
+    const uint64_t wrapRulesRevision =
+            m_wrapRules ? m_wrapRules->revision() : 0;
 
     for (const CachedLayout& cached : m_layoutCache) {
         if (cached.layout &&
             cached.generation == m_layoutGeneration &&
             cached.renderer == renderer &&
             cached.wrapWidth == effectiveWrapWidth &&
-            cached.pixelRatio == pixelRatio) {
+            cached.pixelRatio == pixelRatio &&
+            cached.wrapRules == m_wrapRules.get() &&
+            cached.wrapRulesRevision == wrapRulesRevision) {
             return cached.layout;
         }
     }
@@ -574,6 +587,8 @@ std::shared_ptr<const LFRichText::Layout> LFRichText::resolveLayout(
     slot.renderer = renderer;
     slot.wrapWidth = effectiveWrapWidth;
     slot.pixelRatio = pixelRatio;
+    slot.wrapRules = m_wrapRules.get();
+    slot.wrapRulesRevision = wrapRulesRevision;
     slot.generation = m_layoutGeneration;
     return layout;
 }

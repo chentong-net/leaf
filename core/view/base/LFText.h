@@ -14,6 +14,7 @@
 #include <memory>
 
 class LFRenderer;
+class LFTextWrap;
 struct LFTextLayout;
 
 /**
@@ -45,6 +46,12 @@ public:
     void setUnderline(bool underline);
     void setHoverUnderline(bool enabled);
 
+    /** 设置自动换行规则；nullptr 保持默认单词优先策略。 */
+    void setWrapRules(std::shared_ptr<const LFTextWrap> rules);
+    const std::shared_ptr<const LFTextWrap>& getWrapRules() const {
+        return m_wrapRules;
+    }
+
     /**
      * 设置全局测量上下文
      * 用于在布局测量阶段获取渲染后端
@@ -69,6 +76,8 @@ private:
         float wrapWidth = 0.0f;
         float pixelRatio = 1.0f;
         int maxLines = 0;
+        const LFTextWrap* wrapRules = nullptr;
+        uint64_t wrapRulesRevision = 0;
         uint64_t generation = 0;
     };
 
@@ -94,6 +103,7 @@ private:
     bool m_italic = false;
     bool m_underline = false;
     bool m_hoverUnderline = false;
+    std::shared_ptr<const LFTextWrap> m_wrapRules;
     uint64_t m_layoutGeneration = 0;
     mutable size_t m_nextLayoutCacheSlot = 0;
     mutable std::array<CachedTextLayout, 4> m_layoutCache;

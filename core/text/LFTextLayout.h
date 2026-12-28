@@ -8,8 +8,11 @@
 #include <cstddef>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <string_view>
 #include <vector>
+
+#include "text/LFTextWrap.h"
 
 enum class LFTextLayoutAlign {
     Left,
@@ -39,6 +42,7 @@ struct LFTextLayoutOptions {
     float lineAdvance = 1.0f;
     float naturalLineHeight = 0.0f;
     float firstBaseline = 0.0f;
+    std::shared_ptr<const LFTextWrap> wrapRules;
 };
 
 /**

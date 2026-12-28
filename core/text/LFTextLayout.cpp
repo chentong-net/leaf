@@ -629,64 +629,159 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
             size_t chosenDrawEnd = cursor;
             LFTextLine chosenLine;
 
-            for (size_t candidateEnd = cursor + 1;
-                 candidateEnd <= paragraphEnd;
-                 ++candidateEnd) {
-                const bool paragraphFinished = candidateEnd == paragraphEnd;
-                if (!paragraphFinished &&
-                    !canBreakBetween(
-                        units,
-                        candidateEnd - 1,
-                        candidateEnd
-                    )) {
-                    continue;
+            if (options.wrapRules) {
+                auto measureEnd = [&](size_t endUnit) {
+                    const size_t drawEnd = trimTrailingSpaces(
+                        units, cursor, endUnit
+                    );
+                    if (drawEnd <= cursor) return LFTextLine{};
+                    return makeLine(text, units, cursor, drawEnd, measureLine);
+                };
+                const auto fitsEnd = [&](size_t endUnit) {
+                    const LFTextLine candidate = measureEnd(endUnit);
+                    return candidate.end > candidate.begin &&
+                           fits(candidate.advance, wrapWidth);
+                };
+
+                // 字素前缀的 advance 随终点单调不减，先通过对数级测量找到物理上
+                // 能放下的最长前缀，再在该范围内寻找规则允许的最靠后断点。
+                size_t maximumFittingEnd = cursor;
+                if (fitsEnd(paragraphEnd)) {
+                    maximumFittingEnd = paragraphEnd;
+                } else {
+                    size_t low = cursor;
+                    size_t high = paragraphEnd;
+                    while (low + 1 < high) {
+                        const size_t middle = low + (high - low) / 2;
+                        if (fitsEnd(middle)) {
+                            low = middle;
+                        } else {
+                            high = middle;
+                        }
+                    }
+                    maximumFittingEnd = low;
                 }
 
-                const size_t drawEnd = trimTrailingSpaces(units, cursor, candidateEnd);
-                if (drawEnd <= cursor) {
-                    continue;
+                bool forcedWithoutRule = false;
+                if (maximumFittingEnd == paragraphEnd) {
+                    chosenRawEnd = paragraphEnd;
+                } else {
+                    for (size_t endUnit = maximumFittingEnd;
+                         endUnit > cursor;
+                         --endUnit) {
+                        const GraphemeUnit& previousUnit = units[endUnit - 1];
+                        const GraphemeUnit& nextUnit = units[endUnit];
+                        const LFTextWrapContext context{
+                            text,
+                            text.substr(
+                                previousUnit.begin,
+                                previousUnit.end - previousUnit.begin
+                            ),
+                            text.substr(
+                                nextUnit.begin,
+                                nextUnit.end - nextUnit.begin
+                            ),
+                            nextUnit.begin,
+                            previousUnit.begin,
+                            previousUnit.end,
+                            nextUnit.begin,
+                            nextUnit.end
+                        };
+                        if (options.wrapRules->canWrap(context) ==
+                            LFTextWrapDecision::Allow) {
+                            chosenRawEnd = endUnit;
+                            break;
+                        }
+                    }
+                    if (chosenRawEnd == cursor) {
+                        chosenRawEnd = maximumFittingEnd > cursor
+                                ? maximumFittingEnd
+                                : std::min(cursor + 1, paragraphEnd);
+                        forcedWithoutRule = true;
+                    }
                 }
 
-                LFTextLine candidate = makeLine(
-                    text, units, cursor, drawEnd, measureLine
+                chosenDrawEnd = trimTrailingSpaces(
+                    units, cursor, chosenRawEnd
                 );
-                if (fits(candidate.advance, wrapWidth)) {
-                    foundFit = true;
-                    chosenRawEnd = candidateEnd;
-                    chosenDrawEnd = drawEnd;
-                    chosenLine = candidate;
-                    continue;
-                }
-                break;
-            }
+                if (chosenDrawEnd <= cursor) chosenDrawEnd = chosenRawEnd;
+                chosenLine = makeLine(
+                    text, units, cursor, chosenDrawEnd, measureLine
+                );
+                foundFit = true;
 
-            if (!foundFit) {
-                for (size_t emergencyEnd = cursor + 1;
-                     emergencyEnd <= paragraphEnd;
-                     ++emergencyEnd) {
+                if (forcedWithoutRule) {
+                    while (chosenRawEnd < paragraphEnd &&
+                           units[chosenRawEnd].closingPunctuation) {
+                        ++chosenRawEnd;
+                        chosenDrawEnd = chosenRawEnd;
+                        chosenLine = makeLine(
+                            text, units, cursor, chosenDrawEnd, measureLine
+                        );
+                    }
+                }
+            } else {
+                for (size_t candidateEnd = cursor + 1;
+                     candidateEnd <= paragraphEnd;
+                     ++candidateEnd) {
+                    const bool paragraphFinished = candidateEnd == paragraphEnd;
+                    if (!paragraphFinished &&
+                        !canBreakBetween(
+                            units,
+                            candidateEnd - 1,
+                            candidateEnd
+                        )) {
+                        continue;
+                    }
+
+                    const size_t drawEnd = trimTrailingSpaces(
+                        units, cursor, candidateEnd
+                    );
+                    if (drawEnd <= cursor) {
+                        continue;
+                    }
+
                     LFTextLine candidate = makeLine(
-                        text, units, cursor, emergencyEnd, measureLine
+                        text, units, cursor, drawEnd, measureLine
                     );
-                    if (!fits(candidate.advance, wrapWidth) &&
-                        chosenDrawEnd > cursor) {
-                        break;
+                    if (fits(candidate.advance, wrapWidth)) {
+                        foundFit = true;
+                        chosenRawEnd = candidateEnd;
+                        chosenDrawEnd = drawEnd;
+                        chosenLine = candidate;
+                        continue;
                     }
-
-                    chosenRawEnd = emergencyEnd;
-                    chosenDrawEnd = emergencyEnd;
-                    chosenLine = candidate;
-                    if (!fits(candidate.advance, wrapWidth)) {
-                        break;
-                    }
+                    break;
                 }
 
-                while (chosenRawEnd < paragraphEnd &&
-                       units[chosenRawEnd].closingPunctuation) {
-                    ++chosenRawEnd;
-                    chosenDrawEnd = chosenRawEnd;
-                    chosenLine = makeLine(
-                        text, units, cursor, chosenDrawEnd, measureLine
-                    );
+                if (!foundFit) {
+                    for (size_t emergencyEnd = cursor + 1;
+                         emergencyEnd <= paragraphEnd;
+                         ++emergencyEnd) {
+                        LFTextLine candidate = makeLine(
+                            text, units, cursor, emergencyEnd, measureLine
+                        );
+                        if (!fits(candidate.advance, wrapWidth) &&
+                            chosenDrawEnd > cursor) {
+                            break;
+                        }
+
+                        chosenRawEnd = emergencyEnd;
+                        chosenDrawEnd = emergencyEnd;
+                        chosenLine = candidate;
+                        if (!fits(candidate.advance, wrapWidth)) {
+                            break;
+                        }
+                    }
+
+                    while (chosenRawEnd < paragraphEnd &&
+                           units[chosenRawEnd].closingPunctuation) {
+                        ++chosenRawEnd;
+                        chosenDrawEnd = chosenRawEnd;
+                        chosenLine = makeLine(
+                            text, units, cursor, chosenDrawEnd, measureLine
+                        );
+                    }
                 }
             }
 

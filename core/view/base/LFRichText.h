@@ -12,6 +12,7 @@
 #include <vector>
 
 struct LFTextLineMetrics;
+class LFTextWrap;
 
 /**
  * 单个富文本片段的最终绘制样式。
@@ -116,6 +117,12 @@ public:
      */
     void setOnAction(ActionCallback callback);
 
+    /** 设置自动换行规则；nullptr 保持默认单词优先策略。 */
+    void setWrapRules(std::shared_ptr<const LFTextWrap> rules);
+    const std::shared_ptr<const LFTextWrap>& getWrapRules() const {
+        return m_wrapRules;
+    }
+
 protected:
     void onDrawContent(LFPaint& paint) override;
     void onHoverChanged(bool hovered) override;
@@ -175,6 +182,8 @@ private:
         LFRenderer* renderer = nullptr;
         float wrapWidth = 0.0f;
         float pixelRatio = 1.0f;
+        const LFTextWrap* wrapRules = nullptr;
+        uint64_t wrapRulesRevision = 0;
         uint64_t generation = 0;
     };
 
@@ -215,6 +224,7 @@ private:
     LFTextHAlign m_textHAlign = LFTextHAlign::Left;
     LFTextVAlign m_textVAlign = LFTextVAlign::Top;
     ActionCallback m_onAction;
+    std::shared_ptr<const LFTextWrap> m_wrapRules;
     mutable uint64_t m_layoutGeneration = 0;
     mutable size_t m_nextLayoutCacheSlot = 0;
     mutable std::array<CachedLayout, 8> m_layoutCache;
