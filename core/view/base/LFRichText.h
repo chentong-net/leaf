@@ -142,8 +142,9 @@ private:
         float textX = 0.0f;
         float textAdvance = 0.0f;
         float advance = 0.0f;
-        float ascender = 0.0f;
-        float descender = 0.0f;
+        // 相对文字基线的实际墨迹上下界；背景按墨迹对称扩展，避免字体框中的空下伸区造成视觉上移。
+        float inkMinY = 0.0f;
+        float inkMaxY = 0.0f;
         LFFontHandle font = 0;
         ResolvedStyle style;
     };

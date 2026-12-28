@@ -407,14 +407,9 @@ LFRichText::LineLayout LFRichText::buildLineLayout(
             m_lineHeight
         );
         float ascender = metrics.ascender;
-        float descender = metrics.descender;
         if (!std::isfinite(ascender) || ascender <= 0.0f) {
             ascender = style.fontSize;
         }
-        if (!std::isfinite(descender) || descender > 0.0f) {
-            descender = 0.0f;
-        }
-
         FragmentLayout fragmentLayout;
         fragmentLayout.begin = begin;
         fragmentLayout.end = end;
@@ -425,8 +420,10 @@ LFRichText::LineLayout LFRichText::buildLineLayout(
         fragmentLayout.advance = style.backgroundPaddingX +
                                  fragmentLayout.textAdvance +
                                  style.backgroundPaddingX;
-        fragmentLayout.ascender = ascender;
-        fragmentLayout.descender = descender;
+        // measureTextInkBounds() 以字体顶部为锚点；绘制文字时以基线为锚点。
+        // top-origin 基线位于 ascender 处，因此扣除 ascender 后得到相对基线的墨迹边界。
+        fragmentLayout.inkMinY = bounds.minY - ascender;
+        fragmentLayout.inkMaxY = bounds.maxY - ascender;
         fragmentLayout.font = style.font;
         fragmentLayout.style = style;
 
@@ -719,10 +716,12 @@ void LFRichText::onDrawContent(LFPaint& paint) {
                 continue;
             }
             const float backgroundX = originX + fragment.x;
-            const float backgroundTop = baseline - fragment.ascender -
+            // 字形墨迹并不填满字体度量中的全部上伸与下伸区域。以实际墨迹为基准
+            // 对称扩展背景，才能在纯中文、无下伸字母和含下伸字母的片段间保持视觉居中。
+            const float backgroundTop = baseline + fragment.inkMinY -
                     fragment.style.backgroundPaddingY;
             const float backgroundHeight =
-                    fragment.ascender - fragment.descender +
+                    fragment.inkMaxY - fragment.inkMinY +
                     fragment.style.backgroundPaddingY * 2.0f;
             if (backgroundHeight <= 0.0f) {
                 continue;
