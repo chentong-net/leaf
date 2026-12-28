@@ -77,3 +77,15 @@ The following notices are provided for attribution and compliance.
    License: Apache License 2.0
    The bundled PNG files are rasterized, color-adjusted derivatives of Material
    Symbols glyphs.
+
+10) Noto Emoji
+   Paths:
+   - application/assets/fonts/NotoEmoji-Light.ttf
+   - application/assets/fonts/NotoEmoji-Regular.ttf
+   - application/assets/fonts/NotoEmoji-Medium.ttf
+   - application/assets/fonts/NotoEmoji-SemiBold.ttf
+   - application/assets/fonts/NotoEmoji-Bold.ttf
+   Copyright 2013 Google LLC
+   Upstream: https://github.com/googlefonts/noto-emoji
+   License: SIL Open Font License 1.1
+   License file: third_party/Noto_Emoji/OFL.txt
