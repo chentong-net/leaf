@@ -559,6 +559,9 @@ int nvgCreateFontMemAtIndex(NVGcontext* ctx, const char* name, unsigned char* da
 // Finds a loaded font of specified name, and returns handle to it, or -1 if the font is not found.
 int nvgFindFont(NVGcontext* ctx, const char* name);
 
+// Returns non-zero when the loaded font maps the code point to a glyph other than glyph zero.
+int nvgFontHasGlyphId(NVGcontext* ctx, int font, int codepoint);
+
 // Adds a fallback font by handle.
 int nvgAddFallbackFontId(NVGcontext* ctx, int baseFont, int fallbackFont);
 

@@ -54,6 +54,7 @@ void leaf_init(std::function<std::vector<unsigned char>(const char *path)> loade
             "/system/fonts/NotoSansCJK-Regular.ttc"
         );
     }
+    configureLFBundledFontChains(*g_renderer);
 
     // 3. 配置资源加载器
     LFResourceProvider::getInstance().setAssetLoader(

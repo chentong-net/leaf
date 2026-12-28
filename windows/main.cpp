@@ -272,6 +272,7 @@ int main() {
             LF_LOGI("Failed to load font: %s", fontPathUtf8.c_str());
         }
     }
+    configureLFBundledFontChains(*renderer);
 
     LFResourceProvider::getInstance().setAssetLoader(
             [](const std::string& assetPath,

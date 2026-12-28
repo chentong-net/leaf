@@ -2323,6 +2323,17 @@ int nvgFindFont(NVGcontext* ctx, const char* name)
 	return fonsGetFontByName(ctx->fs, name);
 }
 
+int nvgFontHasGlyphId(NVGcontext* ctx, int font, int codepoint)
+{
+	FONSfont* loadedFont;
+	if (ctx == NULL || ctx->fs == NULL || font < 0 || font >= ctx->fs->nfonts || codepoint < 0)
+		return 0;
+	loadedFont = ctx->fs->fonts[font];
+	if (loadedFont == NULL || loadedFont->data == NULL)
+		return 0;
+	return fons__tt_getGlyphIndex(&loadedFont->font, codepoint) != 0;
+}
+
 
 int nvgAddFallbackFontId(NVGcontext* ctx, int baseFont, int fallbackFont)
 {

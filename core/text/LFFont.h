@@ -19,13 +19,30 @@ struct LFBundledFont {
 };
 
 inline constexpr const char* kLFDefaultFontFamily = "sans";
+inline constexpr const char* kLFEmojiFontFamily = "emoji";
+inline constexpr const char* kLFEmojiLightFontFamily = "emoji-light";
+inline constexpr const char* kLFEmojiMediumFontFamily = "emoji-medium";
+inline constexpr const char* kLFEmojiSemiBoldFontFamily = "emoji-semibold";
+inline constexpr const char* kLFEmojiBoldFontFamily = "emoji-bold";
 
 inline constexpr LFBundledFont kLFBundledFonts[] = {
     {LFFontWeight::Regular, "Alibaba-PuHuiTi-Regular.ttf", "sans"},
     {LFFontWeight::Medium, "AlibabaPuHuiTi-3-65-Medium.ttf", "sans-medium"},
     {LFFontWeight::SemiBold, "AlibabaPuHuiTi-3-75-SemiBold.ttf", "sans-semibold"},
-    {LFFontWeight::Bold, "AlibabaPuHuiTi-3-85-Bold.ttf", "sans-bold"}
+    {LFFontWeight::Bold, "AlibabaPuHuiTi-3-85-Bold.ttf", "sans-bold"},
+    {LFFontWeight::Regular, "NotoEmoji-Regular.ttf", kLFEmojiFontFamily},
+    {LFFontWeight::Regular, "NotoEmoji-Light.ttf", kLFEmojiLightFontFamily},
+    {LFFontWeight::Medium, "NotoEmoji-Medium.ttf", kLFEmojiMediumFontFamily},
+    {LFFontWeight::SemiBold, "NotoEmoji-SemiBold.ttf", kLFEmojiSemiBoldFontFamily},
+    {LFFontWeight::Bold, "NotoEmoji-Bold.ttf", kLFEmojiBoldFontFamily}
 };
+
+class LFRenderer;
+
+/**
+ * 配置内置字体链。每条链按声明顺序查找字形。
+ */
+void configureLFBundledFontChains(LFRenderer& renderer);
 
 inline constexpr const char* fontFamilyForWeight(LFFontWeight weight) noexcept {
     switch (weight) {

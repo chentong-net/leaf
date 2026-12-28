@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /**
  * 渲染后端接口，负责帧生命周期以及字体和纹理资源。
@@ -27,6 +28,9 @@ public:
                                               const void* data,
                                               size_t size,
                                               bool copyData) = 0;
+    virtual LFFontHandle createFontChain(
+            const std::string& name,
+            const std::vector<std::string>& fontNames) = 0;
     virtual LFFontHandle findFont(std::string_view name) = 0;
 
     virtual LFFontMetrics measureFontMetrics(LFFontHandle font,

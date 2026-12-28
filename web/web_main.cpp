@@ -677,6 +677,7 @@ int main() {
             LF_LOGI("Failed to load bundled Web font: %s", fontPath.c_str());
         }
     }
+    configureLFBundledFontChains(*renderer);
 
     LFResourceProvider::getInstance().setAssetLoader(
             [](const std::string &path,

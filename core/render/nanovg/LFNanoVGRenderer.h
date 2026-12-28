@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /**
  * 使用 NanoVG 执行 Leaf 绘制操作的渲染后端。
@@ -51,6 +52,9 @@ public:
                                       const void* data,
                                       size_t size,
                                       bool copyData) override;
+    LFFontHandle createFontChain(
+            const std::string& name,
+            const std::vector<std::string>& fontNames) override;
     LFFontHandle findFont(std::string_view name) override;
 
     LFFontMetrics measureFontMetrics(LFFontHandle font,
@@ -72,6 +76,13 @@ public:
 
 private:
     struct FrameState;
+    struct FontState;
+
+    struct FontRun {
+        const char* begin = nullptr;
+        const char* end = nullptr;
+        int fontId = -1;
+    };
 
     explicit LFNanoVGRenderer(void* context);
 
@@ -81,9 +92,13 @@ private:
 
     void setTextState(LFFontHandle font, float fontSize, float lineHeight,
                       LFTextOrigin origin);
+    int primaryFontId(LFFontHandle font) const;
+    std::vector<FontRun> buildFontRuns(LFFontHandle font,
+                                       std::string_view text) const;
 
     void* m_context = nullptr;
     std::unique_ptr<FrameState> m_frameState;
+    std::unique_ptr<FontState> m_fontState;
 };
 
 #endif // LEAF_LFNANOVGRENDERER_H

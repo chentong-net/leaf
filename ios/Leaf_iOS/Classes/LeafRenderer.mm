@@ -324,6 +324,7 @@ struct NativeKeyEvent {
             LF_LOGI("LeafRenderer: bundled font was not found: %s", font.fileName);
         }
     }
+    configureLFBundledFontChains(*_renderer);
 
     _engineInitialized = YES;
     if (self.onEngineReady) {
