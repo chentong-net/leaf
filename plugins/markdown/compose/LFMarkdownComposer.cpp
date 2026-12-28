@@ -272,7 +272,8 @@ void LFMarkdownComposer::composeCodeBlock(
         const LFMarkdownBlock& block,
         const std::shared_ptr<LFLinear>& parent,
         float blockGap) const {
-    auto box = LFBox::create();
+    // 使用 Yoga 原生列布局承载自适应高度，确保子文字按扣除内边距后的实际宽度测量。
+    auto box = LFLinear::createVertical();
     box->matchParentWidth();
     box->wrapContentHeight();
     box->setPadding(LFLayoutEdge::All, 12.0f);
