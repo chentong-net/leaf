@@ -33,6 +33,7 @@ set(LEAF_CORE_SOURCES
         ${YOGA_DIR}/event/event.cpp
 
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFNode.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFRichText.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFText.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFImage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/view/base/LFInput.cpp
