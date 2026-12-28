@@ -582,6 +582,7 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
             ? std::max(0.0f, options.wrapWidth)
             : std::numeric_limits<float>::infinity();
     const int maxLines = std::max(0, options.maxLines);
+    const bool preserveWhitespace = options.preserveWhitespace;
     const std::vector<GraphemeUnit> units = buildGraphemeUnits(text);
     layout.lineAdvance = lineAdvance;
 
@@ -612,14 +613,18 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
             ++paragraphEnd;
         }
 
-        size_t cursor = skipSpaces(units, unitIndex, paragraphEnd);
+        size_t cursor = preserveWhitespace
+                ? unitIndex
+                : skipSpaces(units, unitIndex, paragraphEnd);
         while (cursor < paragraphEnd) {
             if (maxLines > 0 && static_cast<int>(layout.lines.size()) >= maxLines) {
                 layout.truncated = true;
                 break;
             }
 
-            cursor = skipSpaces(units, cursor, paragraphEnd);
+            if (!preserveWhitespace) {
+                cursor = skipSpaces(units, cursor, paragraphEnd);
+            }
             if (cursor >= paragraphEnd) {
                 break;
             }
@@ -631,9 +636,9 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
 
             if (options.wrapRules) {
                 auto measureEnd = [&](size_t endUnit) {
-                    const size_t drawEnd = trimTrailingSpaces(
-                        units, cursor, endUnit
-                    );
+                    const size_t drawEnd = preserveWhitespace
+                            ? endUnit
+                            : trimTrailingSpaces(units, cursor, endUnit);
                     if (drawEnd <= cursor) return LFTextLine{};
                     return makeLine(text, units, cursor, drawEnd, measureLine);
                 };
@@ -701,9 +706,9 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
                     }
                 }
 
-                chosenDrawEnd = trimTrailingSpaces(
-                    units, cursor, chosenRawEnd
-                );
+                chosenDrawEnd = preserveWhitespace
+                        ? chosenRawEnd
+                        : trimTrailingSpaces(units, cursor, chosenRawEnd);
                 if (chosenDrawEnd <= cursor) chosenDrawEnd = chosenRawEnd;
                 chosenLine = makeLine(
                     text, units, cursor, chosenDrawEnd, measureLine
@@ -734,9 +739,9 @@ LFTextLayout LFTextLayoutBuilder::build(std::string_view text,
                         continue;
                     }
 
-                    const size_t drawEnd = trimTrailingSpaces(
-                        units, cursor, candidateEnd
-                    );
+                    const size_t drawEnd = preserveWhitespace
+                            ? candidateEnd
+                            : trimTrailingSpaces(units, cursor, candidateEnd);
                     if (drawEnd <= cursor) {
                         continue;
                     }

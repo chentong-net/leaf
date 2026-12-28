@@ -40,6 +40,27 @@ size_t visibleCharacters(const std::string& text) {
     return count;
 }
 
+std::string expandTabs(std::string_view text, int tabWidth = 4) {
+    std::string result;
+    result.reserve(text.size());
+    int column = 0;
+    for (char value : text) {
+        if (value == '\t') {
+            const int spaces = tabWidth - (column % tabWidth);
+            result.append(static_cast<size_t>(spaces), ' ');
+            column += spaces;
+        } else {
+            result.push_back(value);
+            if (value == '\n' || value == '\r') {
+                column = 0;
+            } else if ((static_cast<unsigned char>(value) & 0xC0) != 0x80) {
+                ++column;
+            }
+        }
+    }
+    return result;
+}
+
 bool containsImage(const std::vector<LFMarkdownInline>& inlines) {
     for (const LFMarkdownInline& value : inlines) {
         if (value.type == LFMarkdownInlineType::Image ||
@@ -358,7 +379,9 @@ void LFMarkdownComposer::composeCodeBlock(
     code->setFontSize(m_theme.codeFontSize);
     code->setLineHeight(1.45f);
     code->setTextColor(m_theme.codeTextColor);
-    code->setText(block.literal);
+    // 围栏代码块属于原始文本，显式换行后的缩进和行尾空白均为布局内容。
+    code->setPreserveWhitespace(true);
+    code->setText(expandTabs(block.literal));
     code->setWrapRules(m_wrapRules);
     box->addChild(code);
     appendBlock(parent, box, blockGap);

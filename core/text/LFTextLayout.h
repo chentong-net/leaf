@@ -43,6 +43,10 @@ struct LFTextLayoutOptions {
     float naturalLineHeight = 0.0f;
     float firstBaseline = 0.0f;
     std::shared_ptr<const LFTextWrap> wrapRules;
+    /**
+     * 为 true 时保留显式换行段落的首尾空格；默认 false 维持普通文本原有折叠行为。
+     */
+    bool preserveWhitespace = false;
 };
 
 /**

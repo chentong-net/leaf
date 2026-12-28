@@ -53,6 +53,13 @@ public:
     }
 
     /**
+     * 设置是否保留显式换行段落的首尾空格。默认关闭；代码块等需要保留原始空白的
+     * 内容可启用。修改该属性会使已缓存的文字布局失效。
+     */
+    void setPreserveWhitespace(bool preserve);
+    bool getPreserveWhitespace() const { return m_preserveWhitespace; }
+
+    /**
      * 设置全局测量上下文
      * 用于在布局测量阶段获取渲染后端
      */
@@ -76,6 +83,7 @@ private:
         float wrapWidth = 0.0f;
         float pixelRatio = 1.0f;
         int maxLines = 0;
+        bool preserveWhitespace = false;
         const LFTextWrap* wrapRules = nullptr;
         uint64_t wrapRulesRevision = 0;
         uint64_t generation = 0;
@@ -103,6 +111,7 @@ private:
     bool m_italic = false;
     bool m_underline = false;
     bool m_hoverUnderline = false;
+    bool m_preserveWhitespace = false;
     std::shared_ptr<const LFTextWrap> m_wrapRules;
     uint64_t m_layoutGeneration = 0;
     mutable size_t m_nextLayoutCacheSlot = 0;
