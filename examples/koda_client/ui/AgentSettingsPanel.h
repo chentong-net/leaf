@@ -78,7 +78,8 @@ private:
     void beginCreate();
     void rebuild();
     void rebuildMobileOverview();
-    bool isActive() const;
+    bool hasHost() const;
+    bool isVisible() const;
     void dismissOrPop();
     void mountPageRoot(const std::shared_ptr<LFLinear>& root);
     void updateFeedback(const std::string& message, bool error);

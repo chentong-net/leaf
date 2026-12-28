@@ -60,7 +60,8 @@ private:
     void openProfile(const std::string& profileID, bool readOnly);
     void beginCreate();
     void rebuild();
-    bool isActive() const;
+    bool hasHost() const;
+    bool isVisible() const;
     void dismissOrPop();
     void mountPageRoot(const std::shared_ptr<LFLinear>& root);
     void save();

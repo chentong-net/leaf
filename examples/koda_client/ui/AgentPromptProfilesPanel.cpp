@@ -147,7 +147,12 @@ void AgentPromptProfilesPanel::pageAppeared() {
     }
 }
 
-bool AgentPromptProfilesPanel::isActive() const {
+bool AgentPromptProfilesPanel::hasHost() const {
+    if (m_pageMode) return !m_pageHost.expired();
+    return m_overlay != nullptr;
+}
+
+bool AgentPromptProfilesPanel::isVisible() const {
     if (m_pageMode) return !m_pageHost.expired();
     return m_overlay && m_overlay->isShowing();
 }
@@ -180,7 +185,7 @@ void AgentPromptProfilesPanel::reload() {
     m_store->refreshPromptProfiles(
             [weak](bool ok, const std::string& message) mutable {
                 auto self = weak.lock();
-                if (!self || !self->isActive()) {
+                if (!self || !self->isVisible()) {
                     return;
                 }
                 self->m_loading = false;
@@ -210,7 +215,7 @@ void AgentPromptProfilesPanel::openProfile(
                    const PromptProfileDetail& profile,
                    const std::string& message) mutable {
                 auto self = weak.lock();
-                if (!self || !self->isActive()) {
+                if (!self || !self->isVisible()) {
                     return;
                 }
                 self->m_loading = false;
@@ -347,7 +352,7 @@ void AgentPromptProfilesPanel::removeProfile(
 }
 
 void AgentPromptProfilesPanel::rebuild() {
-    if (!isActive()) return;
+    if (!hasHost()) return;
     auto panel = makeDialogPanel(m_mobile, 780.0f);
     const std::string title =
             m_mode == Mode::List

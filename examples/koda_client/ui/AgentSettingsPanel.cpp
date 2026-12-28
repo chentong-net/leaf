@@ -135,7 +135,12 @@ void AgentSettingsPanel::pageAppeared() {
     }
 }
 
-bool AgentSettingsPanel::isActive() const {
+bool AgentSettingsPanel::hasHost() const {
+    if (m_pageMode) return !m_pageHost.expired();
+    return m_overlay != nullptr;
+}
+
+bool AgentSettingsPanel::isVisible() const {
     if (m_pageMode) return !m_pageHost.expired();
     return m_overlay && m_overlay->isShowing();
 }
@@ -168,7 +173,7 @@ void AgentSettingsPanel::reload() {
     m_store->refreshModelConfigs(
             [weak](bool ok, const std::string& message) mutable {
                 auto self = weak.lock();
-                if (!self || !self->isActive()) {
+                if (!self || !self->isVisible()) {
                     return;
                 }
                 self->m_loading = false;
@@ -219,7 +224,7 @@ void AgentSettingsPanel::selectModelConfig(
                    const ModelConfigDetail& config,
                    const std::string& message) mutable {
                 auto self = weak.lock();
-                if (!self || !self->isActive()) {
+                if (!self || !self->isVisible()) {
                     return;
                 }
                 self->m_loading = false;
@@ -475,7 +480,7 @@ void AgentSettingsPanel::addWorkspace(
 }
 
 void AgentSettingsPanel::rebuildMobileOverview() {
-    if (!isActive()) return;
+    if (!hasHost()) return;
     const float windowWidth =
             LFEngine::getInstance().getWindowWidth();
     const float windowHeight =
@@ -730,7 +735,7 @@ void AgentSettingsPanel::rebuildMobileOverview() {
 }
 
 void AgentSettingsPanel::rebuild() {
-    if (!isActive()) return;
+    if (!hasHost()) return;
     if (m_mobile && m_mobilePage == MobilePage::Overview) {
         rebuildMobileOverview();
         return;
