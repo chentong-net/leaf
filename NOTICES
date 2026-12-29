@@ -89,3 +89,16 @@ The following notices are provided for attribution and compliance.
    Upstream: https://github.com/googlefonts/noto-emoji
    License: SIL Open Font License 1.1
    License file: third_party/Noto_Emoji/OFL.txt
+
+11) Latin Modern Math
+   Paths:
+   - application/assets/fonts/latinmodern-math.otf
+   - third_party/lm-math/README-Latin-Modern-Math.txt
+   - third_party/lm-math/GUST-FONT-LICENSE.txt
+   - third_party/lm-math/MANIFEST-Latin-Modern-Math.txt
+   Copyright 2012--2014 for the Latin Modern Math extensions by
+   B. Jackowski, P. Strzelczyk and P. Pianowski
+   (on behalf of TeX Users Groups).
+   Upstream: https://www.gust.org.pl/projects/e-foundry/lm-math
+   License: GUST Font License (GFL), LPPL 1.3c or later
+   License file: third_party/lm-math/GUST-FONT-LICENSE.txt
