@@ -19,6 +19,10 @@ struct LFBundledFont {
 };
 
 inline constexpr const char* kLFDefaultFontFamily = "sans";
+inline constexpr const char* kLFNotoSansSCFontFamily = "noto-sans-sc";
+inline constexpr const char* kLFNotoSansSCMediumFontFamily = "noto-sans-sc-medium";
+inline constexpr const char* kLFNotoSansSCSemiBoldFontFamily = "noto-sans-sc-semibold";
+inline constexpr const char* kLFNotoSansSCBoldFontFamily = "noto-sans-sc-bold";
 inline constexpr const char* kLFEmojiFontFamily = "emoji";
 inline constexpr const char* kLFEmojiLightFontFamily = "emoji-light";
 inline constexpr const char* kLFEmojiMediumFontFamily = "emoji-medium";
@@ -33,6 +37,10 @@ inline constexpr LFBundledFont kLFBundledFonts[] = {
     {LFFontWeight::Medium, "AlibabaPuHuiTi-3-65-Medium.ttf", "sans-medium"},
     {LFFontWeight::SemiBold, "AlibabaPuHuiTi-3-75-SemiBold.ttf", "sans-semibold"},
     {LFFontWeight::Bold, "AlibabaPuHuiTi-3-85-Bold.ttf", "sans-bold"},
+    {LFFontWeight::Regular, "NotoSansSC-Regular.ttf", kLFNotoSansSCFontFamily},
+    {LFFontWeight::Medium, "NotoSansSC-Medium.ttf", kLFNotoSansSCMediumFontFamily},
+    {LFFontWeight::SemiBold, "NotoSansSC-SemiBold.ttf", kLFNotoSansSCSemiBoldFontFamily},
+    {LFFontWeight::Bold, "NotoSansSC-Bold.ttf", kLFNotoSansSCBoldFontFamily},
     {LFFontWeight::Regular, "NotoEmoji-Regular.ttf", kLFEmojiFontFamily},
     {LFFontWeight::Regular, "NotoEmoji-Light.ttf", kLFEmojiLightFontFamily},
     {LFFontWeight::Medium, "NotoEmoji-Medium.ttf", kLFEmojiMediumFontFamily},

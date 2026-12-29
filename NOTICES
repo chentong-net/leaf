@@ -104,7 +104,13 @@ The following notices are provided for attribution and compliance.
    License file: third_party/lm-math/GUST-FONT-LICENSE.txt
 
 12) Noto Sans SC
-   Path: third_party/noto-sans-sc
+   Paths:
+   - application/assets/fonts/NotoSansSC-Regular.ttf
+   - application/assets/fonts/NotoSansSC-Medium.ttf
+   - application/assets/fonts/NotoSansSC-SemiBold.ttf
+   - application/assets/fonts/NotoSansSC-Bold.ttf
+   - third_party/noto-sans-sc/OFL.txt
+   - third_party/noto-sans-sc/README.txt
    Upstream: https://fonts.google.com/noto/specimen/Noto+Sans+SC
    Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font
    Name 'Source'
