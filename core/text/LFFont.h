@@ -25,6 +25,9 @@ inline constexpr const char* kLFEmojiMediumFontFamily = "emoji-medium";
 inline constexpr const char* kLFEmojiSemiBoldFontFamily = "emoji-semibold";
 inline constexpr const char* kLFEmojiBoldFontFamily = "emoji-bold";
 
+/** 数学字体族；作为独立内置字体加载，不加入普通正文的字体回退链。 */
+inline constexpr const char* kLFMathFontFamily = "math";
+
 inline constexpr LFBundledFont kLFBundledFonts[] = {
     {LFFontWeight::Regular, "Alibaba-PuHuiTi-Regular.ttf", "sans"},
     {LFFontWeight::Medium, "AlibabaPuHuiTi-3-65-Medium.ttf", "sans-medium"},
@@ -34,7 +37,8 @@ inline constexpr LFBundledFont kLFBundledFonts[] = {
     {LFFontWeight::Regular, "NotoEmoji-Light.ttf", kLFEmojiLightFontFamily},
     {LFFontWeight::Medium, "NotoEmoji-Medium.ttf", kLFEmojiMediumFontFamily},
     {LFFontWeight::SemiBold, "NotoEmoji-SemiBold.ttf", kLFEmojiSemiBoldFontFamily},
-    {LFFontWeight::Bold, "NotoEmoji-Bold.ttf", kLFEmojiBoldFontFamily}
+    {LFFontWeight::Bold, "NotoEmoji-Bold.ttf", kLFEmojiBoldFontFamily},
+    {LFFontWeight::Regular, "latinmodern-math.otf", kLFMathFontFamily}
 };
 
 class LFRenderer;
