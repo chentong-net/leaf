@@ -35,5 +35,14 @@ page->addChild(view);
 - 表格及左、中、右列对齐
 - 多层嵌套引用
 - 分隔线与反斜杠转义
+- LaTeX 数学公式（行内 `$...$`、`\(...\)`，独立 `$$...$$`、`\[...\]`）
 
 当前不解析 HTML，HTML 标签会作为普通文本显示。
+
+## 数学公式
+
+`math/` 是插件内部的独立公式排版模块，按 `model`、`parser`、`font`、`layout`、`node` 分层。Markdown InlineParser/BlockParser 只识别定界符并保存原始公式，Composer 创建 `math/node` 中的 `LFMathNode`；它只组合 `LFText`、`LFBox` 等上层组件，不访问 `LFRenderer`、`LFPaint`。
+
+当前支持常见数学结构：上下标与撇号、分式/连分式、二项式、根式及根指数、重音与上下划线、`\left...\right` 伸缩定界符、大型运算符上下限、函数名与极限、矩阵及 `pmatrix/bmatrix/Bmatrix/vmatrix/Vmatrix`、`cases`、`aligned`、`gathered`、`\text`、显式数学字母样式和常用间距命令。未识别的命令或结构保留 Markdown 源码显示，不会静默丢失。
+
+数学字体使用 Core 统一登记、字体族名为 `math` 的 Latin Modern Math。字体度量快照位于 `math/font/`，随字体版本更新维护。此实现是面向展示的 LaTeX 数学子集，不执行 `\newcommand` 等 TeX 宏编程，也不解析 `\usepackage`、`\input` 或文档类。

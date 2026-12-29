@@ -17,7 +17,8 @@ enum class LFMarkdownBlockType {
     ListItem,
     CodeBlock,
     ThematicBreak,
-    Table
+    Table,
+    DisplayMath
 };
 
 enum class LFMarkdownInlineType {
@@ -26,7 +27,8 @@ enum class LFMarkdownInlineType {
     Italic,
     Code,
     Link,
-    Image
+    Image,
+    Math
 };
 
 enum class LFMarkdownTextAlign {
@@ -40,6 +42,7 @@ struct LFMarkdownInline {
     std::string text;
     std::string destination;
     std::string title;
+    bool display = false;
     std::vector<LFMarkdownInline> children;
 };
 

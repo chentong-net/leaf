@@ -28,6 +28,7 @@ bool isEscapable(char value) {
         case '-':
         case '.':
         case '!':
+        case '$':
         case '|':
         case '>':
         case '<':
@@ -327,6 +328,66 @@ std::vector<LFMarkdownInline> parseRange(std::string_view text,
     size_t index = 0;
     while (index < text.size()) {
         const char value = text[index];
+
+        if (value == '\\' && index + 1 < text.size() &&
+            (text[index + 1] == '(' || text[index + 1] == '[')) {
+            const bool inlineMath = text[index + 1] == '(';
+            const std::string closing = inlineMath ? "\\)" : "\\]";
+            const size_t close = text.find(closing, index + 2);
+            if (close != std::string_view::npos) {
+                const std::string_view content = text.substr(index + 2, close - index - 2);
+                if (!content.empty()) {
+                    flush();
+                    LFMarkdownInline math;
+                    math.type = LFMarkdownInlineType::Math;
+                    math.text = std::string(content);
+                    math.display = !inlineMath;
+                    output.push_back(std::move(math));
+                    index = close + 2;
+                    continue;
+                }
+            }
+        }
+
+        if (value == '$') {
+            if (index + 1 < text.size() && text[index + 1] == '$') {
+                pending.append("$$");
+                index += 2;
+                continue;
+            }
+            if (index + 1 < text.size() && !std::isspace(static_cast<unsigned char>(text[index + 1]))) {
+                size_t close = index + 1;
+                bool valid = false;
+                while (close < text.size()) {
+                    if (text[close] == '$') {
+                        size_t slashes = 0;
+                        for (size_t back = close; back > index + 1 && text[back - 1] == '\\'; --back) ++slashes;
+                        if (slashes % 2 == 0) {
+                            const bool leftNonSpace = close > index + 1 &&
+                                    !std::isspace(static_cast<unsigned char>(text[close - 1]));
+                            const bool currency = close + 1 < text.size() &&
+                                    std::isdigit(static_cast<unsigned char>(text[close + 1]));
+                            if (leftNonSpace && !currency) { valid = true; break; }
+                            break;
+                        }
+                    }
+                    ++close;
+                }
+                if (valid) {
+                    flush();
+                    LFMarkdownInline math;
+                    math.type = LFMarkdownInlineType::Math;
+                    math.text = std::string(text.substr(index + 1, close - index - 1));
+                    output.push_back(std::move(math));
+                    index = close + 1;
+                    continue;
+                }
+            }
+            pending.push_back(value);
+            ++index;
+            continue;
+        }
+
         if (value == '\\' && index + 1 < text.size() && isEscapable(text[index + 1])) {
             pending.push_back(text[index + 1]);
             index += 2;

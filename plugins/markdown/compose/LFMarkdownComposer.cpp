@@ -1,8 +1,10 @@
 #include "LFMarkdownComposer.h"
 
+#include "LFEngine.h"
 #include "view/base/LFRichText.h"
 #include "view/base/LFImage.h"
 #include "view/base/LFText.h"
+#include "math/node/LFMathNode.h"
 #include "view/layout/LFBox.h"
 #include "text/LFTextLayout.h"
 #include "text/LFTextWrap.h"
@@ -65,6 +67,15 @@ bool containsImage(const std::vector<LFMarkdownInline>& inlines) {
     for (const LFMarkdownInline& value : inlines) {
         if (value.type == LFMarkdownInlineType::Image ||
             containsImage(value.children)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool containsMath(const std::vector<LFMarkdownInline>& inlines) {
+    for (const LFMarkdownInline& value : inlines) {
+        if (value.type == LFMarkdownInlineType::Math || containsMath(value.children)) {
             return true;
         }
     }
@@ -208,6 +219,9 @@ void LFMarkdownComposer::composeBlock(
         case LFMarkdownBlockType::Table:
             composeTable(block, parent, blockGap);
             break;
+        case LFMarkdownBlockType::DisplayMath:
+            composeDisplayMath(block, parent, blockGap);
+            break;
         case LFMarkdownBlockType::ListItem:
             break;
     }
@@ -247,11 +261,19 @@ void LFMarkdownComposer::composeHeading(
         const LFMarkdownBlock& block,
         const std::shared_ptr<LFLinear>& parent) const {
     const int index = std::clamp(block.level - 1, 0, 5);
+    const float fontSize = m_theme.headingFontSizes[static_cast<size_t>(index)];
+    if (containsMath(block.inlines)) {
+        auto flow = composeFlexibleInlineFlow(
+                block.inlines, fontSize, m_theme.headingColor,
+                LFMarkdownTextAlign::Left, LFFontWeight::SemiBold, 1.25f);
+        appendBlock(parent, flow, m_theme.headingSpacing);
+        return;
+    }
     auto text = std::make_shared<LFText>();
     text->matchParentWidth();
     text->wrapContentHeight();
     text->setFontFamily(m_theme.fontFamily);
-    text->setFontSize(m_theme.headingFontSizes[static_cast<size_t>(index)]);
+    text->setFontSize(fontSize);
     text->setFontWeight(LFFontWeight::SemiBold);
     text->setLineHeight(1.25f);
     text->setTextColor(m_theme.headingColor);
@@ -454,6 +476,23 @@ void LFMarkdownComposer::composeTable(
                     : m_theme.tableBodyBackgroundColor
             );
 
+            LFMarkdownTextAlign alignment = LFMarkdownTextAlign::Left;
+            if (column < block.columnAlignments.size()) {
+                alignment = block.columnAlignments[column];
+            }
+            if (column < tableRow.cells.size() &&
+                containsMath(tableRow.cells[column].inlines)) {
+                cell->addChild(composeFlexibleInlineFlow(
+                        tableRow.cells[column].inlines,
+                        std::max(1.0f, m_theme.bodyFontSize - 1.0f),
+                        rowIndex == 0 ? m_theme.headingColor : m_theme.textColor,
+                        alignment,
+                        rowIndex == 0 ? LFFontWeight::SemiBold : LFFontWeight::Regular,
+                        1.4f));
+                row->addChild(cell);
+                continue;
+            }
+
             auto text = std::make_shared<LFText>();
             text->matchParentWidth();
             text->wrapContentHeight();
@@ -467,10 +506,6 @@ void LFMarkdownComposer::composeTable(
                 rowIndex == 0 ? m_theme.headingColor : m_theme.textColor
             );
 
-            LFMarkdownTextAlign alignment = LFMarkdownTextAlign::Left;
-            if (column < block.columnAlignments.size()) {
-                alignment = block.columnAlignments[column];
-            }
             text->setTextHAlign(
                 alignment == LFMarkdownTextAlign::Center
                     ? LFTextHAlign::Center
@@ -512,7 +547,7 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeInlineFlow(
         float fontSize,
         uint32_t textColor,
         LFMarkdownTextAlign align) const {
-    if (containsImage(inlines)) {
+    if (containsImage(inlines) || containsMath(inlines)) {
         return composeFlexibleInlineFlow(inlines, fontSize, textColor, align);
     }
 
@@ -595,6 +630,9 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeInlineFlow(
                     break;
                 case LFMarkdownInlineType::Image:
                     break;
+                case LFMarkdownInlineType::Math:
+                    append("$" + value.text + "$", childStyle);
+                    break;
             }
         }
     };
@@ -629,12 +667,16 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeFlexibleInlineFlow(
         const std::vector<LFMarkdownInline>& inlines,
         float fontSize,
         uint32_t textColor,
-        LFMarkdownTextAlign align) const {
+        LFMarkdownTextAlign align,
+        LFFontWeight defaultWeight,
+        float lineHeightOverride) const {
+    const float effectiveLineHeight = lineHeightOverride > 0.0f
+            ? lineHeightOverride : m_theme.lineHeight;
     auto flow = LFLinear::createVertical();
     flow->matchParentWidth();
     flow->wrapContentHeight();
     flow->setSpacing(
-        std::max(0.0f, fontSize * (m_theme.lineHeight - 1.0f))
+        std::max(0.0f, fontSize * (effectiveLineHeight - 1.0f))
     );
 
     std::shared_ptr<LFLinear> row;
@@ -649,7 +691,7 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeFlexibleInlineFlow(
         row->setRowSpacing(
             std::max(
                 0.0f,
-                fontSize * (m_theme.lineHeight - kNominalLineHeight)
+                fontSize * (effectiveLineHeight - kNominalLineHeight)
             )
         );
         row->setGravity(
@@ -692,12 +734,27 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeFlexibleInlineFlow(
         text->setFlexShrink(1.0f);
         text->wrapContentHeight();
         text->setFontFamily(style.code ? m_theme.codeFontFamily : m_theme.fontFamily);
-        text->setFontWeight(style.bold ? m_theme.boldWeight : LFFontWeight::Regular);
+        text->setFontWeight(style.bold ? m_theme.boldWeight : defaultWeight);
         text->setItalic(style.italic);
         text->setFontSize(style.code ? std::max(1.0f, fontSize * 0.92f) : fontSize);
-        text->setLineHeight(m_theme.lineHeight);
+        text->setLineHeight(effectiveLineHeight);
         text->setTextColor(color);
-        text->setText(value);
+        std::string renderedText = value;
+        if (!style.code) {
+            std::string preserved;
+            preserved.reserve(value.size() + 8);
+            for (char character : value) {
+                if (character == ' ') {
+                    preserved.append("\xC2\xA0");
+                } else if (character == '\t') {
+                    preserved.append("\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0");
+                } else {
+                    preserved.push_back(character);
+                }
+            }
+            renderedText = std::move(preserved);
+        }
+        text->setText(renderedText);
         text->setWrapRules(m_wrapRules);
         if (compressTrailingSpace) {
             text->setMargin(
@@ -800,6 +857,29 @@ std::shared_ptr<LFNode> LFMarkdownComposer::composeFlexibleInlineFlow(
                     row->addChild(image);
                     break;
                 }
+                case LFMarkdownInlineType::Math: {
+                    ensureRow();
+                    const float windowWidth = LFEngine::getInstance().getWindowWidth();
+                    const float maxFormulaWidth = windowWidth > 1.0f
+                            ? std::max(24.0f,
+                                       windowWidth - m_theme.contentPadding * 2.0f)
+                            : 0.0f;
+                    auto math = LFMathNode::create(
+                            value.text,
+                            fontSize,
+                            textColor,
+                            value.display ? LFMathStyle::Display : LFMathStyle::Text,
+                            maxFormulaWidth);
+                    if (math) {
+                        row->addChild(math);
+                    } else {
+                        appendSegment(
+                                value.display ? "$$" + value.text + "$$" : "$" + value.text + "$",
+                                childStyle,
+                                false);
+                    }
+                    break;
+                }
             }
         }
     };
@@ -821,6 +901,10 @@ std::string LFMarkdownComposer::flattenInline(
                 if (!result.empty()) result.push_back(' ');
                 result += flattenInline(value.children);
                 break;
+            case LFMarkdownInlineType::Math:
+                if (!result.empty()) result.push_back(' ');
+                result += "$" + value.text + "$";
+                break;
             case LFMarkdownInlineType::Bold:
             case LFMarkdownInlineType::Italic:
             case LFMarkdownInlineType::Link:
@@ -829,4 +913,36 @@ std::string LFMarkdownComposer::flattenInline(
         }
     }
     return result;
+}
+
+void LFMarkdownComposer::composeDisplayMath(
+        const LFMarkdownBlock& block,
+        const std::shared_ptr<LFLinear>& parent,
+        float blockGap) const {
+    const float windowWidth = LFEngine::getInstance().getWindowWidth();
+    const float maxFormulaWidth = windowWidth > 1.0f
+            ? std::max(24.0f,
+                       windowWidth - m_theme.contentPadding * 2.0f)
+            : 0.0f;
+    LFMathNode::Ptr math = LFMathNode::create(
+            block.literal,
+            m_theme.bodyFontSize,
+            m_theme.textColor,
+            LFMathStyle::Display,
+            maxFormulaWidth);
+    if (math) {
+        math->setAlignSelf(LFAlign::Center);
+        appendBlock(parent, math, blockGap);
+        return;
+    }
+    auto fallback = std::make_shared<LFText>();
+    fallback->matchParentWidth();
+    fallback->wrapContentHeight();
+    fallback->setFontFamily(m_theme.fontFamily);
+    fallback->setFontSize(m_theme.bodyFontSize);
+    fallback->setLineHeight(m_theme.lineHeight);
+    fallback->setTextColor(m_theme.textColor);
+    fallback->setText("$$" + block.literal + "$$");
+    fallback->setWrapRules(m_wrapRules);
+    appendBlock(parent, fallback, blockGap);
 }

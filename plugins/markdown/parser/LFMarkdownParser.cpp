@@ -392,6 +392,58 @@ std::string joinParagraph(const std::vector<std::string>& lines,
     return result;
 }
 
+bool isDisplayMathStart(std::string_view line) {
+    const std::string value = trim(line);
+    return value.rfind("$$", 0) == 0 || value.rfind("\\[", 0) == 0;
+}
+
+bool parseDisplayMath(const std::vector<std::string>& lines,
+                      size_t index,
+                      size_t end,
+                      LFMarkdownBlock& block,
+                      size_t& nextIndex) {
+    const std::string first = trim(lines[index]);
+    const bool dollar = first.rfind("$$", 0) == 0;
+    const bool bracket = first.rfind("\\[", 0) == 0;
+    if (!dollar && !bracket) return false;
+    const std::string close = dollar ? "$$" : "\\]";
+    const size_t sameLineClose = first.find(close, 2);
+    std::string content;
+    if (sameLineClose != std::string::npos) {
+        if (!isBlank(first.substr(sameLineClose + close.size()))) return false;
+        content = first.substr(2, sameLineClose - 2);
+        nextIndex = index + 1;
+    } else {
+        const std::string remainder = trimRight(first.substr(2));
+        if (!remainder.empty()) content = remainder;
+        size_t cursor = index + 1;
+        bool closed = false;
+        while (cursor < end) {
+            const std::string& line = lines[cursor];
+            const size_t position = line.find(close);
+            if (position != std::string::npos) {
+                if (!isBlank(line.substr(position + close.size()))) return false;
+                if (!content.empty()) content.push_back('\n');
+                content += trimRight(line.substr(0, position));
+                ++cursor;
+                closed = true;
+                break;
+            }
+            if (!content.empty()) content.push_back('\n');
+            content += line;
+            ++cursor;
+        }
+        if (!closed) return false;
+        nextIndex = cursor;
+    }
+    content = trim(content);
+    if (content.empty()) return false;
+    block = LFMarkdownBlock{};
+    block.type = LFMarkdownBlockType::DisplayMath;
+    block.literal = std::move(content);
+    return true;
+}
+
 bool startsBlock(std::string_view line) {
     int level = 0;
     std::string content;
@@ -399,6 +451,7 @@ bool startsBlock(std::string_view line) {
     if (isThematicBreak(line)) return true;
     if (hasQuotePrefix(line)) return true;
     if (hasListMarker(line)) return true;
+    if (isDisplayMathStart(line)) return true;
 
     char marker = '\0';
     size_t count = 0;
@@ -514,6 +567,14 @@ std::vector<LFMarkdownBlock> parseBlocks(const std::vector<std::string>& lines,
     while (index < end) {
         if (isBlank(lines[index])) {
             ++index;
+            continue;
+        }
+
+        LFMarkdownBlock displayMath;
+        size_t displayMathNext = index;
+        if (parseDisplayMath(lines, index, end, displayMath, displayMathNext)) {
+            blocks.push_back(std::move(displayMath));
+            index = displayMathNext;
             continue;
         }
 

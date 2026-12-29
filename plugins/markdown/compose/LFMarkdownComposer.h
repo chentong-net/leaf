@@ -48,6 +48,9 @@ private:
                       float blockGap) const;
     void composeImageBlock(const LFMarkdownInline& image,
                            const std::shared_ptr<LFLinear>& parent) const;
+    void composeDisplayMath(const LFMarkdownBlock& block,
+                            const std::shared_ptr<LFLinear>& parent,
+                            float blockGap) const;
 
     std::shared_ptr<LFNode> composeInlineFlow(
         const std::vector<LFMarkdownInline>& inlines,
@@ -58,7 +61,9 @@ private:
         const std::vector<LFMarkdownInline>& inlines,
         float fontSize,
         uint32_t textColor,
-        LFMarkdownTextAlign align = LFMarkdownTextAlign::Left) const;
+        LFMarkdownTextAlign align = LFMarkdownTextAlign::Left,
+        LFFontWeight defaultWeight = LFFontWeight::Regular,
+        float lineHeightOverride = 0.0f) const;
 
     float spacingAfterBlock(const LFMarkdownBlock& current,
                             const LFMarkdownBlock* next,
