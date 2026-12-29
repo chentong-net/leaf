@@ -306,7 +306,9 @@ private:
         node->children.push_back(base);
         node->superscript = std::move(superscript);
         node->subscript = std::move(subscript);
-        if ((base->type == LFMathExpressionType::Symbol || base->type == LFMathExpressionType::Row) && base->limits) {
+        if ((base->type == LFMathExpressionType::Symbol ||
+             base->type == LFMathExpressionType::Row ||
+             base->type == LFMathExpressionType::OperatorName) && base->limits) {
             node->type = LFMathExpressionType::Limits;
             node->role = base->role;
         }
@@ -731,9 +733,12 @@ private:
         static const std::unordered_map<std::string,uint32_t> functions={{"sin",0},{"cos",0},{"tan",0},{"cot",0},{"sec",0},{"csc",0},{"arcsin",0},{"arccos",0},{"arctan",0},{"sinh",0},{"cosh",0},{"tanh",0},{"log",0},{"ln",0},{"lg",0},{"exp",0},{"lim",1},{"max",1},{"min",1},{"sup",1},{"inf",1},{"det",0},{"gcd",0}};
         auto functionIt=functions.find(name);
         if (functionIt!=functions.end()) {
-            std::vector<LFMathExpressionPtr> letters;
-            for (char ch:name) letters.push_back(symbol(static_cast<unsigned char>(ch),LFMathRole::Ordinary,LFMathVariant::Roman));
-            auto row=std::const_pointer_cast<LFMathExpression>(makeNode(LFMathExpressionType::Row)); row->children=std::move(letters); row->limits=functionIt->second!=0; row->role=static_cast<uint32_t>(LFMathRole::Operator); return row;
+            auto function = std::const_pointer_cast<LFMathExpression>(
+                    makeNode(LFMathExpressionType::OperatorName));
+            function->text = name;
+            function->limits = functionIt->second != 0;
+            function->role = static_cast<uint32_t>(LFMathRole::Operator);
+            return function;
         }
         m_pos = commandStart;
         fail("unsupported command: \\" + name);

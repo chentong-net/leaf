@@ -1,6 +1,5 @@
 #include "LFMathNode.h"
 
-#include "../font/LFMathFont.h"
 #include "../layout/LFMathLayout.h"
 #include "../parser/LFMathParser.h"
 #include "text/LFFont.h"
@@ -57,9 +56,10 @@ LFMathNode::LFMathNode(const LFMathLayout& layout, uint32_t color)
         text->setTextColor(color);
         text->setText(item.text);
         float baselineFromTop = 0.0f;
-        if (item.type == LFMathItemType::Glyph && item.mathFont) {
+        if ((item.type == LFMathItemType::Glyph || item.type == LFMathItemType::GlyphRun) &&
+            item.mathFont) {
             text->setFontFamily(kLFMathFontFamily);
-            baselineFromTop = LFMathFont::ascent(item.codepoint, item.fontSize);
+            baselineFromTop = item.mathAscent;
         } else {
             baselineFromTop = 0.82f * item.fontSize;
         }

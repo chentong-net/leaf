@@ -37,6 +37,7 @@ LFMathItem glyphItem(uint32_t cp, float x, float y, float fontSize) {
     item.fontSize = fontSize;
     item.width = LFMathFont::advance(cp, fontSize);
     item.height = LFMathFont::ascent(cp, fontSize) + LFMathFont::descent(cp, fontSize);
+    item.mathAscent = LFMathFont::ascent(cp, fontSize);
     item.mathFont = true;
     return item;
 }
@@ -58,6 +59,9 @@ uint32_t decodeFirst(std::string_view text, size_t& offset) {
 LFMathRole roleOf(const LFMathExpressionPtr& node) {
     if (!node) return LFMathRole::Ordinary;
     if (node->type == LFMathExpressionType::Symbol) return static_cast<LFMathRole>(node->role);
+    if (node->type == LFMathExpressionType::OperatorName) {
+        return static_cast<LFMathRole>(node->role);
+    }
     if ((node->type == LFMathExpressionType::Scripts || node->type == LFMathExpressionType::Limits) && !node->children.empty()) {
         return roleOf(node->children.front());
     }
@@ -112,6 +116,7 @@ public:
         switch (node->type) {
             case LFMathExpressionType::Row: return layoutRow(*node, style, variant);
             case LFMathExpressionType::Symbol: return layoutSymbol(*node, style, variant);
+            case LFMathExpressionType::OperatorName: return layoutOperatorName(*node, style);
             case LFMathExpressionType::Space: {
                 Box box;
                 box.width = node->spaceEm * size;
@@ -181,6 +186,37 @@ private:
         box.ascent = LFMathFont::ascent(cp, size);
         box.descent = LFMathFont::descent(cp, size);
         box.items.push_back(glyphItem(cp, 0.0f, 0.0f, size));
+        return box;
+    }
+
+    Box layoutOperatorName(const LFMathExpression& node, LFMathStyle style) {
+        const float size = m_baseSize * LFMathFont::styleScale(style);
+        const float unitScale = size / LFMathFont::kUnitsPerEm;
+        float width = 0.0f;
+        float ascent = 0.0f;
+        float descent = 0.0f;
+        for (const unsigned char codepoint : node.text) {
+            const LFMathGlyphMetrics metrics = LFMathFont::metrics(codepoint);
+            width += static_cast<float>(metrics.advance) * unitScale;
+            ascent = std::max(ascent, static_cast<float>(metrics.yMax) * unitScale);
+            descent = std::max(descent, static_cast<float>(-metrics.yMin) * unitScale);
+        }
+        // 多字母函数名必须作为同一个字形运行交给 LFText。逐字创建节点时，
+        // Script 字号下各字形的墨迹裁剪和像素取整会独立发生，造成 s、i、n
+        // 之间的基线抖动；单个运行由渲染层统一执行一次基线定位。
+        LFMathItem item;
+        item.type = LFMathItemType::GlyphRun;
+        item.text = node.text;
+        item.width = width;
+        item.height = ascent + descent;
+        item.fontSize = size;
+        item.mathAscent = ascent;
+        item.mathFont = true;
+        Box box;
+        box.width = width;
+        box.ascent = ascent;
+        box.descent = descent;
+        box.items.push_back(std::move(item));
         return box;
     }
 

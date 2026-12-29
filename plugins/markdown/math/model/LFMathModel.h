@@ -35,6 +35,7 @@ enum class LFMathVariant {
 enum class LFMathExpressionType {
     Row,
     Symbol,
+    OperatorName,
     Space,
     Style,
     Fraction,
@@ -88,6 +89,7 @@ enum class LFMathRole : uint32_t {
 
 enum class LFMathItemType {
     Glyph,
+    GlyphRun,
     Rule,
     Text
 };
@@ -102,6 +104,7 @@ struct LFMathItem {
     float width = 0.0f;
     float height = 0.0f;
     float fontSize = 16.0f;
+    float mathAscent = 0.0f;
     bool mathFont = true;
 };
 
