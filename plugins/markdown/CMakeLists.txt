@@ -4,6 +4,10 @@ endif()
 
 add_library(markdown STATIC
         compose/LFMarkdownComposer.cpp
+        math/font/LFMathFont.cpp
+        math/layout/LFMathLayout.cpp
+        math/node/LFMathNode.cpp
+        math/parser/LFMathParser.cpp
         parser/LFMarkdownInlineParser.cpp
         parser/LFMarkdownParser.cpp
         view/LFMarkdownView.cpp
