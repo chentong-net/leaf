@@ -70,13 +70,34 @@ LFMathRole roleOf(const LFMathExpressionPtr& node) {
     return LFMathRole::Ordinary;
 }
 
-float spacingMu(LFMathRole previous, LFMathRole current) {
-    if (previous == LFMathRole::Ordinary && current == LFMathRole::Ordinary) return 0.0f;
-    if (previous == LFMathRole::Operator || current == LFMathRole::Operator) return 3.0f;
-    if (previous == LFMathRole::Relation || current == LFMathRole::Relation) return 5.0f;
-    if (previous == LFMathRole::Binary || current == LFMathRole::Binary) return 4.0f;
-    if (previous == LFMathRole::Inner || current == LFMathRole::Inner) return 3.0f;
-    return 0.0f;
+float spacingMu(LFMathRole previous, LFMathRole current, LFMathStyle style) {
+    // TeX 的八类数学原子间距表，单位为 mu（18 mu = 1 em）。行、列依次为
+    // Ordinary、Operator、Binary、Relation、Open、Close、Punctuation、Inner。
+    // Script/ScriptScript 中带括号的 medium、thick 间距会被省略，因此单独保存。
+    static constexpr unsigned char kDisplayText[8][8] = {
+        {0, 3, 4, 5, 0, 0, 0, 3},
+        {3, 3, 0, 5, 0, 0, 0, 3},
+        {4, 4, 0, 0, 4, 0, 0, 4},
+        {5, 5, 0, 0, 5, 0, 0, 5},
+        {0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 3, 4, 5, 0, 0, 0, 3},
+        {3, 3, 0, 3, 3, 3, 3, 3},
+        {3, 3, 4, 5, 3, 0, 3, 3}
+    };
+    static constexpr unsigned char kScript[8][8] = {
+        {0, 3, 0, 0, 0, 0, 0, 0},
+        {3, 3, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 3, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 3, 0, 0, 0, 0, 0, 0}
+    };
+    const bool scriptStyle = style == LFMathStyle::Script || style == LFMathStyle::ScriptScript;
+    const auto& table = scriptStyle ? kScript : kDisplayText;
+    return static_cast<float>(
+            table[static_cast<size_t>(previous)][static_cast<size_t>(current)]);
 }
 
 class Builder {
@@ -180,7 +201,7 @@ private:
                  previous == LFMathRole::Relation || previous == LFMathRole::Open || previous == LFMathRole::Punctuation)) {
                 current = LFMathRole::Ordinary;
             }
-            if (hasPrevious) cursor += spacingMu(previous, current) * size / 18.0f;
+            if (hasPrevious) cursor += spacingMu(previous, current, style) * size / 18.0f;
             appendBox(result, part, cursor, 0.0f);
             result.width = std::max(result.width, cursor + part.width);
             result.ascent = std::max(result.ascent, part.ascent);
