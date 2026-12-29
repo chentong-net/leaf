@@ -406,17 +406,27 @@ private:
             const float natural = std::max(0.1f, LFMathFont::advance(accent, size));
             accentSize = size * std::min(2.5f, std::max(1.0f, base.width / natural));
         }
-        const float accentWidth = LFMathFont::advance(accent, accentSize);
-        const float accentAscent = LFMathFont::ascent(accent, accentSize);
-        const float accentDescent = LFMathFont::descent(accent, accentSize);
+        // 重音轮廓可能整体位于自身基线上方（例如 U+00AF），组合符还可能具有
+        // 零 advance 与负的横向边界（例如 U+20D7）。定位必须使用实际墨迹边界：
+        // 以 advance 居中会把组合符移出基字，以 descent 计算间距则会把已经画在
+        // 自身基线上方的字形再次上移。
+        const LFMathGlyphMetrics accentMetrics = LFMathFont::metrics(accent);
+        const float unitScale = accentSize / LFMathFont::kUnitsPerEm;
+        const float accentAdvance = LFMathFont::advance(accent, accentSize);
+        const float inkLeft = static_cast<float>(accentMetrics.xMin) * unitScale;
+        const float inkRight = static_cast<float>(accentMetrics.xMax) * unitScale;
+        const float inkBottom = static_cast<float>(accentMetrics.yMin) * unitScale;
+        const float inkTop = static_cast<float>(accentMetrics.yMax) * unitScale;
+        const float inkWidth = std::max(0.0f, inkRight - inkLeft);
         const float gap = 0.04f * size;
-        const float baseline = -base.ascent - gap - accentDescent;
+        const float baseline = -base.ascent - gap + inkBottom;
         Box box;
-        box.width = std::max(base.width, accentWidth);
-        box.ascent = std::max(base.ascent, -baseline + accentAscent);
+        box.width = std::max({base.width, accentAdvance, inkWidth});
+        box.ascent = std::max(base.ascent, -baseline + inkTop);
         box.descent = base.descent;
         appendBox(box, base, (box.width - base.width) * 0.5f, 0.0f);
-        box.items.push_back(glyphItem(accent, (box.width - accentWidth) * 0.5f, baseline, accentSize));
+        const float accentX = (box.width - inkWidth) * 0.5f - inkLeft;
+        box.items.push_back(glyphItem(accent, accentX, baseline, accentSize));
         return box;
     }
 
