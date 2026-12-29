@@ -418,7 +418,14 @@ private:
         const float inkBottom = static_cast<float>(accentMetrics.yMin) * unitScale;
         const float inkTop = static_cast<float>(accentMetrics.yMax) * unitScale;
         const float inkWidth = std::max(0.0f, inkRight - inkLeft);
-        const float gap = 0.04f * size;
+        // 字形以自身基线上方的 yMin 定义重音轮廓。按字体的 AccentBaseHeight，
+        // 最多允许重音占用 min(基字高度, AccentBaseHeight) 的顶部空间；减去这部
+        // 分重叠后得到实际墨迹间隙。该计算同时保留短基字与高基字的视觉差异；
+        // 间隙按基字号计算，避免等比伸展重音时同时放大留白。
+        const float overlap = std::min(base.ascent, LFMathFont::kAccentBaseHeight * size);
+        const float designInkBottom = static_cast<float>(accentMetrics.yMin) * size /
+                LFMathFont::kUnitsPerEm;
+        const float gap = std::max(0.0f, designInkBottom - overlap);
         const float baseline = -base.ascent - gap + inkBottom;
         Box box;
         box.width = std::max({base.width, accentAdvance, inkWidth});
