@@ -47,30 +47,19 @@ The following notices are provided for attribution and compliance.
    License: MIT
    License file: third_party/MetalNanoVG/LICENSE
 
-6) Alibaba PuHuiTi
-   Paths:
-   - application/assets/fonts/Alibaba-PuHuiTi-Regular.ttf
-   - application/assets/fonts/AlibabaPuHuiTi-3-65-Medium.ttf
-   - application/assets/fonts/AlibabaPuHuiTi-3-75-SemiBold.ttf
-   - application/assets/fonts/AlibabaPuHuiTi-3-85-Bold.ttf
-   Copyright 2020 Alibaba (China) Co., Ltd.
-   Upstream: https://www.alibabafonts.com/
-   Legal statement: https://www.yuque.com/yiguang-wkqc2/hgpff0/nus9wiinq4aeiegy
-   The font is distributed under separate terms from the Apache License.
-
-7) Unicode CLDR
+6) Unicode CLDR
    Path: plugins/local_time/windows/LFLocalTimePlatformWindows.cpp
    Upstream: https://github.com/unicode-org/cldr
    License: Unicode License V3
    License file: third_party/cldr/LICENSE
 
-8) cpp-httplib
+7) cpp-httplib
    Path: third_party/cpp-httplib/httplib.h
    Upstream: https://github.com/yhirose/cpp-httplib
    License: MIT
    License file: third_party/cpp-httplib/LICENSE
 
-9) Material Symbols
+8) Material Symbols
    Paths: application/assets/icon_*.png (excluding icon_leaf.png)
    Upstream: https://fonts.google.com/icons
    Copyright Google LLC
@@ -78,7 +67,7 @@ The following notices are provided for attribution and compliance.
    The bundled PNG files are rasterized, color-adjusted derivatives of Material
    Symbols glyphs.
 
-10) Noto Emoji
+9) Noto Emoji
    Paths:
    - application/assets/fonts/NotoEmoji-Light.ttf
    - application/assets/fonts/NotoEmoji-Regular.ttf
@@ -90,7 +79,7 @@ The following notices are provided for attribution and compliance.
    License: SIL Open Font License 1.1
    License file: third_party/Noto_Emoji/OFL.txt
 
-11) Latin Modern Math
+10) Latin Modern Math
    Paths:
    - application/assets/fonts/latinmodern-math.otf
    - third_party/lm-math/README-Latin-Modern-Math.txt
@@ -103,7 +92,7 @@ The following notices are provided for attribution and compliance.
    License: GUST Font License (GFL), LPPL 1.3c or later
    License file: third_party/lm-math/GUST-FONT-LICENSE.txt
 
-12) Noto Sans SC
+11) Noto Sans SC
    Paths:
    - application/assets/fonts/NotoSansSC-Regular.ttf
    - application/assets/fonts/NotoSansSC-Medium.ttf

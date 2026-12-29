@@ -33,10 +33,6 @@ inline constexpr const char* kLFEmojiBoldFontFamily = "emoji-bold";
 inline constexpr const char* kLFMathFontFamily = "math";
 
 inline constexpr LFBundledFont kLFBundledFonts[] = {
-    {LFFontWeight::Regular, "Alibaba-PuHuiTi-Regular.ttf", "sans"},
-    {LFFontWeight::Medium, "AlibabaPuHuiTi-3-65-Medium.ttf", "sans-medium"},
-    {LFFontWeight::SemiBold, "AlibabaPuHuiTi-3-75-SemiBold.ttf", "sans-semibold"},
-    {LFFontWeight::Bold, "AlibabaPuHuiTi-3-85-Bold.ttf", "sans-bold"},
     {LFFontWeight::Regular, "NotoSansSC-Regular.ttf", kLFNotoSansSCFontFamily},
     {LFFontWeight::Medium, "NotoSansSC-Medium.ttf", kLFNotoSansSCMediumFontFamily},
     {LFFontWeight::SemiBold, "NotoSansSC-SemiBold.ttf", kLFNotoSansSCSemiBoldFontFamily},
