@@ -10,6 +10,8 @@
 
 namespace {
 
+constexpr float kBarAccentClearance = 0.03f;
+
 struct Box {
     float width = 0.0f;
     float ascent = 0.0f;
@@ -446,7 +448,11 @@ private:
         const float overlap = std::min(base.ascent, LFMathFont::kAccentBaseHeight * size);
         const float designInkBottom = static_cast<float>(accentMetrics.yMin) * size /
                 LFMathFont::kUnitsPerEm;
-        const float gap = std::max(0.0f, designInkBottom - overlap);
+        // 平直横线没有帽形和箭头的视觉高度，额外留出少量净空以避开斜体字上沿。
+        const float opticalClearance = node.accent == "bar"
+                ? kBarAccentClearance * size
+                : 0.0f;
+        const float gap = std::max(0.0f, designInkBottom - overlap) + opticalClearance;
         const float baseline = -base.ascent - gap + inkBottom;
         Box box;
         box.width = std::max({base.width, accentAdvance, inkWidth});
