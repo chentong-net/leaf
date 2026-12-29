@@ -102,3 +102,11 @@ The following notices are provided for attribution and compliance.
    Upstream: https://www.gust.org.pl/projects/e-foundry/lm-math
    License: GUST Font License (GFL), LPPL 1.3c or later
    License file: third_party/lm-math/GUST-FONT-LICENSE.txt
+
+12) Noto Sans SC
+   Path: third_party/noto-sans-sc
+   Upstream: https://fonts.google.com/noto/specimen/Noto+Sans+SC
+   Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font
+   Name 'Source'
+   License: SIL Open Font License 1.1
+   License file: third_party/noto-sans-sc/OFL.txt
