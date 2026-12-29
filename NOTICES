@@ -94,12 +94,18 @@ The following notices are provided for attribution and compliance.
 
 11) Noto Sans SC
    Paths:
+   - application/assets/fonts/NotoSansSC-Thin.ttf
+   - application/assets/fonts/NotoSansSC-ExtraLight.ttf
+   - application/assets/fonts/NotoSansSC-Light.ttf
    - application/assets/fonts/NotoSansSC-Regular.ttf
    - application/assets/fonts/NotoSansSC-Medium.ttf
    - application/assets/fonts/NotoSansSC-SemiBold.ttf
    - application/assets/fonts/NotoSansSC-Bold.ttf
+   - application/assets/fonts/NotoSansSC-ExtraBold.ttf
+   - application/assets/fonts/NotoSansSC-Black.ttf
    - third_party/noto-sans-sc/OFL.txt
    - third_party/noto-sans-sc/README.txt
+   Only Regular, Medium, SemiBold and Bold are registered for runtime use.
    Upstream: https://fonts.google.com/noto/specimen/Noto+Sans+SC
    Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font
    Name 'Source'
