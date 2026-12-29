@@ -24,7 +24,7 @@ LFFontHandle resolveFont(LFRenderer* renderer, const std::string& family) {
     if (!renderer) return 0;
     LFFontHandle font = renderer->findFont(family);
     if (font == 0) {
-        font = renderer->findFont("sans");
+        font = renderer->findFont(kLFDefaultFontFamily);
     }
     return font;
 }

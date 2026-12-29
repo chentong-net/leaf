@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "LFEngine.h" // 需要引用引擎以获取当前渲染后端
+#include "text/LFFont.h"
 
 /**
  * 分页配置参数
@@ -18,7 +19,7 @@ struct SplitConfig {
     float height;           // 内容区域高度 (px)
     float fontSize;         // 字体大小 (px)
     float lineHeight = 1.6f;// 行高倍数 (默认 1.6 倍)
-    std::string fontFamily = "sans"; // 字体名称
+    std::string fontFamily = kLFDefaultFontFamily; // 字体名称
 };
 
 /**

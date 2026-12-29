@@ -212,7 +212,7 @@ void ReaderPage::splitContentAndInit(const std::string& rawContent) {
     m_splitConfig.height = safeHeight;
     m_splitConfig.fontSize = fontSize;
     m_splitConfig.lineHeight = lineHeightScale;
-    m_splitConfig.fontFamily = "sans";
+    m_splitConfig.fontFamily = kLFDefaultFontFamily;
 
     const char* base = m_fullContent.c_str();
     const char* end = base + m_fullContent.size();

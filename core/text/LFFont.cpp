@@ -22,17 +22,17 @@ void configureLFBundledFontChains(LFRenderer& renderer) {
     createChain(
             renderer,
             kLFDefaultFontFamily,
-            {kLFDefaultFontFamily, kLFEmojiFontFamily});
+            {kLFNotoSansSCFontFamily, kLFEmojiFontFamily});
     createChain(
             renderer,
             fontFamilyForWeight(LFFontWeight::Medium),
-            {fontFamilyForWeight(LFFontWeight::Medium), kLFEmojiMediumFontFamily});
+            {kLFNotoSansSCMediumFontFamily, kLFEmojiMediumFontFamily});
     createChain(
             renderer,
             fontFamilyForWeight(LFFontWeight::SemiBold),
-            {fontFamilyForWeight(LFFontWeight::SemiBold), kLFEmojiSemiBoldFontFamily});
+            {kLFNotoSansSCSemiBoldFontFamily, kLFEmojiSemiBoldFontFamily});
     createChain(
             renderer,
             fontFamilyForWeight(LFFontWeight::Bold),
-            {fontFamilyForWeight(LFFontWeight::Bold), kLFEmojiBoldFontFamily});
+            {kLFNotoSansSCBoldFontFamily, kLFEmojiBoldFontFamily});
 }

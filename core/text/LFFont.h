@@ -18,7 +18,7 @@ struct LFBundledFont {
     const char* familyName;
 };
 
-inline constexpr const char* kLFDefaultFontFamily = "sans";
+inline constexpr const char* kLFDefaultFontFamily = "regular";
 inline constexpr const char* kLFNotoSansSCFontFamily = "noto-sans-sc";
 inline constexpr const char* kLFNotoSansSCMediumFontFamily = "noto-sans-sc-medium";
 inline constexpr const char* kLFNotoSansSCSemiBoldFontFamily = "noto-sans-sc-semibold";
@@ -59,11 +59,11 @@ void configureLFBundledFontChains(LFRenderer& renderer);
 inline constexpr const char* fontFamilyForWeight(LFFontWeight weight) noexcept {
     switch (weight) {
         case LFFontWeight::Medium:
-            return "sans-medium";
+            return "medium";
         case LFFontWeight::SemiBold:
-            return "sans-semibold";
+            return "semibold";
         case LFFontWeight::Bold:
-            return "sans-bold";
+            return "bold";
         case LFFontWeight::Regular:
         default:
             return kLFDefaultFontFamily;

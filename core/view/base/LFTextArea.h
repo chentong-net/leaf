@@ -6,6 +6,7 @@
 #define LEAF_LFTEXTAREA_H
 
 #include "event/LFEvent.h"
+#include "text/LFFont.h"
 #include "view/base/LFNode.h"
 #include "view/base/LFTextInputTarget.h"
 
@@ -86,7 +87,7 @@ private:
 
     std::string m_text;
     std::string m_placeholder;
-    std::string m_fontFamily = "sans";
+    std::string m_fontFamily = kLFDefaultFontFamily;
     float m_fontSize = 15.0f;
     float m_lineHeight = 1.55f;
     uint32_t m_textColor = 0xFF111111;
