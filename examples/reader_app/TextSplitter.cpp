@@ -268,46 +268,6 @@ std::vector<SplitPage> TextSplitter::split(const std::string& fullText,
     return splitRange(fullText, 0, config, 0);
 }
 
-std::vector<SplitPage> TextSplitter::splitStep(SplitIterator& iter,
-                                               const SplitConfig& config,
-                                               int batchSize) {
-    if (iter.isFinished || !iter.basePos || !iter.currentPos || !iter.endPos ||
-        iter.currentPos >= iter.endPos || batchSize <= 0) {
-        iter.isFinished = true;
-        return {};
-    }
-
-    while (iter.currentPos < iter.endPos &&
-           (static_cast<unsigned char>(*iter.currentPos) & 0xC0) == 0x80) {
-        ++iter.currentPos;
-    }
-    if (iter.currentPos >= iter.endPos) {
-        iter.isFinished = true;
-        return {};
-    }
-
-    const size_t rawOffset = static_cast<size_t>(iter.currentPos - iter.basePos);
-    const std::string_view remaining(
-        iter.currentPos,
-        static_cast<size_t>(iter.endPos - iter.currentPos)
-    );
-    std::vector<SplitPage> pages = splitRange(remaining, rawOffset, config, batchSize);
-    if (pages.empty()) {
-        iter.currentPos = iter.endPos;
-        iter.isFinished = true;
-        return {};
-    }
-
-    const size_t pageEnd = pages.back().endOffset - rawOffset;
-    const char* next = iter.currentPos + std::min(pageEnd, remaining.size());
-    if (next <= iter.currentPos) {
-        next = iter.currentPos + 1;
-    }
-    iter.currentPos = std::min(next, iter.endPos);
-    iter.isFinished = iter.currentPos >= iter.endPos;
-    return pages;
-}
-
 SplitBatchResult TextSplitter::splitAvailable(std::string_view text,
                                               size_t baseOffset,
                                               const SplitConfig& config,
