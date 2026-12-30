@@ -5,7 +5,6 @@
 #include "BookshelfPage.h"
 
 #include "AppUtils.h"
-#include "BookContentLoader.h"
 #include "BookImportService.h"
 #include "BookRepository.h"
 #include "ReaderPage.h"
@@ -323,32 +322,15 @@ void BookshelfPage::openBook(const BookRecord& book) {
     }
 
     m_openingBook = true;
-    setStatusText("正在加载...", 0xFF1677FF);
-
-    std::weak_ptr<BookshelfPage> weakSelf = std::static_pointer_cast<BookshelfPage>(shared_from_this());
-    BookContentLoader::loadTextFileAsync(
-            book.filePath,
-            [weakSelf, book](const BookContentLoadResult& loadResult) {
-                auto self = weakSelf.lock();
-                if (!self) {
-                    return;
-                }
-                self->m_openingBook = false;
-                if (!loadResult.ok) {
-                    self->setStatusText("读取失败：" + loadResult.error, 0xFFFF4D4F);
-                    return;
-                }
-
-                BookRepository::getInstance().touchBook(book.id, nowSeconds());
-                auto readerPage = ReaderPage::create(book.id, book.title, loadResult.content);
-                if (auto nav = self->getNavigator()) {
-                    nav->push(readerPage);
-                    self->setStatusText("已打开：" + book.title, 0xFF52C41A);
-                } else {
-                    self->setStatusText("导航器不可用，无法打开阅读页", 0xFFFF4D4F);
-                }
-            }
-    );
+    BookRepository::getInstance().touchBook(book.id, nowSeconds());
+    auto readerPage = ReaderPage::create(book.id, book.title, book.filePath);
+    if (auto nav = getNavigator()) {
+        nav->push(readerPage);
+        setStatusText("已打开：" + book.title, 0xFF52C41A);
+    } else {
+        setStatusText("导航器不可用，无法打开阅读页", 0xFFFF4D4F);
+    }
+    m_openingBook = false;
 }
 
 void BookshelfPage::showDeleteConfirmation(const std::string& bookId) {

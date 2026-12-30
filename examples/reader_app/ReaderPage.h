@@ -6,6 +6,7 @@
 #ifndef READERPAGE_H
 #define READERPAGE_H
 
+#include "BookContentLoader.h"
 #include "LFEngine.h"
 #include "ReadingProgressStore.h"
 #include "TextSplitter.h"
@@ -18,9 +19,11 @@ public:
      * 创建阅读页
      * @param bookId 书籍唯一 id
      * @param bookTitle 书名
-     * @param content 书籍内容
+     * @param filePath 书籍文件路径
      */
-    static Ptr create(const std::string& bookId, const std::string& bookTitle, const std::string& content);
+    static Ptr create(const std::string& bookId,
+                      const std::string& bookTitle,
+                      const std::string& filePath);
 
     ReaderPage();
     virtual ~ReaderPage() = default;
@@ -28,11 +31,19 @@ public:
     void onExit() override;
 
 private:
-    void initLayout(const std::string& bookId, const std::string& title, const std::string& content);
+    void initLayout(const std::string& bookId,
+                    const std::string& title,
+                    const std::string& filePath);
     void setupTopBar(const std::string& title);
-
-    // 核心逻辑：切分文本并初始化 Pager
-    void splitContentAndInit(const std::string& content);
+    void configureSplitConfig(float fontSize);
+    void startStreaming(const std::string& filePath);
+    void advanceStreaming();
+    bool readForwardChunk();
+    bool readBackwardChunk();
+    bool splitForward(int maxPages, bool firstBatch);
+    bool splitBackward();
+    void showStatus(const std::string& text, uint32_t color);
+    void markLoadError(const std::string& error);
     void persistCurrentProgress();
     void onPageChanged(int index);
     size_t sanitizeResumeOffset(size_t rawOffset) const;
@@ -43,18 +54,31 @@ private:
     // UI 组件
     std::shared_ptr<LFLinear> m_topBar;
     LFPageView::Ptr m_pageView;
+    std::shared_ptr<LFText> m_statusText;
 
     // 状态
     bool m_isMenuVisible = true;
 
-    SplitIterator m_forwardIter;
-    size_t m_frontCursorOffset = 0;
-
     LFPageAdapter::Ptr m_adapter;
     std::string m_bookId;
-    std::string m_fullContent; // 解决空指针问题
     SplitConfig m_splitConfig;
     IReadingProgressStore* m_progressStore = nullptr;
+
+    BookContentReader::Ptr m_contentReader;
+    size_t m_contentSize = 0;
+    std::string m_forwardBuffer;
+    size_t m_forwardBufferStart = 0;
+    bool m_forwardReachedEnd = false;
+    bool m_forwardFinished = false;
+
+    std::string m_backwardBuffer;
+    size_t m_backwardBufferStart = 0;
+    size_t m_backwardAnchor = 0;
+    bool m_backwardReachedStart = false;
+    bool m_backwardFinished = false;
+
+    bool m_initialBatchReady = false;
+    bool m_streamFailed = false;
 };
 
 #endif // READERPAGE_H

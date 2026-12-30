@@ -5,23 +5,32 @@
 #include "ReaderPage.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <sstream>
+#include <string_view>
 
 const float TOP_BAR_HEIGHT = 56.0f;         // 顶部导航栏高度
 const float ADAPTER_PADDING_TOP = TOP_BAR_HEIGHT + 12.0f; // 顶栏下方的正文留白
 const float ADAPTER_PADDING_BOTTOM = 30.0f; // 正文底部内边距
 const float ADAPTER_PADDING_X = 24.0f;      // 正文左右内边距
+constexpr size_t READ_CHUNK_BYTES = 32 * 1024;
+constexpr size_t LAYOUT_WINDOW_BYTES = 128 * 1024;
+constexpr int INITIAL_PAGE_COUNT = 10;
+constexpr int PAGE_BATCH_SIZE = 20;
 
-static std::string normalizeText(const std::string& input) {
-    if (input.empty()) return "";
-
-    std::string output;
-    output.reserve(input.size());
-    for (char c : input) {
-        if (c == '\r') continue;
-        output.push_back(c);
+size_t findCanonicalTextStart(std::string_view text) {
+    for (size_t index = 0; index < text.size(); ++index) {
+        if (text[index] == '\r') {
+            if (index + 1 < text.size() && text[index + 1] == '\n') {
+                return index + 2;
+            }
+            return index + 1;
+        }
+        if (text[index] == '\n') {
+            return index + 1;
+        }
     }
-    return output;
+    return std::string_view::npos;
 }
 
 /**
@@ -122,9 +131,11 @@ private:
     float m_fontSize = 18.0f;
 };
 
-ReaderPage::Ptr ReaderPage::create(const std::string& bookId, const std::string& bookTitle, const std::string& content) {
+ReaderPage::Ptr ReaderPage::create(const std::string& bookId,
+                                   const std::string& bookTitle,
+                                   const std::string& filePath) {
     auto page = std::make_shared<ReaderPage>();
-    page->initLayout(bookId, bookTitle, content);
+    page->initLayout(bookId, bookTitle, filePath);
     return page;
 }
 
@@ -143,7 +154,9 @@ void ReaderPage::onExit() {
     LFPage::onExit();
 }
 
-void ReaderPage::initLayout(const std::string& bookId, const std::string& title, const std::string& content) {
+void ReaderPage::initLayout(const std::string& bookId,
+                            const std::string& title,
+                            const std::string& filePath) {
     m_bookId = bookId.empty() ? title : bookId;
 
     auto root = LFBox::create();
@@ -168,33 +181,50 @@ void ReaderPage::initLayout(const std::string& bookId, const std::string& title,
 
     root->addChild(m_pageView, LFBoxAlign::MatchParent);
 
+    m_statusText = std::make_shared<LFText>();
+    m_statusText->setText("正在加载...");
+    m_statusText->setFontSize(16.0f);
+    m_statusText->setTextColor(0xFF777777);
+    m_statusText->setTextHAlign(LFTextHAlign::Center);
+    m_statusText->setTextVAlign(LFTextVAlign::Center);
+    m_statusText->matchParentWidth();
+    m_statusText->matchParentHeight();
+    root->addChild(m_statusText, LFBoxAlign::MatchParent);
+
     setupTopBar(title);
     root->addChild(m_topBar, LFBoxAlign::TopLeft);
 
     addChild(root);
-    splitContentAndInit(content);
+    startStreaming(filePath);
 }
 
 size_t ReaderPage::sanitizeResumeOffset(size_t rawOffset) const {
-    if (m_fullContent.empty()) return 0;
-    size_t offset = std::min(rawOffset, m_fullContent.size() - 1);
-
-    // 保护 UTF-8 边界：如果落在 continuation byte，则回退到字符头
-    while (offset > 0) {
-        unsigned char c = static_cast<unsigned char>(m_fullContent[offset]);
-        if ((c & 0xC0) != 0x80) break;
-        --offset;
+    if (!m_contentReader || m_contentSize == 0) {
+        return 0;
     }
-    return offset;
+
+    size_t offset = std::min(rawOffset, m_contentSize - 1);
+    if (offset == 0) {
+        return 0;
+    }
+
+    const size_t sampleStart = offset > 3 ? offset - 3 : 0;
+    std::string sample;
+    std::string error;
+    if (!m_contentReader->readAt(sampleStart, offset - sampleStart + 1, sample, error)) {
+        return 0;
+    }
+
+    size_t sampleOffset = sample.size() - 1;
+    while (sampleOffset > 0 &&
+           (static_cast<unsigned char>(sample[sampleOffset]) & 0xC0) == 0x80) {
+        --sampleOffset;
+    }
+    return sampleStart + sampleOffset;
 }
 
-void ReaderPage::splitContentAndInit(const std::string& rawContent) {
-    m_fullContent = normalizeText(rawContent);
-    if (m_fullContent.empty()) return;
-
-    const float fontSize = 18.0f;
+void ReaderPage::configureSplitConfig(float fontSize) {
     const float lineHeightScale = 1.6f;
-
     float windowW = LFEngine::getInstance().getWindowWidth();
     float windowH = LFEngine::getInstance().getWindowHeight();
 
@@ -213,114 +243,260 @@ void ReaderPage::splitContentAndInit(const std::string& rawContent) {
     m_splitConfig.fontSize = fontSize;
     m_splitConfig.lineHeight = lineHeightScale;
     m_splitConfig.fontFamily = kLFDefaultFontFamily;
+}
 
-    const char* base = m_fullContent.c_str();
-    const char* end = base + m_fullContent.size();
+void ReaderPage::startStreaming(const std::string& filePath) {
+    const float fontSize = 18.0f;
+    configureSplitConfig(fontSize);
+
+    m_adapter = std::make_shared<BookPageAdapter>(
+            std::vector<SplitPage>{},
+            fontSize
+    );
+    m_pageView->setAdapter(m_adapter);
+
+    std::string error;
+    m_contentReader = BookContentReader::open(filePath, error);
+    if (!m_contentReader) {
+        markLoadError(error);
+        return;
+    }
+
+    m_contentSize = m_contentReader->size();
+    if (m_contentSize == 0) {
+        showStatus("书籍内容为空", 0xFF999999);
+        m_initialBatchReady = true;
+        m_forwardFinished = true;
+        m_backwardFinished = true;
+        return;
+    }
 
     size_t resumeOffset = 0;
     ReadingProgress progress;
     if (m_progressStore && m_progressStore->get(m_bookId, progress)) {
         resumeOffset = sanitizeResumeOffset(progress.pageStartOffset);
     }
-    const char* anchor = base + resumeOffset;
 
-    m_forwardIter.basePos = base;
-    m_forwardIter.currentPos = anchor;
-    m_forwardIter.endPos = end;
-    m_forwardIter.isFinished = (anchor >= end);
-
-    m_frontCursorOffset = resumeOffset;
-
-    auto firstBatch = TextSplitter::splitStep(m_forwardIter, m_splitConfig, 10);
-
-    // 兜底：若恢复点不可用，退回书籍开头
-    if (firstBatch.empty()) {
-        m_forwardIter.currentPos = base;
-        m_forwardIter.endPos = end;
-        m_forwardIter.isFinished = (base >= end);
-        m_frontCursorOffset = 0;
-        firstBatch = TextSplitter::splitStep(m_forwardIter, m_splitConfig, 10);
+    m_forwardBufferStart = resumeOffset;
+    m_backwardBufferStart = resumeOffset;
+    m_backwardAnchor = resumeOffset;
+    if (resumeOffset == 0) {
+        m_backwardReachedStart = true;
+        m_backwardFinished = true;
     }
 
-    if (firstBatch.empty()) return;
-
-    auto adapter = std::make_shared<BookPageAdapter>(firstBatch, fontSize);
-    m_adapter = adapter;
-    m_pageView->setAdapter(m_adapter);
-    m_pageView->setCurrentItem(0, false);
-
     std::weak_ptr<ReaderPage> weakSelf = std::static_pointer_cast<ReaderPage>(shared_from_this());
-
-    // 后向加载：从恢复页向书尾增量加载
     LFEngine::getInstance().addFrameTask([weakSelf]() mutable -> bool {
         auto self = weakSelf.lock();
         if (!self) return false;
 
-        if (self->m_forwardIter.isFinished) return false;
-
-        auto adapterPtr = std::dynamic_pointer_cast<BookPageAdapter>(self->m_adapter);
-        if (!adapterPtr) return false;
-
-        auto batch = TextSplitter::splitStep(self->m_forwardIter, self->m_splitConfig, 20);
-        if (!batch.empty()) {
-            adapterPtr->appendMainPages(batch);
-            self->m_pageView->notifyDataSetChanged();
-        }
-        return !self->m_forwardIter.isFinished;
+        self->advanceStreaming();
+        if (self->m_streamFailed) return false;
+        if (!self->m_initialBatchReady) return !self->m_forwardFinished;
+        return !self->m_forwardFinished || !self->m_backwardFinished;
     });
+}
 
-    // 前向补齐：从书头向恢复页前增量加载
-    LFEngine::getInstance().addFrameTask([weakSelf]() mutable -> bool {
-        auto self = weakSelf.lock();
-        if (!self) return false;
+void ReaderPage::showStatus(const std::string& text, uint32_t color) {
+    if (!m_statusText) return;
+    m_statusText->setText(text);
+    m_statusText->setTextColor(color);
+    m_statusText->setVisible(true);
+}
 
-        if (self->m_frontCursorOffset == 0) return false;
+void ReaderPage::markLoadError(const std::string& error) {
+    m_streamFailed = true;
+    m_forwardFinished = true;
+    m_backwardFinished = true;
+    if (!m_initialBatchReady) {
+        showStatus("读取失败：" + error, 0xFFFF4D4F);
+    } else {
+        LF_LOGI("Failed to read book content: %s", error.c_str());
+    }
+}
 
-        auto adapterPtr = std::dynamic_pointer_cast<BookPageAdapter>(self->m_adapter);
-        if (!adapterPtr) return false;
+bool ReaderPage::readForwardChunk() {
+    if (m_forwardReachedEnd || !m_contentReader) return true;
+    const size_t offset = m_forwardBufferStart + m_forwardBuffer.size();
+    if (offset >= m_contentSize) {
+        m_forwardReachedEnd = true;
+        return true;
+    }
 
-        const char* base = self->m_fullContent.c_str();
-        if (!base) return false;
+    std::string chunk;
+    std::string error;
+    if (!m_contentReader->readAt(offset, READ_CHUNK_BYTES, chunk, error)) {
+        markLoadError(error);
+        return false;
+    }
+    m_forwardBuffer.append(chunk);
+    if (offset + chunk.size() >= m_contentSize) {
+        m_forwardReachedEnd = true;
+    }
+    return true;
+}
 
-        // 从恢复点向前分块回溯，优先补齐“当前页之前”最近的内容
-        static const size_t WINDOW_BYTES = 64 * 1024;
-        size_t scanStartOffset = 0;
-        if (self->m_frontCursorOffset > WINDOW_BYTES) {
-            scanStartOffset = self->m_frontCursorOffset - WINDOW_BYTES;
+bool ReaderPage::readBackwardChunk() {
+    if (m_backwardReachedStart || !m_contentReader) return true;
+    const size_t readEnd = m_backwardBufferStart;
+    if (readEnd == 0) {
+        m_backwardReachedStart = true;
+        return true;
+    }
+
+    const size_t readStart = readEnd > READ_CHUNK_BYTES
+                                 ? readEnd - READ_CHUNK_BYTES
+                                 : 0;
+    std::string chunk;
+    std::string error;
+    if (!m_contentReader->readAt(readStart, readEnd - readStart, chunk, error)) {
+        markLoadError(error);
+        return false;
+    }
+    m_backwardBuffer.insert(0, chunk);
+    m_backwardBufferStart = readStart;
+    if (readStart == 0) {
+        m_backwardReachedStart = true;
+    }
+    return true;
+}
+
+bool ReaderPage::splitForward(int maxPages, bool firstBatch) {
+    if (m_forwardBuffer.empty()) return false;
+
+    const size_t windowLength = std::min(
+            m_forwardBuffer.size(),
+            LAYOUT_WINDOW_BYTES
+    );
+    const bool endOfContent =
+            m_forwardReachedEnd && windowLength == m_forwardBuffer.size();
+    const SplitBatchResult result = TextSplitter::splitAvailable(
+            std::string_view(m_forwardBuffer.data(), windowLength),
+            m_forwardBufferStart,
+            m_splitConfig,
+            maxPages,
+            endOfContent
+    );
+
+    if (result.pages.empty()) {
+        if (endOfContent) {
+            m_forwardBufferStart += m_forwardBuffer.size();
+            m_forwardBuffer.clear();
+            m_forwardFinished = true;
         }
+        return false;
+    }
 
-        SplitIterator windowIter;
-        windowIter.basePos = base;
-        windowIter.currentPos = base + scanStartOffset;
-        windowIter.endPos = base + self->m_frontCursorOffset;
-        windowIter.isFinished = (windowIter.currentPos >= windowIter.endPos);
+    if (firstBatch && !m_forwardReachedEnd &&
+        static_cast<int>(result.pages.size()) < maxPages) {
+        return false;
+    }
 
-        std::vector<SplitPage> windowPages;
-        while (!windowIter.isFinished) {
-            auto chunk = TextSplitter::splitStep(windowIter, self->m_splitConfig, 200);
-            if (chunk.empty()) break;
-            windowPages.insert(windowPages.end(), chunk.begin(), chunk.end());
+    auto adapter = std::dynamic_pointer_cast<BookPageAdapter>(m_adapter);
+    if (!adapter) return false;
+
+    adapter->appendMainPages(result.pages);
+    const size_t consumed = std::min(result.consumedBytes, m_forwardBuffer.size());
+    m_forwardBuffer.erase(0, consumed);
+    m_forwardBufferStart += consumed;
+    m_pageView->notifyDataSetChanged();
+
+    if (m_forwardReachedEnd && m_forwardBuffer.empty()) {
+        m_forwardFinished = true;
+    }
+    if (firstBatch) {
+        m_initialBatchReady = true;
+        if (m_statusText) {
+            m_statusText->setVisible(false);
         }
+        persistCurrentProgress();
+    }
+    return true;
+}
 
-        if (!windowPages.empty()) {
-            int currentIndex = self->m_pageView->getCurrentItem();
-            int added = adapterPtr->prependFrontPages(windowPages);
+bool ReaderPage::splitBackward() {
+    if (m_backwardBuffer.empty()) return false;
 
-            self->m_pageView->notifyDataSetChanged();
-            self->m_pageView->setCurrentItem(currentIndex + added, false);
-
-            // 下一轮继续向更早位置回溯
-            self->m_frontCursorOffset = windowPages.front().startOffset;
-        } else {
-            // 当前窗口无法再切分时，直接跳到窗口起点，避免卡死循环
-            self->m_frontCursorOffset = scanStartOffset;
+    size_t canonicalStart = 0;
+    if (m_backwardBufferStart != 0) {
+        canonicalStart = findCanonicalTextStart(m_backwardBuffer);
+        if (canonicalStart == std::string_view::npos ||
+            canonicalStart >= m_backwardBuffer.size()) {
+            return false;
         }
+    }
 
-        return self->m_frontCursorOffset > 0;
-    });
+    const std::string_view window(
+            m_backwardBuffer.data() + canonicalStart,
+            m_backwardBuffer.size() - canonicalStart
+    );
+    std::vector<SplitPage> pages = TextSplitter::splitBackward(
+            window,
+            m_backwardBufferStart + canonicalStart,
+            m_splitConfig,
+            PAGE_BATCH_SIZE
+    );
+    if (pages.empty()) {
+        if (m_backwardReachedStart) {
+            m_backwardFinished = true;
+        }
+        return false;
+    }
 
-    // 初始化时立即写入一次（用于首次打开后快速退出）
-    persistCurrentProgress();
+    auto adapter = std::dynamic_pointer_cast<BookPageAdapter>(m_adapter);
+    if (!adapter) return false;
+
+    const size_t newAnchor = pages.front().startOffset;
+    if (newAnchor < m_backwardBufferStart || newAnchor > m_backwardAnchor) {
+        return false;
+    }
+
+    const int currentIndex = m_pageView->getCurrentItem();
+    const int added = adapter->prependFrontPages(pages);
+    m_backwardBuffer.resize(newAnchor - m_backwardBufferStart);
+    m_backwardAnchor = newAnchor;
+
+    m_pageView->notifyDataSetChanged();
+    m_pageView->setCurrentItem(currentIndex + added, false);
+    if (m_backwardAnchor == 0) {
+        m_backwardFinished = true;
+    }
+    return true;
+}
+
+void ReaderPage::advanceStreaming() {
+    if (!m_initialBatchReady) {
+        if (!m_forwardReachedEnd) {
+            readForwardChunk();
+        }
+        if (m_streamFailed) return;
+
+        splitForward(INITIAL_PAGE_COUNT, true);
+        if (!m_initialBatchReady && m_forwardFinished) {
+            m_initialBatchReady = true;
+            showStatus("书籍内容为空", 0xFF999999);
+        }
+        return;
+    }
+
+    if (!m_forwardFinished) {
+        bool committed = splitForward(PAGE_BATCH_SIZE, false);
+        if (!committed && !m_forwardReachedEnd) {
+            if (readForwardChunk()) {
+                splitForward(PAGE_BATCH_SIZE, false);
+            }
+        }
+    }
+    if (m_streamFailed) return;
+
+    if (!m_backwardFinished) {
+        bool committed = splitBackward();
+        if (!committed && !m_backwardReachedStart) {
+            if (readBackwardChunk()) {
+                splitBackward();
+            }
+        }
+    }
 }
 
 void ReaderPage::onPageChanged(int) {
