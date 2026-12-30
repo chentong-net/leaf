@@ -293,7 +293,8 @@ void ReaderPage::startStreaming(const std::string& filePath) {
         self->advanceStreaming();
         if (self->m_streamFailed) return false;
         if (!self->m_initialBatchReady) return !self->m_forwardFinished;
-        return !self->m_forwardFinished || !self->m_backwardFinished;
+        return !self->m_forwardFinished || !self->m_backwardFinished ||
+               self->m_pendingViewRefresh;
     });
 }
 
@@ -399,7 +400,13 @@ bool ReaderPage::splitForward(int maxPages, bool firstBatch) {
     const size_t consumed = std::min(result.consumedBytes, m_forwardBuffer.size());
     m_forwardBuffer.erase(0, consumed);
     m_forwardBufferStart += consumed;
-    m_pageView->notifyDataSetChanged();
+    if (m_pageView->isTransitioning()) {
+        m_pageView->notifyPagesAppended();
+        m_pendingViewRefresh = true;
+    } else {
+        m_pageView->notifyDataSetChanged();
+        m_pendingViewRefresh = false;
+    }
 
     if (m_forwardReachedEnd && m_forwardBuffer.empty()) {
         m_forwardFinished = true;
@@ -415,7 +422,7 @@ bool ReaderPage::splitForward(int maxPages, bool firstBatch) {
 }
 
 bool ReaderPage::splitBackward() {
-    if (m_backwardBuffer.empty()) return false;
+    if (m_backwardBuffer.empty() || m_pageView->isTransitioning()) return false;
 
     size_t canonicalStart = 0;
     if (m_backwardBufferStart != 0) {
@@ -465,6 +472,11 @@ bool ReaderPage::splitBackward() {
 }
 
 void ReaderPage::advanceStreaming() {
+    if (m_pendingViewRefresh && !m_pageView->isTransitioning()) {
+        m_pendingViewRefresh = false;
+        m_pageView->notifyDataSetChanged();
+    }
+
     if (!m_initialBatchReady) {
         if (!m_forwardReachedEnd) {
             readForwardChunk();

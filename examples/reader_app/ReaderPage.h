@@ -79,6 +79,7 @@ private:
 
     bool m_initialBatchReady = false;
     bool m_streamFailed = false;
+    bool m_pendingViewRefresh = false;
 };
 
 #endif // READERPAGE_H

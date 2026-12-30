@@ -86,6 +86,11 @@ public:
      */
     void notifyDataSetChanged();
 
+    /** 仅更新追加后的总页数，不打断正在进行的拖动或转场。 */
+    void notifyPagesAppended();
+
+    bool isTransitioning() const;
+
 private:
     void initLayout();
     void initGestures();

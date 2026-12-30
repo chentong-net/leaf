@@ -178,6 +178,19 @@ void LFPageView::notifyDataSetChanged() {
     }
 }
 
+void LFPageView::notifyPagesAppended() {
+    const int newCount = m_adapter ? std::max(0, m_adapter->getCount()) : 0;
+    m_totalCount = newCount;
+    if (!isTransitioning()) {
+        notifyDataSetChanged();
+    }
+}
+
+bool LFPageView::isTransitioning() const {
+    return std::abs(m_dragOffset) > 0.01f ||
+           (m_animator && m_animator->isRunning());
+}
+
 void LFPageView::stopTransition() {
     if (m_animator && m_animator->isRunning()) {
         m_animator->stop();
