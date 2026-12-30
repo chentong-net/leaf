@@ -137,7 +137,8 @@ std::vector<SplitPage> buildPages(std::string_view text,
                                   size_t baseOffset,
                                   const LFTextLayout& layout,
                                   const SplitMetrics& metrics,
-                                  int maxPages) {
+                                  int maxPages,
+                                  bool endOfContent) {
     std::vector<SplitPage> pages;
     if (text.empty() || layout.lines.empty() || metrics.linesPerPage <= 0) {
         return pages;
@@ -152,9 +153,14 @@ std::vector<SplitPage> buildPages(std::string_view text,
             firstLine + static_cast<size_t>(metrics.linesPerPage)
         );
         const size_t pageStart = layout.lines[firstLine].begin;
-        size_t pageEnd = afterLastLine < layout.lines.size()
-                             ? layout.lines[afterLastLine].begin
-                             : text.size();
+        size_t pageEnd = 0;
+        if (afterLastLine < layout.lines.size()) {
+            pageEnd = layout.lines[afterLastLine].begin;
+        } else if (endOfContent) {
+            pageEnd = text.size();
+        } else {
+            break;
+        }
         if (pageEnd <= pageStart) {
             pageEnd = std::min(text.size(), layout.lines[afterLastLine - 1].end);
         }
@@ -205,7 +211,50 @@ std::vector<SplitPage> splitRange(std::string_view text,
         maxLines
     );
     const std::vector<SplitPage> pages =
-        buildPages(text, baseOffset, layout, metrics, maxPages);
+        buildPages(text, baseOffset, layout, metrics, maxPages, true);
+    return pages;
+}
+
+std::vector<SplitPage> buildBackwardPages(std::string_view text,
+                                          size_t baseOffset,
+                                          const LFTextLayout& layout,
+                                          const SplitMetrics& metrics,
+                                          int maxPages) {
+    std::vector<SplitPage> pages;
+    if (text.empty() || layout.lines.empty() || metrics.linesPerPage <= 0 ||
+        maxPages <= 0) {
+        return pages;
+    }
+
+    const size_t linesPerPage = static_cast<size_t>(metrics.linesPerPage);
+    const size_t availablePages = layout.lines.size() / linesPerPage;
+    const size_t pageCount = std::min(
+            availablePages,
+            static_cast<size_t>(maxPages)
+    );
+    if (pageCount == 0) {
+        return pages;
+    }
+
+    const size_t firstLine = layout.lines.size() - pageCount * linesPerPage;
+    pages.reserve(pageCount);
+    for (size_t pageIndex = 0; pageIndex < pageCount; ++pageIndex) {
+        const size_t first = firstLine + pageIndex * linesPerPage;
+        const size_t afterLast = first + linesPerPage;
+        const size_t pageStart = layout.lines[first].begin;
+        const size_t pageEnd = afterLast < layout.lines.size()
+                                   ? layout.lines[afterLast].begin
+                                   : text.size();
+        if (pageEnd <= pageStart) {
+            continue;
+        }
+
+        SplitPage page;
+        page.text.assign(text.data() + pageStart, pageEnd - pageStart);
+        page.startOffset = baseOffset + pageStart;
+        page.endOffset = baseOffset + pageEnd;
+        pages.push_back(std::move(page));
+    }
     return pages;
 }
 
@@ -257,4 +306,74 @@ std::vector<SplitPage> TextSplitter::splitStep(SplitIterator& iter,
     iter.currentPos = std::min(next, iter.endPos);
     iter.isFinished = iter.currentPos >= iter.endPos;
     return pages;
+}
+
+SplitBatchResult TextSplitter::splitAvailable(std::string_view text,
+                                              size_t baseOffset,
+                                              const SplitConfig& config,
+                                              int maxPages,
+                                              bool endOfContent) {
+    SplitBatchResult result;
+    LFRenderer* renderer = LFEngine::getInstance().getRenderer();
+    if (!renderer || text.empty() || maxPages <= 0) {
+        return result;
+    }
+
+    SplitMetrics metrics;
+    if (!prepareSplitMetrics(renderer, config, metrics)) {
+        return result;
+    }
+
+    const int64_t requestedLines =
+        static_cast<int64_t>(metrics.linesPerPage) * maxPages + 1;
+    const int maxLines = static_cast<int>(
+        std::min<int64_t>(requestedLines, std::numeric_limits<int>::max())
+    );
+    const LFFontHandle font = resolveFont(renderer, config.fontFamily);
+    const LFTextLayout layout = buildLayout(
+            renderer,
+            font,
+            text,
+            config,
+            metrics,
+            maxLines
+    );
+    result.pages = buildPages(
+            text,
+            baseOffset,
+            layout,
+            metrics,
+            maxPages,
+            endOfContent
+    );
+    if (!result.pages.empty()) {
+        result.consumedBytes = result.pages.back().endOffset - baseOffset;
+    }
+    return result;
+}
+
+std::vector<SplitPage> TextSplitter::splitBackward(std::string_view text,
+                                                   size_t baseOffset,
+                                                   const SplitConfig& config,
+                                                   int maxPages) {
+    LFRenderer* renderer = LFEngine::getInstance().getRenderer();
+    if (!renderer || text.empty() || maxPages <= 0) {
+        return {};
+    }
+
+    SplitMetrics metrics;
+    if (!prepareSplitMetrics(renderer, config, metrics)) {
+        return {};
+    }
+
+    const LFFontHandle font = resolveFont(renderer, config.fontFamily);
+    const LFTextLayout layout = buildLayout(
+            renderer,
+            font,
+            text,
+            config,
+            metrics,
+            0
+    );
+    return buildBackwardPages(text, baseOffset, layout, metrics, maxPages);
 }

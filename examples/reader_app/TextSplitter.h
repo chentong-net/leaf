@@ -7,6 +7,7 @@
 #define TEXTSPLITTER_H
 
 #include <string>
+#include <string_view>
 #include <vector>
 #include "LFEngine.h" // 需要引用引擎以获取当前渲染后端
 #include "text/LFFont.h"
@@ -30,6 +31,11 @@ struct SplitPage {
     std::string text;
     size_t startOffset = 0;
     size_t endOffset = 0;
+};
+
+struct SplitBatchResult {
+    std::vector<SplitPage> pages;
+    size_t consumedBytes = 0;
 };
 
 struct SplitIterator {
@@ -60,6 +66,26 @@ public:
     static std::vector<SplitPage> splitStep(SplitIterator& iter,
                                             const SplitConfig& config,
                                             int batchSize = 10);
+
+    /**
+     * 从部分文本中提取已经确认页尾的页面
+     * @param text 从 baseOffset 开始的连续文本窗口
+     * @param endOfContent 窗口末尾是否为书籍真实末尾
+     */
+    static SplitBatchResult splitAvailable(std::string_view text,
+                                           size_t baseOffset,
+                                           const SplitConfig& config,
+                                           int maxPages,
+                                           bool endOfContent);
+
+    /**
+     * 以窗口末尾为页面边界向前组页
+     * @param text 从规范行边界开始、末尾位于已知页边界的文本窗口
+     */
+    static std::vector<SplitPage> splitBackward(std::string_view text,
+                                                size_t baseOffset,
+                                                const SplitConfig& config,
+                                                int maxPages);
 
 private:
     // 禁止实例化，纯工具类
