@@ -441,7 +441,8 @@ bool ReaderPage::splitBackward() {
             window,
             m_backwardBufferStart + canonicalStart,
             m_splitConfig,
-            PAGE_BATCH_SIZE
+            PAGE_BATCH_SIZE,
+            m_backwardBufferStart + canonicalStart == 0
     );
     if (pages.empty()) {
         if (m_backwardReachedStart) {

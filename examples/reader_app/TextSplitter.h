@@ -68,7 +68,8 @@ public:
     static std::vector<SplitPage> splitBackward(std::string_view text,
                                                 size_t baseOffset,
                                                 const SplitConfig& config,
-                                                int maxPages);
+                                                int maxPages,
+                                                bool startOfContent = false);
 
 private:
     // 禁止实例化，纯工具类

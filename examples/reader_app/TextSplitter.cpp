@@ -219,25 +219,48 @@ std::vector<SplitPage> buildBackwardPages(std::string_view text,
                                           size_t baseOffset,
                                           const LFTextLayout& layout,
                                           const SplitMetrics& metrics,
-                                          int maxPages) {
+                                          int maxPages,
+                                          bool startOfContent) {
     std::vector<SplitPage> pages;
-    if (text.empty() || layout.lines.empty() || metrics.linesPerPage <= 0 ||
-        maxPages <= 0) {
+    if (text.empty() || metrics.linesPerPage <= 0 || maxPages <= 0) {
         return pages;
     }
 
     const size_t linesPerPage = static_cast<size_t>(metrics.linesPerPage);
+    if (layout.lines.empty()) {
+        if (startOfContent) {
+            SplitPage page;
+            page.text.assign(text);
+            page.startOffset = baseOffset;
+            page.endOffset = baseOffset + text.size();
+            pages.push_back(std::move(page));
+        }
+        return pages;
+    }
     const size_t availablePages = layout.lines.size() / linesPerPage;
     const size_t pageCount = std::min(
             availablePages,
             static_cast<size_t>(maxPages)
     );
+    const size_t firstLine = layout.lines.size() - pageCount * linesPerPage;
+    if (startOfContent && availablePages < static_cast<size_t>(maxPages) &&
+        firstLine > 0) {
+        const size_t pageEnd = firstLine < layout.lines.size()
+                ? layout.lines[firstLine].begin
+                : text.size();
+        if (pageEnd > 0) {
+            SplitPage page;
+            page.text.assign(text.data(), pageEnd);
+            page.startOffset = baseOffset;
+            page.endOffset = baseOffset + pageEnd;
+            pages.push_back(std::move(page));
+        }
+    }
     if (pageCount == 0) {
         return pages;
     }
 
-    const size_t firstLine = layout.lines.size() - pageCount * linesPerPage;
-    pages.reserve(pageCount);
+    pages.reserve(pages.size() + pageCount);
     for (size_t pageIndex = 0; pageIndex < pageCount; ++pageIndex) {
         const size_t first = firstLine + pageIndex * linesPerPage;
         const size_t afterLast = first + linesPerPage;
@@ -315,7 +338,8 @@ SplitBatchResult TextSplitter::splitAvailable(std::string_view text,
 std::vector<SplitPage> TextSplitter::splitBackward(std::string_view text,
                                                    size_t baseOffset,
                                                    const SplitConfig& config,
-                                                   int maxPages) {
+                                                   int maxPages,
+                                                   bool startOfContent) {
     LFRenderer* renderer = LFEngine::getInstance().getRenderer();
     if (!renderer || text.empty() || maxPages <= 0) {
         return {};
@@ -335,5 +359,12 @@ std::vector<SplitPage> TextSplitter::splitBackward(std::string_view text,
             metrics,
             0
     );
-    return buildBackwardPages(text, baseOffset, layout, metrics, maxPages);
+    return buildBackwardPages(
+            text,
+            baseOffset,
+            layout,
+            metrics,
+            maxPages,
+            startOfContent
+    );
 }
