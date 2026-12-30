@@ -519,7 +519,7 @@ void ReaderPage::persistCurrentProgress() {
     if (!m_progressStore || !m_pageView || m_bookId.empty()) return;
 
     auto adapter = std::dynamic_pointer_cast<BookPageAdapter>(m_adapter);
-    if (!adapter) return;
+    if (!adapter || adapter->getCount() <= 0) return;
 
     int currentIndex = m_pageView->getCurrentItem();
     ReadingProgress progress;
