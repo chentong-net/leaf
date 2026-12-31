@@ -768,30 +768,79 @@ void LFTextArea::onDrawContent(LFPaint& paint) {
 
     if (m_text.empty()) {
         if (!m_placeholder.empty()) {
-            const LFTextBounds bounds = measureInkBounds(m_placeholder);
-            const float inkHeight = std::max(
-                    0.0f,
-                    bounds.maxY - bounds.minY);
-            const float lineTop =
-                    contentY + std::max(
+            const LFTextLayout placeholderLayout = buildTextLayout(
+                    renderer,
+                    font,
+                    m_placeholder,
+                    m_fontSize,
+                    m_lineHeight,
+                    width);
+            if (placeholderLayout.lines.empty()) {
+                const LFTextBounds bounds = measureInkBounds(m_placeholder);
+                const float inkHeight = std::max(
+                        0.0f,
+                        bounds.maxY - bounds.minY);
+                const float lineTop =
+                        contentY + std::max(
+                                0.0f,
+                                (lineAdvance - inkHeight) * 0.5f);
+                LFTextDraw placeholder;
+                placeholder.font = font;
+                placeholder.text = m_placeholder;
+                placeholder.x = contentX;
+                placeholder.y = lineTop - bounds.minY;
+                placeholder.visualBounds = {
+                        contentX,
+                        lineTop,
+                        std::max(0.0f, width),
+                        inkHeight
+                };
+                placeholder.fontSize = m_fontSize;
+                placeholder.lineHeight = m_lineHeight;
+                placeholder.color = m_placeholderColor;
+                placeholder.origin = LFTextOrigin::Top;
+                paint.drawText(placeholder);
+            } else {
+                for (size_t index = 0;
+                     index < placeholderLayout.lines.size();
+                     ++index) {
+                    const LFTextLine& line = placeholderLayout.lines[index];
+                    if (line.end <= line.begin) continue;
+                    const std::string_view lineText =
+                            std::string_view(m_placeholder).substr(
+                                    line.begin,
+                                    line.end - line.begin);
+                    const LFTextBounds bounds = measureInkBounds(lineText);
+                    const float inkHeight = std::max(
                             0.0f,
-                            (lineAdvance - inkHeight) * 0.5f);
-            LFTextDraw placeholder;
-            placeholder.font = font;
-            placeholder.text = m_placeholder;
-            placeholder.x = contentX;
-            placeholder.y = lineTop - bounds.minY;
-            placeholder.visualBounds = {
-                    contentX,
-                    lineTop,
-                    std::max(0.0f, width),
-                    inkHeight
-            };
-            placeholder.fontSize = m_fontSize;
-            placeholder.lineHeight = m_lineHeight;
-            placeholder.color = m_placeholderColor;
-            placeholder.origin = LFTextOrigin::Top;
-            paint.drawText(placeholder);
+                            bounds.maxY - bounds.minY);
+                    if (inkHeight <= 0.0f) continue;
+                    const float lineTop =
+                            contentY +
+                            static_cast<float>(index) *
+                                    placeholderLayout.lineAdvance +
+                            std::max(
+                                    0.0f,
+                                    (placeholderLayout.lineAdvance -
+                                     inkHeight) * 0.5f);
+                    LFTextDraw placeholder;
+                    placeholder.font = font;
+                    placeholder.text = std::string(lineText);
+                    placeholder.x = contentX;
+                    placeholder.y = lineTop - bounds.minY;
+                    placeholder.visualBounds = {
+                            contentX,
+                            lineTop,
+                            std::max(0.0f, width),
+                            inkHeight
+                    };
+                    placeholder.fontSize = m_fontSize;
+                    placeholder.lineHeight = m_lineHeight;
+                    placeholder.color = m_placeholderColor;
+                    placeholder.origin = LFTextOrigin::Top;
+                    paint.drawText(placeholder);
+                }
+            }
         }
     } else {
         for (size_t index = 0; index < layout.lines.size(); ++index) {
