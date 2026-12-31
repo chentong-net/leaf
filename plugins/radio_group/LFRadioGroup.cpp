@@ -52,8 +52,12 @@ void LFRadioGroup::setSelectedIndex(int index, bool notify) {
     m_selectedIndex = index;
     updateVisualState();
 
-    if (notify && m_onSelectionChanged && isValidIndex(m_selectedIndex)) {
-        m_onSelectionChanged(m_selectedIndex, m_options[static_cast<size_t>(m_selectedIndex)]);
+    if (notify && m_onSelectionChanged) {
+        m_onSelectionChanged(
+                m_selectedIndex,
+                isValidIndex(m_selectedIndex)
+                        ? m_options[static_cast<size_t>(m_selectedIndex)]
+                        : std::string());
     }
 }
 
