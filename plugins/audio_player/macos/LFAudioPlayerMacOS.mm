@@ -302,11 +302,18 @@ void LFAudioPlayer::startEventListening() {
             bool looping = false;
             {
                 std::lock_guard<std::mutex> lock(m_mutex);
+                const double previousPosition = m_positionSeconds;
                 m_positionSeconds = position;
                 m_durationSeconds = duration;
                 m_playing = playing;
                 looping = m_looping;
-                completed = wasPlaying && !playing && duration > 0.0 && position >= duration - 0.15;
+                // AVAudioPlayer resets currentTime to 0 after reaching the end,
+                // so also treat a transition from a near-end position to 0 as
+                // completion. stop() resets m_positionSeconds to 0 first, which
+                // keeps an explicit stop from being reported as completion.
+                completed = wasPlaying && !playing && duration > 0.0 &&
+                        (position >= duration - 0.15 ||
+                         (position < 0.15 && previousPosition >= duration - 0.5));
                 if (completed) {
                     completeCallback = m_onComplete;
                     m_playing = looping;
