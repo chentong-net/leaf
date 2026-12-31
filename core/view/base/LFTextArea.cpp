@@ -825,7 +825,9 @@ void LFTextArea::onDrawContent(LFPaint& paint) {
                                      inkHeight) * 0.5f);
                     LFTextDraw placeholder;
                     placeholder.font = font;
-                    placeholder.text = std::string(lineText);
+                    // lineText views m_placeholder, which outlives drawText();
+                    // a temporary std::string here would leave a dangling view.
+                    placeholder.text = lineText;
                     placeholder.x = contentX;
                     placeholder.y = lineTop - bounds.minY;
                     placeholder.visualBounds = {
