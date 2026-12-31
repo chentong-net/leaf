@@ -382,7 +382,13 @@ void LFScrollView::onAfterCalculateLayout() {
     const float previousBottom = m_lastContentExtent > m_lastViewportExtent
             ? -(m_lastContentExtent - m_lastViewportExtent)
             : 0.0f;
-    const bool wasAtBottom = m_hasLayout &&
+    // A scroll view whose previous viewport was collapsed to zero (for example a
+    // dropdown option panel while hidden) has no meaningful bottom position.
+    // Treating it as "at bottom" would jump to the end of the options as soon as
+    // the panel becomes visible.
+    const bool hadVisibleViewport =
+            m_lastViewportExtent > kViewportChangeTolerance;
+    const bool wasAtBottom = m_hasLayout && hadVisibleViewport &&
             std::abs(m_scrollPosition - previousBottom) <=
                     kBottomAnchorTolerance;
     const bool viewportChanged = m_hasLayout &&
