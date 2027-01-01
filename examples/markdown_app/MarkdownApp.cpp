@@ -33,7 +33,9 @@ constexpr const char* kShowcaseMarkdown =
 
 普通文字；**中文粗体**；*中文斜体*；***中文粗斜体***；`const value = 42;`；[Leaf 链接](https://example.com/leaf)。
 
-转义字符：\*这里不是斜体\*，\`这里不是代码\`，\[这里不是链接\]。
+转义字符：\*这里不是斜体\*，\`这里不是代码\`。
+
+> 说明：`\[...\]` 会被识别为数学公式，不是 Markdown 转义方括号。
 
 文本前后都有图片：![行内图片](avatar.jpg "Leaf avatar") 图片后继续显示文字。
 
