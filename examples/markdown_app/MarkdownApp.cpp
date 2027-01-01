@@ -42,7 +42,41 @@ constexpr const char* kShowcaseMarkdown =
 The renderer should wrap a longer English paragraph without collapsing words. It should also handle
 the quick brown fox jumps over the lazy dog.
 
-## 3. 列表
+## 3. 数学公式
+
+行内公式：质能方程 $E = mc^2$，勾股定理 \(a^2 + b^2 = c^2\)。
+
+独立积分公式：
+
+$$
+\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
+$$
+
+独立求和公式：
+
+\[
+\sum_{i=1}^{n} x_i^2 = \frac{n(n+1)(2n+1)}{6}
+\]
+
+矩阵：
+
+$$
+\begin{pmatrix}
+a & b \\
+c & d
+\end{pmatrix}
+$$
+
+多行对齐公式：
+
+$$
+\begin{aligned}
+f(x) &= x^2 + 2x + 1 \\
+&= (x + 1)^2
+\end{aligned}
+$$
+
+## 4. 列表
 
 - 无序列表第一项
 - 无序列表第二项包含 **粗体**、*斜体*、`代码` 和 [链接](https://example.com/list)。
@@ -63,7 +97,7 @@ the quick brown fox jumps over the lazy dog.
   这是同一个列表项中的第二段。
 - 松散列表的下一项
 
-## 4. 嵌套引用
+## 5. 嵌套引用
 
 > 第一层引用正文。
 >
@@ -80,7 +114,7 @@ the quick brown fox jumps over the lazy dog.
 >>> auto quote = "nested code";
 >>> ```
 
-## 5. 表格
+## 6. 表格
 
 | 能力 | 桌面端状态 | iOS 状态 | 说明 |
 | :--- | :---: | :---: | ---: |
@@ -89,11 +123,11 @@ the quick brown fox jumps over the lazy dog.
 | 长文本 | 这是一段较长的表格内容 | 窄屏需要换行 | 右对齐 |
 | 空单元格 |  | 已检查 |  |
 
-## 6. 图片
+## 7. 图片
 
 ![独立图片](avatar.jpg "Leaf avatar")
 
-## 7. 代码块
+## 8. 代码块
 
 ```cpp
 auto view = LFMarkdownView::create();
@@ -110,7 +144,7 @@ page->addChild(view);
         nested indent
 ~~~
 
-## 8. 边界语法
+## 9. 边界语法
 
 HTML 暂不解析，因此 <strong>这段内容会按原始文本显示</strong>。
 
