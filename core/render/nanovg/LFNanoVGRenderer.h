@@ -78,12 +78,6 @@ private:
     struct FrameState;
     struct FontState;
 
-    struct FontRun {
-        const char* begin = nullptr;
-        const char* end = nullptr;
-        int fontId = -1;
-    };
-
     explicit LFNanoVGRenderer(void* context);
 
     bool prepareSceneTarget(int framebufferWidth, int framebufferHeight);
@@ -93,8 +87,6 @@ private:
     void setTextState(LFFontHandle font, float fontSize, float lineHeight,
                       LFTextOrigin origin);
     int primaryFontId(LFFontHandle font) const;
-    std::vector<FontRun> buildFontRuns(LFFontHandle font,
-                                       std::string_view text) const;
 
     void* m_context = nullptr;
     std::unique_ptr<FrameState> m_frameState;

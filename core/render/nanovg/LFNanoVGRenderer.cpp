@@ -62,57 +62,6 @@ size_t toFontChainIndex(LFFontHandle font) {
     return static_cast<size_t>(font & ~kFontChainHandleTag) - 1;
 }
 
-struct DecodedCodepoint {
-    unsigned int value = 0xFFFD;
-    const char* next = nullptr;
-};
-
-bool isUtf8Continuation(unsigned char byte) {
-    return (byte & 0xC0) == 0x80;
-}
-
-DecodedCodepoint decodeUtf8(const char* current, const char* end) {
-    const unsigned char first = static_cast<unsigned char>(*current);
-    if (first < 0x80) {
-        return {first, current + 1};
-    }
-
-    int length = 0;
-    unsigned int value = 0;
-    unsigned int minimum = 0;
-    if ((first & 0xE0) == 0xC0) {
-        length = 2;
-        value = first & 0x1F;
-        minimum = 0x80;
-    } else if ((first & 0xF0) == 0xE0) {
-        length = 3;
-        value = first & 0x0F;
-        minimum = 0x800;
-    } else if ((first & 0xF8) == 0xF0) {
-        length = 4;
-        value = first & 0x07;
-        minimum = 0x10000;
-    } else {
-        return {0xFFFD, current + 1};
-    }
-
-    if (end - current < length) {
-        return {0xFFFD, current + 1};
-    }
-    for (int i = 1; i < length; ++i) {
-        const unsigned char byte = static_cast<unsigned char>(current[i]);
-        if (!isUtf8Continuation(byte)) {
-            return {0xFFFD, current + 1};
-        }
-        value = (value << 6) | (byte & 0x3F);
-    }
-    if (value < minimum || value > 0x10FFFF ||
-        (value >= 0xD800 && value <= 0xDFFF)) {
-        return {0xFFFD, current + 1};
-    }
-    return {value, current + length};
-}
-
 LFTextureHandle toTextureHandle(int imageId) {
     return imageId > 0 ? static_cast<LFTextureHandle>(imageId) + 1 : 0;
 }
@@ -1063,56 +1012,20 @@ void LFNanoVGRenderer::drawText(const LFTextDraw& text) {
         return;
     }
     NVGcontext* context = toContext(m_context);
-    const int primaryFont = primaryFontId(text.font);
-    if (primaryFont < 0) return;
-    const std::vector<FontRun> runs = buildFontRuns(text.font, text.text);
-    if (runs.empty()) return;
+    if (primaryFontId(text.font) < 0) return;
 
     nvgFillColor(context, toColor(text.color));
-    if (runs.size() == 1 && runs.front().fontId == primaryFont) {
-        setTextState(text.font, text.fontSize, text.lineHeight, text.origin);
-        if (text.italic) {
-            nvgSave(context);
-            nvgTranslate(context, text.x, text.y);
-            nvgTransform(context, 1.0f, 0.0f, -0.18f, 1.0f, 0.0f, 0.0f);
-            nvgText(context, 0.0f, 0.0f,
-                    text.text.data(), text.text.data() + text.text.size());
-            nvgRestore(context);
-        } else {
-            nvgText(context, text.x, text.y,
-                    text.text.data(), text.text.data() + text.text.size());
-        }
-        return;
-    }
-
-    float baselineOffset = 0.0f;
-    if (text.origin == LFTextOrigin::Top) {
-        baselineOffset = measureFontMetrics(
-                text.font, text.fontSize, text.lineHeight).ascender;
-    }
-
-    float originX = text.x;
-    float originY = text.y;
+    setTextState(text.font, text.fontSize, text.lineHeight, text.origin);
     if (text.italic) {
         nvgSave(context);
         nvgTranslate(context, text.x, text.y);
         nvgTransform(context, 1.0f, 0.0f, -0.18f, 1.0f, 0.0f, 0.0f);
-        originX = 0.0f;
-        originY = 0.0f;
-    }
-
-    nvgFontSize(context, text.fontSize);
-    nvgTextLineHeight(context, text.lineHeight);
-    nvgTextAlign(context, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE);
-    const float baselineY = originY + baselineOffset;
-    float cursorX = originX;
-    for (const FontRun& run : runs) {
-        nvgFontFaceId(context, run.fontId);
-        cursorX = nvgText(context, cursorX, baselineY, run.begin, run.end);
-    }
-
-    if (text.italic) {
+        nvgText(context, 0.0f, 0.0f,
+                text.text.data(), text.text.data() + text.text.size());
         nvgRestore(context);
+    } else {
+        nvgText(context, text.x, text.y,
+                text.text.data(), text.text.data() + text.text.size());
     }
 }
 
@@ -1272,15 +1185,66 @@ LFFontHandle LFNanoVGRenderer::createFontChain(
         fontIds.push_back(fontId);
     }
 
+    const int baseFontId = fontIds.front();
+    std::vector<int> fallbackFontIds;
+    fallbackFontIds.reserve(fontIds.size() - 1);
+    for (size_t index = 1; index < fontIds.size(); ++index) {
+        const int fallbackFontId = fontIds[index];
+        if (fallbackFontId == baseFontId ||
+            std::find(fallbackFontIds.begin(), fallbackFontIds.end(), fallbackFontId) !=
+                    fallbackFontIds.end()) {
+            continue;
+        }
+        fallbackFontIds.push_back(fallbackFontId);
+    }
+
     const auto existing = m_fontState->handlesByName.find(name);
-    if (existing != m_fontState->handlesByName.end()) {
+    const bool updating = existing != m_fontState->handlesByName.end();
+    std::vector<int> oldFontIds;
+    if (updating) {
+        oldFontIds =
+                m_fontState->chains[toFontChainIndex(existing->second)].fontIds;
+    }
+    const bool baseChanged =
+            updating && !oldFontIds.empty() && oldFontIds.front() != baseFontId;
+
+    // Fallback lists are stored on the base font in NanoVG. A base font is
+    // expected to head a single chain; reconfiguring a chain replaces the
+    // base font's fallback list and clears its cached glyphs. Direct lookups
+    // of the base font share the registered fallback list.
+    nvgResetFallbackFontsId(context, baseFontId);
+    for (const int fallbackFontId : fallbackFontIds) {
+        if (!nvgAddFallbackFontId(context, baseFontId, fallbackFontId)) {
+            nvgResetFallbackFontsId(context, baseFontId);
+            if (updating && !baseChanged) {
+                for (size_t index = 1; index < oldFontIds.size(); ++index) {
+                    nvgAddFallbackFontId(
+                            context, baseFontId, oldFontIds[index]);
+                }
+            }
+            return 0;
+        }
+    }
+    if (baseChanged) {
+        nvgResetFallbackFontsId(context, oldFontIds.front());
+    }
+
+    std::vector<int> chainFontIds;
+    chainFontIds.reserve(fallbackFontIds.size() + 1);
+    chainFontIds.push_back(baseFontId);
+    chainFontIds.insert(
+            chainFontIds.end(),
+            fallbackFontIds.begin(),
+            fallbackFontIds.end());
+
+    if (updating) {
         m_fontState->chains[toFontChainIndex(existing->second)].fontIds =
-                std::move(fontIds);
+                std::move(chainFontIds);
         return existing->second;
     }
 
     const LFFontHandle handle = toFontChainHandle(m_fontState->chains.size());
-    m_fontState->chains.push_back({std::move(fontIds)});
+    m_fontState->chains.push_back({std::move(chainFontIds)});
     m_fontState->handlesByName.emplace(name, handle);
     return handle;
 }
@@ -1299,51 +1263,6 @@ int LFNanoVGRenderer::primaryFontId(LFFontHandle font) const {
         return -1;
     }
     return m_fontState->chains[index].fontIds.front();
-}
-
-std::vector<LFNanoVGRenderer::FontRun> LFNanoVGRenderer::buildFontRuns(
-        LFFontHandle font,
-        std::string_view text) const {
-    std::vector<FontRun> runs;
-    NVGcontext* context = toContext(m_context);
-    if (!context || font == 0 || text.empty()) {
-        return runs;
-    }
-
-    if (!isFontChainHandle(font)) {
-        runs.push_back({text.data(), text.data() + text.size(), toFontId(font)});
-        return runs;
-    }
-
-    const size_t index = toFontChainIndex(font);
-    if (index >= m_fontState->chains.size()) {
-        return runs;
-    }
-    const std::vector<int>& fontIds = m_fontState->chains[index].fontIds;
-    if (fontIds.empty()) {
-        return runs;
-    }
-
-    const char* current = text.data();
-    const char* const end = text.data() + text.size();
-    while (current < end) {
-        const DecodedCodepoint decoded = decodeUtf8(current, end);
-        int selectedFontId = fontIds.front();
-        for (const int fontId : fontIds) {
-            if (nvgFontHasGlyphId(context, fontId, static_cast<int>(decoded.value))) {
-                selectedFontId = fontId;
-                break;
-            }
-        }
-
-        if (!runs.empty() && runs.back().fontId == selectedFontId) {
-            runs.back().end = decoded.next;
-        } else {
-            runs.push_back({current, decoded.next, selectedFontId});
-        }
-        current = decoded.next;
-    }
-    return runs;
 }
 
 LFFontMetrics LFNanoVGRenderer::measureFontMetrics(LFFontHandle font,
@@ -1367,61 +1286,24 @@ LFTextBounds LFNanoVGRenderer::measureTextInkBounds(LFFontHandle font,
     LFTextBounds result;
     NVGcontext* context = toContext(m_context);
     if (!context || font == 0 || text.empty()) return result;
-    const int primaryFont = primaryFontId(font);
-    if (primaryFont < 0) return result;
-    const std::vector<FontRun> runs = buildFontRuns(font, text);
-    if (runs.empty()) return result;
+    if (primaryFontId(font) < 0) return result;
 
-    if (runs.size() == 1 && runs.front().fontId == primaryFont) {
-        float bounds[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-        nvgSave(context);
-        setTextState(font, fontSize, lineHeight, LFTextOrigin::Top);
-        result.advance = nvgTextInkBounds(
-            context,
-            0.0f,
-            0.0f,
-            text.data(),
-            text.data() + text.size(),
-            bounds
-        );
-        result.minX = bounds[0];
-        result.minY = bounds[1];
-        result.maxX = bounds[2];
-        result.maxY = bounds[3];
-        nvgRestore(context);
-        return result;
-    }
-
-    const LFFontMetrics metrics = measureFontMetrics(font, fontSize, lineHeight);
-    const float baselineY = metrics.ascender;
-    float cursorX = 0.0f;
-    float minX = std::numeric_limits<float>::infinity();
-    float minY = std::numeric_limits<float>::infinity();
-    float maxX = -std::numeric_limits<float>::infinity();
-    float maxY = -std::numeric_limits<float>::infinity();
-
+    float bounds[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     nvgSave(context);
-    nvgFontSize(context, fontSize);
-    nvgTextLineHeight(context, lineHeight);
-    nvgTextAlign(context, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE);
-    for (const FontRun& run : runs) {
-        float bounds[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-        nvgFontFaceId(context, run.fontId);
-        const float advance = nvgTextInkBounds(
-                context, cursorX, baselineY, run.begin, run.end, bounds);
-        minX = std::min(minX, bounds[0]);
-        minY = std::min(minY, bounds[1]);
-        maxX = std::max(maxX, bounds[2]);
-        maxY = std::max(maxY, bounds[3]);
-        cursorX += advance;
-    }
+    setTextState(font, fontSize, lineHeight, LFTextOrigin::Top);
+    result.advance = nvgTextInkBounds(
+        context,
+        0.0f,
+        0.0f,
+        text.data(),
+        text.data() + text.size(),
+        bounds
+    );
+    result.minX = bounds[0];
+    result.minY = bounds[1];
+    result.maxX = bounds[2];
+    result.maxY = bounds[3];
     nvgRestore(context);
-
-    result.advance = cursorX;
-    result.minX = minX;
-    result.minY = minY;
-    result.maxX = maxX;
-    result.maxY = maxY;
     return result;
 }
 
@@ -1432,57 +1314,24 @@ LFTextBounds LFNanoVGRenderer::measureTextBounds(LFFontHandle font,
     LFTextBounds result;
     NVGcontext* context = toContext(m_context);
     if (!context || font == 0 || text.empty()) return result;
-    const int primaryFont = primaryFontId(font);
-    if (primaryFont < 0) return result;
-    const std::vector<FontRun> runs = buildFontRuns(font, text);
-    if (runs.empty()) return result;
+    if (primaryFontId(font) < 0) return result;
 
-    if (runs.size() == 1 && runs.front().fontId == primaryFont) {
-        float bounds[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-        nvgSave(context);
-        setTextState(font, fontSize, 1.0f, origin);
-        result.advance = nvgTextBounds(
-            context,
-            0.0f,
-            0.0f,
-            text.data(),
-            text.data() + text.size(),
-            bounds
-        );
-        result.minX = bounds[0];
-        result.minY = bounds[1];
-        result.maxX = bounds[2];
-        result.maxY = bounds[3];
-        nvgRestore(context);
-        return result;
-    }
-
-    const LFFontMetrics metrics = measureFontMetrics(font, fontSize, 1.0f);
-    const float baselineY = origin == LFTextOrigin::Top ? metrics.ascender : 0.0f;
-    float cursorX = 0.0f;
-    float minX = std::numeric_limits<float>::infinity();
-    float maxX = -std::numeric_limits<float>::infinity();
-
+    float bounds[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     nvgSave(context);
-    nvgFontSize(context, fontSize);
-    nvgTextLineHeight(context, 1.0f);
-    nvgTextAlign(context, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE);
-    for (const FontRun& run : runs) {
-        float bounds[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-        nvgFontFaceId(context, run.fontId);
-        const float advance = nvgTextInkBounds(
-                context, cursorX, baselineY, run.begin, run.end, bounds);
-        minX = std::min(minX, bounds[0]);
-        maxX = std::max(maxX, bounds[2]);
-        cursorX += advance;
-    }
+    setTextState(font, fontSize, 1.0f, origin);
+    result.advance = nvgTextBounds(
+        context,
+        0.0f,
+        0.0f,
+        text.data(),
+        text.data() + text.size(),
+        bounds
+    );
+    result.minX = bounds[0];
+    result.minY = bounds[1];
+    result.maxX = bounds[2];
+    result.maxY = bounds[3];
     nvgRestore(context);
-
-    result.advance = cursorX;
-    result.minX = minX;
-    result.maxX = maxX;
-    result.minY = origin == LFTextOrigin::Top ? 0.0f : -metrics.ascender;
-    result.maxY = result.minY + metrics.lineHeight;
     return result;
 }
 
